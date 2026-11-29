@@ -4592,7 +4592,7 @@ body.has-layer .ac-kapa svg {
 
 #karneBox.open #karneSheet { transform: none; }
 
-/* Oyuncu kartı: maç sayfası kadar (reklamın altından), maç sayfasının üstüne alttan açılır; mavi topla kapanır */
+/* Oyuncu kartı: maç sayfasının sekme şeridinin altından (açılırken JS koyar), alttan açılır; mavi topla kapanır */
 #playerBox {
     position: fixed;
     top: var(--ad-h);
@@ -14660,6 +14660,8 @@ document.getElementById('lineupBox').addEventListener('click', event => {
         return;
     playerCard = { id: match.id, side: Number(el.dataset.side), name: el.dataset.name };
     renderPlayerCard(match);
+    /* Kart, maç sayfasındaki sekme şeridinin hemen altından başlar (skor alanı ve sekmeler görünür kalır) */
+    playerBox.style.top = Math.round(document.getElementById('detailTabs').getBoundingClientRect().bottom) + 'px';
     document.getElementById('playerSheet').scrollTop = 0;
     playerBox.classList.add('open');
     layerOpened('player');
