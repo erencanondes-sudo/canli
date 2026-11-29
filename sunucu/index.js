@@ -180,6 +180,10 @@ function kaydet(f, canliIstek) {
         k = { olaylar: null, apiOlaylar: null, bitis: null, sonHal: false, duzeltildi: false, kadro: false, kadroDeneme: 0, kontrol: false };
         maclar.set(no, k);
     }
+    /* Kadro gelince oyuncu adları saklanır (canlı listede kadro yok; olaylardaki adlar kadrodakine çevrilir).
+       Canlı maçın ayrıntısında da (aşağıda kayıt yapılmasa da) saklanır. */
+    const adlar = B.kadroAdlari(f);
+    if (adlar.size) k.adlar = adlar;
     if (!canliIstek && k.f && CANLI.has(durumu(k)) && CANLI.has(f.fixture.status.short) && !k.kontrol)
         return k;
     elleUygula(f);
@@ -188,9 +192,6 @@ function kaydet(f, canliIstek) {
     const sa = saatTR(ts);
     k.gun = macGunu(ts);
     k.gun2 = sa >= A.SABAH[0] && sa < A.SABAH[1] ? takvimGunu(ts) : null;
-    /* Kadro gelince oyuncu adları saklanır (canlı listede kadro yok; olaylardaki adlar kadrodakine çevrilir) */
-    const adlar = B.kadroAdlari(f);
-    if (adlar.size) k.adlar = adlar;
     if (f.events) k.apiOlaylar = B.olaylar(f, k.adlar || adlar);
     k.olaylar = elleOlaylar(no) || k.apiOlaylar;
     espn.apiAl(k);

@@ -2634,7 +2634,8 @@ body.has-layer .ac-kapa svg {
 .pitch .p-out { inset: 2.5%; }
 .pitch .p-mid { top: 2.5%; bottom: 2.5%; left: 50%; width: 0; border-width: 0 0 0 .12rem; }
 .pitch .p-circle { left: 50%; top: 50%; height: 26%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
-.pitch .p-box { top: 21%; height: 58%; width: 15%; }
+/* Ceza sahası gerçeğinden biraz sığ: en gerideki oyuncu satırı çizgisinde, öndeki satırlara yer kalsın (PITCH_BOX) */
+.pitch .p-box { top: 21%; height: 58%; width: 12%; }
 .pitch .p-goal { top: 36%; height: 28%; width: 5.5%; }
 .pitch .left { left: 2.5%; border-left: 0; }
 .pitch .right { right: 2.5%; border-right: 0; }
@@ -2656,8 +2657,8 @@ body.has-layer .ac-kapa svg {
     height: min(1.3875rem, 5.8vw);
     display: grid;
     place-items: center;
-    padding-top: .15em;
-    font-size: min(.65rem, 2.8vw);
+    padding-top: .27em;
+    font-size: min(.525rem, 2.26vw);
     font-weight: 800;
     /* İnce çerçeve (beyaz; .light ile siyah) ve gölge */
     --edge: #fff;
@@ -2779,7 +2780,7 @@ body.has-layer .ac-kapa svg {
     display: none;
 }
 
-/* Oyuncunun olay işaretleri: gol solda kol hizasında, kart solda altta, değişiklik sağda altta (sağ üstte puan) */
+/* Oyuncunun olay işaretleri: gol solda kol hizasında, kart solda altta, değişiklik sağda altta (üstte ortada puan) */
 .pp-goal, .pp-card, .pp-sub {
     position: absolute;
     display: flex;
@@ -2788,7 +2789,8 @@ body.has-layer .ac-kapa svg {
     line-height: 1;
 }
 
-.pp-goal { left: -.45em; top: .35em; }
+.pp-goal { left: -1.25em; top: .35em; }
+.pp-goal sup { align-self: flex-start; margin: -.4em 0 0 -.05em; font-size: 1em; font-weight: 800; color: #1a6fe8; text-shadow: 0 0 .15em #fff, 0 0 .15em #fff; }
 /* Kart formanın gövdesinin soluna bitişik, alt kenarları aynı hizada (gövde formanın %21'inden başlar) */
 .pp-card { right: 79%; bottom: 0; }
 .pp-sub { right: -.45em; bottom: -.35em; padding: .12em; border-radius: 50%; background: #fff; font-size: .375rem; }
@@ -3087,7 +3089,7 @@ body.has-layer .ac-kapa svg {
 .rating.best { box-shadow: 0 0 0 .12em #1d2340; }
 
 /*
- * Saha dizilişinde formanın sağ üstünde. Formanın içinde değil yanındadır: formanın çerçeve süzgeci
+ * Saha dizilişinde formanın üstünde, ortanın biraz sağında. Formanın içinde değil yanındadır: formanın çerçeve süzgeci
  * (kalın beyaz kenar ve gölge) puana uygulanmaz, puanın kendi ince beyaz çerçevesi var.
  */
 .pp-top {
@@ -3096,8 +3098,9 @@ body.has-layer .ac-kapa svg {
 
 .pp-rating {
     position: absolute;
-    right: -.8em;
+    left: 50%;
     top: -.55em;
+    transform: translateX(-25%);
     font-size: .5rem;
     box-shadow: 0 0 0 .03rem #fff;
 }
@@ -14702,8 +14705,8 @@ function renderPitch(match, box, events) {
 
             const [r, c] = spots[i];
             const n = perRow.get(r);
-            /* Satır: kaleci kalenin önünde, en öndeki satır orta çizginin yakınında */
-            const depth = 8 + (rows > 1 ? (r - 1) / (rows - 1) : 0) * 36;
+            /* Satır: kaleci kalenin önünde, en gerideki satır ceza sahası çizgisinde, en öndeki orta çizginin yakınında */
+            const depth = r === 1 ? 6 : PITCH_BOX + (rows > 2 ? (r - 2) / (rows - 2) : 0) * (44 - PITCH_BOX);
             /* Sıra 1 takımın sağıdır: soldaki (sağa oynayan) takımda ekranın altı, sağdakinde üstü */
             const across = c / (n + 1) * 100;
 
@@ -14744,6 +14747,9 @@ function renderPitch(match, box, events) {
 }
 
 /* Forma (numara, olay işaretleri) ve altında ad; blackEdge: çerçeve siyah (yoksa beyaz) */
+/* Ceza sahası çizgisi (sahanın uzunluğunun yüzdesi, kendi kale çizgisi 2,5'te); en gerideki oyuncu satırı burada */
+const PITCH_BOX = 14.5;
+
 function playerShirt(number, name, color, ev, blackEdge) {
 
     const el = document.createElement('div');
@@ -14752,6 +14758,7 @@ function playerShirt(number, name, color, ev, blackEdge) {
     /* Forma ve puanı (puan formanın süzgecinden etkilenmesin diye formanın dışında) */
     const top = document.createElement('div');
     top.className = 'pp-top';
+    let goal = null;
 
     const shirt = document.createElement('div');
     shirt.className = 'pp-shirt' + (blackEdge ? ' light' : '');
@@ -14764,8 +14771,15 @@ function playerShirt(number, name, color, ev, blackEdge) {
             const g = document.createElement('span');
             g.className = 'pp-goal';
             const count = ev.goals + ev.own;
-            g.textContent = '⚽' + (count > 1 ? count : '');
-            shirt.appendChild(g);
+            g.textContent = '⚽';
+            /* 2 ve daha fazla gol: sayı topun sağ üstünde (üslü sayı gibi) */
+            if (count > 1) {
+                const n = document.createElement('sup');
+                n.textContent = count;
+                g.appendChild(n);
+            }
+            /* Formanın dışında ve puandan sonra: puanın üstünde kalsın (gol sayısı puanın altında kalıyordu) */
+            goal = g;
         }
         if (ev.card) {
             const k = document.createElement('span');
@@ -14793,6 +14807,8 @@ function playerShirt(number, name, color, ev, blackEdge) {
     label.textContent = pitchName(name);
 
     top.insertBefore(shirt, top.firstChild);
+    if (goal)
+        top.appendChild(goal);
     el.appendChild(top);
     el.appendChild(label);
     return el;
