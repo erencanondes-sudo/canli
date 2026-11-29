@@ -14739,7 +14739,7 @@ function renderPitch(match, box, events) {
             const [r, c] = spots[i];
             const n = perRow.get(r);
             /* Satır: kaleci kalenin önünde, en gerideki satır ceza sahası çizgisinde, en öndeki orta çizginin yakınında */
-            const depth = r === 1 ? 5.4 : PITCH_BOX + (rows > 2 ? (r - 2) / (rows - 2) : 0) * (44 - PITCH_BOX);
+            const depth = r === 1 ? 4.8 : PITCH_BOX + (rows > 2 ? (r - 2) / (rows - 2) : 0) * (44 - PITCH_BOX);
             /* Sıra 1 takımın sağıdır: soldaki (sağa oynayan) takımda ekranın altı, sağdakinde üstü */
             const across = c / (n + 1) * 100;
 
