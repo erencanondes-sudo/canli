@@ -2625,7 +2625,8 @@ body.has-layer .ac-kapa svg {
     box-shadow: 0 .15rem .6rem rgba(0, 0, 0, .35);
 }
 
-.pitch i {
+/* Saha çizgileri (yalnızca sahanın kendi çizgileri; oyuncu puanı da <i> olduğu için ona uygulanmaz) */
+.pitch > i {
     position: absolute;
     border: .12rem solid rgba(255, 255, 255, .85);
 }
@@ -2778,7 +2779,7 @@ body.has-layer .ac-kapa svg {
     display: none;
 }
 
-/* Oyuncunun olay işaretleri: gol solda üstte, kart solda altta, değişiklik sağda altta (sağ üstte puan) */
+/* Oyuncunun olay işaretleri: gol solda üstte, kart solda ortada, değişiklik sağda altta (sağ üstte puan) */
 .pp-goal, .pp-card, .pp-sub {
     position: absolute;
     display: flex;
@@ -2788,7 +2789,7 @@ body.has-layer .ac-kapa svg {
 }
 
 .pp-goal { left: -.55em; top: -.45em; }
-.pp-card { left: -.35em; bottom: -.4em; }
+.pp-card { left: -.55em; top: 35%; }
 .pp-sub { right: -.45em; bottom: -.35em; padding: .12em; border-radius: 50%; background: #fff; font-size: .375rem; }
 
 .sub-icon {
