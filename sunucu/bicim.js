@@ -31,6 +31,33 @@ const ISTATISTIK = [
 ];
 
 /* "46%" → 46, "1.20" → 1.2, boş → null */
+/* Oyuncu istatistiklerinin sırası (API-Football'un oyuncu kaydındaki [grup, alan]); site aynı sırayla okur */
+const OYUNCU_ALANLARI = [
+    ['games', 'minutes'],          /* 0 oynadığı dakika */
+    ['games', 'substitute'],       /* 1 yedekten girdi (1 / 0) */
+    ['goals', 'total'],            /* 2 gol */
+    ['goals', 'assists'],          /* 3 asist */
+    ['shots', 'total'],            /* 4 toplam şut */
+    ['shots', 'on'],               /* 5 isabetli şut */
+    ['offsides', null],            /* 6 ofsayt */
+    ['passes', 'total'],           /* 7 toplam pas */
+    ['passes', 'key'],             /* 8 kilit pas */
+    ['passes', 'accuracy'],        /* 9 pas isabeti (%) */
+    ['tackles', 'total'],          /* 10 top kapma */
+    ['tackles', 'blocks'],         /* 11 şut engelleme */
+    ['tackles', 'interceptions'],  /* 12 pas arası */
+    ['duels', 'total'],            /* 13 ikili mücadele */
+    ['duels', 'won'],              /* 14 kazanılan ikili mücadele */
+    ['dribbles', 'attempts'],      /* 15 çalım denemesi */
+    ['dribbles', 'success'],       /* 16 başarılı çalım */
+    ['dribbles', 'past'],          /* 17 çalımlanma */
+    ['fouls', 'committed'],        /* 18 yaptığı faul */
+    ['fouls', 'drawn'],            /* 19 maruz kaldığı faul */
+    ['cards', 'yellow'],           /* 20 sarı kart */
+    ['cards', 'red'],              /* 21 kırmızı kart */
+    ['goals', 'saves']             /* 22 kurtarış */
+];
+
 function sayi(v) {
     if (v === null || v === undefined || v === '') return null;
     const n = parseFloat(String(v));
@@ -120,7 +147,7 @@ function satir(f, ertesi, devre, kirmizi) {
 }
 
 /*
- * Maç dokümanının içeriği: { durum, istatistik, kadro, puan, olaylar } (tamamı gzip ile sıkıştırılıp yazılır).
+ * Maç dokümanının içeriği: { durum, istatistik, kadro, puan, oyuncu, olaylar } (tamamı gzip ile sıkıştırılıp yazılır).
  * olay verilirse (maç bitince) olaylar da yazılır; doküman tam olur.
  */
 function macDokumani(f, olay) {
@@ -160,11 +187,41 @@ function macDokumani(f, olay) {
         return Object.keys(d).length ? d : null;
     });
 
+    /*
+     * Oyuncu istatistikleri: [{ oyuncu adı: [değerler] }, { … }] (oynayan oyuncular; API'de yoksa null; maç sırasında da değişir).
+     * Değerlerin sırası OYUNCU_ALANLARI'ndaki gibi; boş değer 0, sondaki 0'lar yazılmaz.
+     * Pas isabeti yüzde: API isabetli pas sayısı verirse toplam pasa bölünür.
+     */
+    const oyuncu = taraflar.map(id => {
+        const t = taraf(f.players, id);
+        if (!t) return null;
+        const d = {};
+        (t.players || []).forEach(p => {
+            const s = (p.statistics || [])[0];
+            if (!p.player || !p.player.name || !s || !s.games || !(sayi(s.games.minutes) > 0)) return;
+            const deger = OYUNCU_ALANLARI.map(([grup, alan]) => {
+                if (grup === 'games' && alan === 'substitute') return s.games.substitute ? 1 : 0;
+                const v = s[grup] && typeof s[grup] === 'object' ? s[grup][alan] : s[grup];
+                if (grup === 'passes' && alan === 'accuracy') {
+                    const n = sayi(v), toplam = sayi(s.passes && s.passes.total);
+                    if (n === null) return 0;
+                    if (String(v).includes('%')) return Math.round(n);
+                    return toplam > 0 ? Math.min(100, Math.round(n / toplam * 100)) : 0;
+                }
+                return sayi(v) || 0;
+            });
+            while (deger.length && deger[deger.length - 1] === 0) deger.pop();
+            d[ad(p.player.name)] = deger;
+        });
+        return Object.keys(d).length ? d : null;
+    });
+
     const dokuman = {
         durum: f.fixture.status.short,
         istatistik: istatistik.some(Boolean) ? istatistik : null,
         kadro: kadro.some(Boolean) ? kadro : null,
-        puan: puan.some(Boolean) ? puan : null
+        puan: puan.some(Boolean) ? puan : null,
+        oyuncu: oyuncu.some(Boolean) ? oyuncu : null
     };
     if (olay) dokuman.olaylar = olay.map(kisaOlay);
     return dokuman;

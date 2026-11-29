@@ -4531,8 +4531,8 @@ body.has-layer .ac-kapa svg {
 #detailSheet .an-pane .inj-st { font-weight: 800; color: #a62634; white-space: nowrap; }
 #detailSheet .an-pane .inj-st.q { color: #9a5b13; }
 
-/* ---------- Başarı Karnesi ve takım sayfası (alttan açılır) ---------- */
-#karneBox {
+/* ---------- Başarı Karnesi, oyuncu kartı ve takım sayfası (alttan açılır) ---------- */
+#karneBox, #playerBox {
     position: fixed;
     inset: 0;
     z-index: 46;
@@ -4544,13 +4544,13 @@ body.has-layer .ac-kapa svg {
     transition: opacity .18s ease, visibility 0s linear .18s;
 }
 
-#karneBox.open {
+#karneBox.open, #playerBox.open {
     opacity: 1;
     visibility: visible;
     transition: opacity .18s ease, visibility 0s;
 }
 
-#karneSheet {
+#karneSheet, #playerSheet {
     width: 100%;
     max-height: 85vh;
     overflow-y: auto;
@@ -4563,7 +4563,13 @@ body.has-layer .ac-kapa svg {
     transition: transform .22s ease;
 }
 
-#karneBox.open #karneSheet { transform: none; }
+#karneBox.open #karneSheet, #playerBox.open #playerSheet { transform: none; }
+
+/* Oyuncu kartı: geniş ekranda içerik genişliğinde */
+#playerSheet {
+    max-width: var(--content-width);
+    margin: 0 auto;
+}
 
 /* Takım ve lig sayfası: maç sayfası gibi (reklamın altından, alttan açılır) */
 #teamBox {
@@ -4598,7 +4604,7 @@ body.has-layer .ac-kapa svg {
     color: #1d2340;
 }
 
-#karneHead, #teamHead {
+#karneHead, #teamHead, #playerHead {
     position: sticky;
     top: 0;
     display: flex;
@@ -4609,7 +4615,7 @@ body.has-layer .ac-kapa svg {
     font-size: 1.05em;
 }
 
-#karneClose {
+#karneClose, #playerClose {
     padding: .3em .7em;
     border: none;
     border-radius: .6em;
@@ -4619,6 +4625,107 @@ body.has-layer .ac-kapa svg {
     color: #1d2340;
 }
 
+
+/* Oyuncu kartı: üstte forma no, ad, takım ve mevki, puan; altında gruplar halinde kutucuklar (değer, altında ad) */
+#playerHead {
+    gap: .6em;
+    justify-content: flex-start;
+}
+
+#playerHead .pc-no {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.2em;
+    height: 2.2em;
+    border-radius: 50%;
+    background: #1d2340;
+    font-size: .9em;
+    font-weight: 800;
+    color: white;
+}
+
+#playerHead .pc-name {
+    min-width: 0;
+    flex: 1;
+}
+
+#playerHead .pc-name b {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#playerHead .pc-name small {
+    display: block;
+    margin-top: .1em;
+    font-size: .78em;
+    font-weight: 600;
+    color: #6b7280;
+}
+
+#playerHead .rating {
+    flex: none;
+}
+
+.pc-group {
+    margin-top: .8em;
+}
+
+.pc-title {
+    margin-bottom: .35em;
+    font-size: .78em;
+    font-weight: 800;
+    letter-spacing: .03em;
+    color: #6b7280;
+}
+
+.pc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: .4em;
+}
+
+.pc-cell {
+    padding: .5em .3em .45em;
+    border-radius: .6em;
+    background: white;
+    text-align: center;
+}
+
+.pc-cell b {
+    display: block;
+    font-size: 1.15em;
+    font-weight: 800;
+    color: #1d2340;
+}
+
+.pc-cell span {
+    display: block;
+    margin-top: .1em;
+    font-size: .72em;
+    font-weight: 600;
+    color: #6b7280;
+}
+
+/* Değeri 0 olan kutucuk soluk */
+.pc-cell.zero b {
+    color: #c3c8d2;
+}
+
+.pc-note {
+    margin: 1em 0 0;
+    font-size: .8em;
+    color: #6b7280;
+    text-align: center;
+}
+
+/* Kadroda oyuncuya basılabilir */
+#lineupBox .pp, #lineupBox .lineup-player {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
 
 /* Takım ve lig sayfasındaki maç satırı: tarih, ev sahibi, skor ya da saat, deplasman, (takım sayfasında) sonuç */
 .tm-row {
@@ -5958,6 +6065,14 @@ body:has(#oddsSheet.open) #homeBanner::before {
     <div id="karneSheet">
         <div id="karneHead"><b>Başarı Karnesi</b><button id="karneClose" aria-label="Kapat">✕</button></div>
         <div id="karneBody"></div>
+    </div>
+</div>
+
+<!-- Oyuncu kartı: kadroda oyuncuya basınca alttan açılır (o maçtaki istatistikleri) -->
+<div id="playerBox" role="dialog" aria-modal="true">
+    <div id="playerSheet">
+        <div id="playerHead"></div>
+        <div id="playerBody"></div>
     </div>
 </div>
 
@@ -7858,6 +7973,7 @@ function takeContent(id, doc, time) {
         stats: doc.istatistik || null,
         lineup: doc.kadro || null,
         ratings: doc.puan || null,
+        players: doc.oyuncu || null,
         olaylar: doc.olaylar || null,
         updated: time ? new Date(time) : null
     });
@@ -12870,6 +12986,7 @@ const LAYER_HIDERS = {
     oddsPage: hideOddsPage,
     profile: hideProfile,
     karne: hideKarne,
+    player: hidePlayerCard,
     confirm: hideConfirm,
     calendar: hideCalendar
 };
@@ -14118,6 +14235,8 @@ const POSITIONS = { G: 'KL', D: 'DF', M: 'OS', F: 'FV' };
 
 let lineupView = 'pitch';     /* 'pitch' saha dizilişi, 'list' oyuncu listesi */
 let lineupMatch = null;       /* görünümün seçildiği maç (başka maç açılınca saha dizilişine döner) */
+let lineupShown = null;       /* kadrosu gösterilen maç (oyuncu kartı bunun oyuncusunu açar) */
+let playerCard = null;        /* açık oyuncu kartı: { id: maç no, side, name } */
 
 /* Renk → [r, g, b] (hex ya da hsl, tarayıcı çevirir) */
 let colorProbe = null;
@@ -14291,6 +14410,7 @@ function renderLineup(match) {
         lineupView = 'pitch';
     }
 
+    lineupShown = match;
     const pitchOk = hasPitch(match);
     const view = pitchOk ? lineupView : 'list';
     const events = playerEvents(match);
@@ -14313,7 +14433,129 @@ function renderLineup(match) {
 
     if (view === 'pitch') renderPitch(match, box, events);
     else renderPlayerList(match, box, events);
+
+    /* İçerik güncellenince açık oyuncu kartı da */
+    if (playerCard && playerCard.id === match.id)
+        renderPlayerCard(match);
 }
+
+/*
+ * OYUNCU KARTI: kadroda (saha dizilişi, yedekler, oyuncu listesi) oyuncuya basınca alttan açılır.
+ * O maçtaki istatistikleri maç içeriğinin "oyuncu" alanından (sunucu/bicim.js → OYUNCU_ALANLARI sırası);
+ * forma no ve mevki kadrodan, puan "puan" alanından. Maç sırasında içerik güncellendikçe kart da güncellenir.
+ */
+const playerBox = document.getElementById('playerBox');
+const POSITION_NAMES = { G: 'Kaleci', D: 'Defans', M: 'Orta saha', F: 'Forvet' };
+
+/* [başlık, [[sıra, ad, yüzde mi]...]]; Kaleci grubu yalnızca kalecide */
+const PLAYER_GROUPS = [
+    ['GENEL', [[0, 'Dakika'], [1, 'Yedekten girdi']]],
+    ['HÜCUM', [[2, 'Gol'], [3, 'Asist'], [4, 'Toplam şut'], [5, 'İsabetli şut'], [6, 'Ofsayt']]],
+    ['PAS', [[7, 'Toplam pas'], [8, 'Kilit pas'], [9, 'Pas isabeti', true]]],
+    ['SAVUNMA', [[10, 'Top kapma'], [11, 'Şut engelleme'], [12, 'Pas arası']]],
+    ['İKİLİ MÜCADELE VE ÇALIM', [[13, 'İkili mücadele'], [14, 'Kazanılan ikili'], [15, 'Çalım denemesi'], [16, 'Başarılı çalım'], [17, 'Çalımlanma']]],
+    ['FAUL VE KART', [[18, 'Yaptığı faul'], [19, 'Maruz kaldığı faul'], [20, 'Sarı kart'], [21, 'Kırmızı kart']]],
+    ['KALECİ', [[22, 'Kurtarış']]]
+];
+
+function renderPlayerCard(match) {
+
+    const { side, name } = playerCard;
+    const lineup = match.lineup && match.lineup[side] || [];
+    const entry = [...(lineup[2] || []), ...(lineup[3] || [])].find(p => p[1] === name) || [];
+    const [number, , position] = entry;
+    const team = side ? match.away : match.home;
+    const stats = (match.players && match.players[side] || {})[name];
+    const rating = (match.ratings && match.ratings[side] || {})[name];
+
+    const head = document.getElementById('playerHead');
+    head.innerHTML = '<span class="pc-no"></span><span class="pc-name"><b></b><small></small></span>';
+    head.querySelector('.pc-no').textContent = number == null ? '' : number;
+    head.querySelector('b').textContent = name;
+    head.querySelector('small').textContent = [team.mid || team.name, POSITION_NAMES[position]].filter(Boolean).join(' · ');
+    if (rating)
+        head.appendChild(ratingBadge({ rating: rating }));
+    const close = document.createElement('button');
+    close.id = 'playerClose';
+    close.setAttribute('aria-label', 'Kapat');
+    close.textContent = '✕';
+    close.addEventListener('click', () => {
+        hidePlayerCard();
+        layerClosed('player');
+    });
+    head.appendChild(close);
+
+    const body = document.getElementById('playerBody');
+    body.textContent = '';
+
+    const note = text => {
+        const p = document.createElement('p');
+        p.className = 'pc-note';
+        p.textContent = text;
+        body.appendChild(p);
+    };
+
+    if (!stats) {
+        note(match.status === 'upcoming' ? 'Maç başlayınca oyuncunun istatistikleri burada görünecek.'
+            : !match.players ? 'Bu maç için oyuncu istatistiği yok.'
+            : 'Oyuncu bu maçta oynamadı.');
+        return;
+    }
+
+    const value = i => stats[i] || 0;
+    PLAYER_GROUPS.forEach(([title, cells]) => {
+        if (title === 'KALECİ' && position !== 'G')
+            return;
+        const group = document.createElement('div');
+        group.className = 'pc-group';
+        const t = document.createElement('div');
+        t.className = 'pc-title';
+        t.textContent = title;
+        group.appendChild(t);
+        const grid = document.createElement('div');
+        grid.className = 'pc-grid';
+        cells.forEach(([i, label, percent]) => {
+            const v = value(i);
+            const cell = document.createElement('div');
+            cell.className = 'pc-cell' + (v ? '' : ' zero');
+            cell.innerHTML = '<b></b><span></span>';
+            cell.querySelector('b').textContent =
+                i === 1 ? (v ? 'Evet' : 'Hayır') : i === 0 ? v + "'" : percent ? (v ? '%' + v : '–') : v;
+            cell.querySelector('span').textContent = label;
+            grid.appendChild(cell);
+        });
+        group.appendChild(grid);
+        body.appendChild(group);
+    });
+
+    if (match.status === 'live')
+        note('Maç sürüyor; istatistikler birkaç dakikada bir güncellenir.');
+}
+
+function hidePlayerCard() {
+    playerBox.classList.remove('open');
+    playerCard = null;
+}
+
+/* Kadroda oyuncuya basınca kart açılır */
+document.getElementById('lineupBox').addEventListener('click', event => {
+    const el = event.target.closest('[data-name]');
+    const match = el && el.dataset.name && lineupShown;
+    if (!match)
+        return;
+    playerCard = { id: match.id, side: Number(el.dataset.side), name: el.dataset.name };
+    renderPlayerCard(match);
+    document.getElementById('playerSheet').scrollTop = 0;
+    playerBox.classList.add('open');
+    layerOpened('player');
+});
+
+playerBox.addEventListener('click', event => {
+    if (event.target !== playerBox)
+        return;
+    hidePlayerCard();
+    layerClosed('player');
+});
 
 /* Sahanın üstünde iki takım: ev sahibi solda, deplasman sağda; adın altında diziliş */
 function pitchTeams(match) {
@@ -14376,6 +14618,8 @@ function renderPitch(match, box, events) {
 
             const color = r === 1 ? colors[side].keeper : colors[side].field;
             const el = playerShirt(number, name, color, events[side].get(name), blackEdge[side]);
+            el.dataset.side = side;
+            el.dataset.name = name;
             el.style.left = (side === 0 ? depth : 100 - depth) + '%';
             el.style.top = (side === 0 ? 100 - across : across) + '%';
             pitch.appendChild(el);
@@ -14401,7 +14645,7 @@ function renderPitch(match, box, events) {
         bench.appendChild(head);
         const list = document.createElement('div');
         list.className = 'bench-list';
-        subs.forEach(p => list.appendChild(playerRow(p, events[side])));
+        subs.forEach(p => list.appendChild(playerRow(p, events[side], side)));
         bench.appendChild(list);
         benches.appendChild(bench);
     });
@@ -14476,9 +14720,11 @@ function ratingBadge(ev) {
 }
 
 /* Oyuncu satırı: numara, ad, olay işaretleri, mevki; oyuna girdiyse altında kimin yerine girdiği */
-function playerRow([number, player, position], events) {
+function playerRow([number, player, position], events, side) {
     const wrap = document.createElement('div');
     wrap.className = 'lineup-player';
+    wrap.dataset.side = side;
+    wrap.dataset.name = player || '';
     const row = document.createElement('div');
     row.className = 'lineup-line';
     row.innerHTML = '<b></b><span></span>';
@@ -14518,7 +14764,7 @@ function renderPlayerList(match, box, events) {
         form.textContent = formation || '–';
         col.appendChild(form);
 
-        const addRows = list => (list || []).forEach(p => col.appendChild(playerRow(p, events[side])));
+        const addRows = list => (list || []).forEach(p => col.appendChild(playerRow(p, events[side], side)));
 
         addRows(players);
 
@@ -14972,6 +15218,10 @@ function hideDetail() {
     detailWaiting = false;
     unwatchDetail();
     stopComments();
+    if (playerCard) {
+        hidePlayerCard();
+        layerClosed('player');
+    }
 }
 
 function closeDetail() {

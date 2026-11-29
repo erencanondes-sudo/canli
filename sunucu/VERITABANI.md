@@ -26,7 +26,7 @@ Firestore dokümanlarında `guncellendi` alanı son yazma zamanıdır. Büyük d
 | R2 `gun/{gün}.json` | Günün bütün maçları `{ "maç no": "satır" }` (gün odasındaki satırla aynı). Canlı maçta hızlı kaynağın skoru varsa (kilitli değilse) o. Arşiv, silinmez | Sunucu | Canlı Skor: dünden eski günler, yarın ve sonrası (bir kez); dün oda bağlanana kadar; gün odasına bağlanılamazsa bugün ve dün de. Açılışta bugünün listesi ve Özet'i gelince dün, yarın ve öbür gün arkada indirilir | Skor ya da durum değişince (hızlı kaynağın golünde de); gelecek günler fikstür çekilince (yarın 2 saatte, sonrakiler 8 saatte bir) | 200 maç ~7,7 KB |
 | R2 `oran/{gün}.json` | Bugün ve sonraki 7 günün başlamamış maçlarının bütün oranları `{ "maç no": oranlar }` (aşağıda "Oranlar"; gzip ile sıkıştırılmış) | Sunucu | Gelecek bir gün açılınca listeden sonra arkada (maç sayfası ve oran sayfası); gün değişince sunucu bugününkileri gün odasına yazar | Günde 2 kez | gün başına ~400 KB (sıkıştırılmış ~150–200 KB) |
 | R2 `ozet/{gün}.json` | Dün ve bugünün oynanan ve biten maçlarının olayları `{ k, s, m: { "maç no": [olaylar] } }` (gzip ile sıkıştırılmış). `k`, `s`: dosya yazılırken gün odasının kimliği ve sırası (telefon sonrasını odadan ister; eski dosyalarda yok). Arşiv, silinmez | Sunucu | Site: son 7 gün; bugün ve dün listeden sonra (30 sn önbellekli, eksikler gün odasından); yönetim sayfası | Değişince, en sık 30 sn'de bir (`OZET_R2_ARALIK`) | 150 maç ~95 KB (sıkıştırılmış ~10–15 KB) |
-| R2 `mac/{maç no}.json` | Maçın içeriği `{ durum, istatistik, kadro, puan, olaylar, oran?, g: yazma anı (ms) }` (oran: gün odasındaki oranlar, varsa). Gün dünden eski olunca gün odasından taşınır. Arşiv, silinmez | Sunucu | Maç sayfası (dünden eski günlerde; dün ve bugün gün odasında içerik yoksa, bir kez) | Gün dünden eski olunca | ~2–4 KB |
+| R2 `mac/{maç no}.json` | Maçın içeriği `{ durum, istatistik, kadro, puan, oyuncu, olaylar, oran?, g: yazma anı (ms) }` (oran: gün odasındaki oranlar, varsa). Gün dünden eski olunca gün odasından taşınır. Arşiv, silinmez | Sunucu | Maç sayfası (dünden eski günlerde; dün ve bugün gün odasında içerik yoksa, bir kez) | Gün dünden eski olunca | ~2–4 KB |
 | Firestore `maclar/{maç no}` | Eski maç içerikleri (artık yazılmıyor). Yönetim sayfası düzeltmede hâlâ bakar; doküman yoksa o adımı atlar | — | — | — | — |
 | Firestore `oran_gun/{gün}` | Bugün ve sonraki 7 günün başlamamış maçlarının menü oranları (`z`, gzip: `{ "maç no": "satır" }`) | Sunucu | Oranlar menüsü (seçili gün, bir kez) | Günde 2 kez, değişince | hafta içi ~1,5–2 KB, hafta sonu ~4–5 KB (sıkıştırılmış) |
 | Firestore `oran_lig/{lig no}` | Aynı oranlar, ligin 8 günü | Sunucu | Oranlar menüsü (lig seçilince, bir kez) | Günde 2 kez, değişince | ~0,3–1 KB (sıkıştırılmış) |
@@ -253,6 +253,7 @@ Kadro ve istatistik veren liglerde maç öncesi ve canlıyken maçın gün odas�
 | `istatistik` | `[[ev sahibi 19 değer], [deplasman 19 değer]]`. Henüz yoksa `null` |
 | `kadro` | `[ev sahibi kadrosu, deplasman kadrosu]`. Henüz açıklanmadıysa `null` |
 | `puan` | Oyuncu puanları `[{ "oyuncu adı": 7.3, … }, { … }]` (ev sahibi, deplasman; maç sırasında da değişir). API vermiyorsa `null` |
+| `oyuncu` | Oyuncu istatistikleri `[{ "oyuncu adı": [değerler] }, { … }]` (ev sahibi, deplasman; yalnızca oynayan oyuncular; maç sırasında da değişir). Değerlerin sırası aşağıda "Oyuncu istatistiği sırası"; boş değer 0, sondaki 0'lar yazılmaz. API vermiyorsa `null`. Site: kadroda oyuncuya basınca açılan kart |
 | `olaylar` | Yalnızca maç bitince: maçın bütün olayları (Özet'teki biçimde) |
 | `oran` | Maçın oranları (aşağıda "Oranlar"); yoksa alan yok |
 
@@ -270,6 +271,10 @@ Kadro ve istatistik veren liglerde maç öncesi ve canlıyken maçın gün odas�
 | 7 | Korner | 17 | Önlenen gol |
 | 8 | Ofsayt | 18 | Serbest vuruş |
 | 9 | Topla oynama (%) | | |
+
+### Oyuncu istatistiği sırası
+
+`sunucu/bicim.js` → `OYUNCU_ALANLARI`: 0 oynadığı dakika, 1 yedekten girdi (1 / 0), 2 gol, 3 asist, 4 toplam şut, 5 isabetli şut, 6 ofsayt, 7 toplam pas, 8 kilit pas, 9 pas isabeti (%; API isabetli pas sayısı verirse toplam pasa bölünür), 10 top kapma, 11 şut engelleme, 12 pas arası, 13 ikili mücadele, 14 kazanılan ikili mücadele, 15 çalım denemesi, 16 başarılı çalım, 17 çalımlanma, 18 yaptığı faul, 19 maruz kaldığı faul, 20 sarı kart, 21 kırmızı kart, 22 kurtarış.
 
 ### Kadro (her takım için)
 
