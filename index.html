@@ -14572,13 +14572,15 @@ const playerBox = document.getElementById('playerBox');
 const POSITION_NAMES = { G: 'Kaleci', D: 'Defans', M: 'Orta saha', F: 'Forvet' };
 
 /* [başlık, [[sıra, ad, yüzde mi]...]]; Kaleci grubu yalnızca kalecide */
-/* Her bölümde 4 kutu (hücumda 5); kutular eşit genişlikte. Çalımlanma (17) gösterilmez */
+/* Her bölümde 4 kutu (hücumda 5); kutular eşit genişlikte. Çalımlanma (17) gösterilmez.
+   Kalecide yalnızca Genel, Topla oyun ve Kaleci; diğer oyuncularda Kaleci yok */
+const KEEPER_ONLY = new Set(['GENEL', 'TOPLA OYUN', 'KALECİ']);
 const PLAYER_GROUPS = [
     ['GENEL', [[0, 'Dakika'], [1, 'Yedekten girdi'], [20, 'Sarı kart'], [21, 'Kırmızı kart']]],
     ['HÜCUM', [[2, 'Gol'], [3, 'Asist'], [4, 'Toplam şut'], [5, 'İsabetli şut'], [6, 'Ofsayt']]],
-    ['TOPLA OYUN', [[7, 'Toplam pas'], [8, 'Kilit pas'], [9, 'Pas isabeti', true], [19, 'Maruz kaldığı faul']]],
+    ['TOPLA OYUN', [[7, 'Toplam pas'], [8, 'Kilit pas'], [9, 'Pas isabeti', true], [19, 'Yediği faul']]],
     ['SAVUNMA', [[10, 'Top kapma'], [11, 'Şut engelleme'], [12, 'Pas arası'], [18, 'Yaptığı faul']]],
-    ['İKİLİ MÜCADELE VE ÇALIM', [[13, 'İkili mücadele'], [14, 'Kazanılan ikili'], [15, 'Çalım denemesi'], [16, 'Başarılı çalım']]],
+    ['İKİLİ MÜCADELE VE ÇALIM', [[13, 'İkili mücadele'], [14, 'Kazanılan ikili'], [15, 'Denenen çalım'], [16, 'Başarılı çalım']]],
     ['KALECİ', [[22, 'Kurtarış']]]
 ];
 
@@ -14619,7 +14621,7 @@ function renderPlayerCard(match) {
 
     const value = i => stats[i] || 0;
     PLAYER_GROUPS.forEach(([title, cells]) => {
-        if (title === 'KALECİ' && position !== 'G')
+        if (position === 'G' ? !KEEPER_ONLY.has(title) : title === 'KALECİ')
             return;
         const group = document.createElement('div');
         group.className = 'pc-group';
