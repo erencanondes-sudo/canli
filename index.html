@@ -2778,7 +2778,7 @@ body.has-layer .ac-kapa svg {
     display: none;
 }
 
-/* Oyuncunun olay işaretleri: gol solda üstte, kart sağda üstte, değişiklik sağda altta */
+/* Oyuncunun olay işaretleri: gol solda üstte, kart solda altta, değişiklik sağda altta (sağ üstte puan) */
 .pp-goal, .pp-card, .pp-sub {
     position: absolute;
     display: flex;
@@ -2788,7 +2788,7 @@ body.has-layer .ac-kapa svg {
 }
 
 .pp-goal { left: -.55em; top: -.45em; }
-.pp-card { right: -.35em; top: -.4em; }
+.pp-card { left: -.35em; bottom: -.4em; }
 .pp-sub { right: -.45em; bottom: -.35em; padding: .12em; border-radius: 50%; background: #fff; font-size: .375rem; }
 
 .sub-icon {
@@ -3084,12 +3084,24 @@ body.has-layer .ac-kapa svg {
 .rating.lo { background: #d93025; }
 .rating.best { box-shadow: 0 0 0 .12em #1d2340; }
 
-/* Saha dizilişinde formanın sağ altında */
+/*
+ * Saha dizilişinde formanın sağ üstünde. Formanın içinde değil yanındadır: formanın çerçeve süzgeci
+ * (kalın beyaz kenar ve gölge) puana uygulanmaz, puanın kendi ince beyaz çerçevesi var.
+ */
+.pp-top {
+    position: relative;
+}
+
 .pp-rating {
     position: absolute;
-    right: -1.1em;
-    bottom: -.3em;
-    font-size: .62rem;
+    right: -1.15em;
+    top: -.55em;
+    font-size: .5rem;
+    box-shadow: 0 0 0 .03rem #fff;
+}
+
+.pp-rating.best {
+    box-shadow: 0 0 0 .03rem #fff, 0 0 0 .1em #1d2340;
 }
 
 .card-icon {
@@ -14725,6 +14737,10 @@ function playerShirt(number, name, color, ev, blackEdge) {
     const el = document.createElement('div');
     el.className = 'pp';
 
+    /* Forma ve puanı (puan formanın süzgecinden etkilenmesin diye formanın dışında) */
+    const top = document.createElement('div');
+    top.className = 'pp-top';
+
     const shirt = document.createElement('div');
     shirt.className = 'pp-shirt' + (blackEdge ? ' light' : '');
     shirt.style.setProperty('--shirt', color.bg);
@@ -14756,7 +14772,7 @@ function playerShirt(number, name, color, ev, blackEdge) {
         if (ev.rating) {
             const r = ratingBadge(ev);
             r.classList.add('pp-rating');
-            shirt.appendChild(r);
+            top.appendChild(r);
         }
     }
 
@@ -14764,7 +14780,8 @@ function playerShirt(number, name, color, ev, blackEdge) {
     label.className = 'pp-name';
     label.textContent = pitchName(name);
 
-    el.appendChild(shirt);
+    top.insertBefore(shirt, top.firstChild);
+    el.appendChild(top);
     el.appendChild(label);
     return el;
 }
