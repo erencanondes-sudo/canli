@@ -2779,7 +2779,7 @@ body.has-layer .ac-kapa svg {
     display: none;
 }
 
-/* Oyuncunun olay işaretleri: gol solda üstte, kart solda ortada, değişiklik sağda altta (sağ üstte puan) */
+/* Oyuncunun olay işaretleri: gol solda kol hizasında, kart solda altta, değişiklik sağda altta (sağ üstte puan) */
 .pp-goal, .pp-card, .pp-sub {
     position: absolute;
     display: flex;
@@ -2788,8 +2788,9 @@ body.has-layer .ac-kapa svg {
     line-height: 1;
 }
 
-.pp-goal { left: -.55em; top: -.45em; }
-.pp-card { left: -.55em; top: 35%; }
+.pp-goal { left: -.45em; top: .35em; }
+/* Kart formanın gövdesinin soluna bitişik, alt kenarları aynı hizada (gövde formanın %21'inden başlar) */
+.pp-card { right: 79%; bottom: 0; }
 .pp-sub { right: -.45em; bottom: -.35em; padding: .12em; border-radius: 50%; background: #fff; font-size: .375rem; }
 
 .sub-icon {
@@ -3095,13 +3096,23 @@ body.has-layer .ac-kapa svg {
 
 .pp-rating {
     position: absolute;
-    right: -1.15em;
+    right: -.8em;
     top: -.55em;
     font-size: .5rem;
     box-shadow: 0 0 0 .03rem #fff;
 }
 
+/* Sahada yıldız puanın üstünde, ayrı satırda */
+.pp-rating .rating-star {
+    display: block;
+    text-align: center;
+    line-height: 1;
+}
+
+/* İki satır olduğu için yukarı uzar: alt kenarı tek satırlık puanınkiyle aynı yerde */
 .pp-rating.best {
+    top: -1.55em;
+    text-align: center;
     box-shadow: 0 0 0 .03rem #fff, 0 0 0 .1em #1d2340;
 }
 
@@ -14800,7 +14811,15 @@ function lineupHead(team) {
 function ratingBadge(ev) {
     const b = document.createElement('i');
     b.className = 'rating ' + (ev.rating >= 7 ? 'hi' : ev.rating >= 6 ? 'mid' : 'lo') + (ev.best ? ' best' : '');
-    b.textContent = (ev.best ? '★ ' : '') + ev.rating.toFixed(1).replace('.', ',');
+    /* Maçın en iyisinde yıldız (sahada puanın üstünde ayrı satırda, diğer yerlerde yanında) */
+    if (ev.best) {
+        const star = document.createElement('b');
+        star.className = 'rating-star';
+        star.textContent = '★';
+        b.appendChild(star);
+        b.appendChild(document.createTextNode(' '));
+    }
+    b.appendChild(document.createTextNode(ev.rating.toFixed(1).replace('.', ',')));
     return b;
 }
 
