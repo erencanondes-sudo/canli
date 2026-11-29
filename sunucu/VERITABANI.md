@@ -8,12 +8,12 @@ Odalar, bir dosya deposu ve veritabanları var:
 - **Realtime Database:** artık kullanılmıyor (kuralları her şeyi kapatır).
 - **Firestore:** menü oranları, analizler, bildirim kayıtları, sunucu durumu; yönetim sayfasının elle düzeltme kilitleri ve istekleri.
 
-Dokümanları ve odaları sunucu yazar; zil kayıtlarını (bildirim odası) site (kullanıcının cihazı), gün odasındaki hızlı skoru ve uyarıyı (`h`, `u`) hızlı kaynak (başka bir bilgisayardaki skor sunucusu, kendi anahtarıyla) yazar. Bir şey değişmediyse yeniden yazılmaz.
+Dokümanları ve odaları sunucu yazar; zil kayıtlarını (bildirim odası) site (kullanıcının cihazı), gün odasındaki hızlı skoru, uyarıyı, durumu ve kırmızı kartı (`h`, `u`, `hd`, `hk`) hızlı kaynak (başka bir bilgisayardaki skor sunucusu, kendi anahtarıyla) yazar. Bir şey değişmediyse yeniden yazılmaz.
 Firestore dokümanlarında `guncellendi` alanı son yazma zamanıdır. Büyük dokümanlar (menü oranları, analizler) gzip ile sıkıştırılmış `z` alanında durur; Console'da okunamaz, site açar.
 
 | Yer | Ne var | Kim yazar | Kim okur | Ne zaman değişir | Boyut |
 |---|---|---|---|---|---|
-| Gün odası `gun/{gün}` (yalnızca dün ve bugün) | Günün maçlarının satırları (`r`, tek satır), canlı maçlarda hızlı kaynağın skoru (`h`) ve uyarısı (`u`); Özet değişikliklerini (`o`) saklamadan iletir; maçların içeriği `{ durum, istatistik, kadro, puan, olaylar, oran }` (maç başına, alan alan; aşağıda "Maç içeriği" ve "Oranlar"; gün dünden eski olunca R2'ye taşınır, oda boşaltılır). Ayrıntı: "Odalar" | Sunucu | Canlı Skor: bugün ve dün (bağlanınca liste, sonra değişenler); maç sayfası ve oran sayfası (maçı dinleyince içeriği) | Skor, dakika, durum, olay, hızlı skor değişince; içerik canlı maçta ve bitişten sonraki 10 dk en sık 2 dk'da bir, maç bitince; oranlar günde 2 kez | satır ~40 bayt; içerik maç başına ~2–4 KB |
+| Gün odası `gun/{gün}` (yalnızca dün ve bugün) | Günün maçlarının satırları (`r`, tek satır), canlı maçlarda hızlı kaynağın skoru (`h`), uyarısı (`u`), durumu (`hd`) ve kırmızı kartı (`hk`); Özet değişikliklerini (`o`) saklamadan iletir; maçların içeriği `{ durum, istatistik, kadro, puan, olaylar, oran }` (maç başına, alan alan; aşağıda "Maç içeriği" ve "Oranlar"; gün dünden eski olunca R2'ye taşınır, oda boşaltılır). Ayrıntı: "Odalar" | Sunucu | Canlı Skor: bugün ve dün (bağlanınca liste, sonra değişenler); maç sayfası ve oran sayfası (maçı dinleyince içeriği) | Skor, dakika, durum, olay, hızlı skor değişince; içerik canlı maçta ve bitişten sonraki 10 dk en sık 2 dk'da bir, maç bitince; oranlar günde 2 kez | satır ~40 bayt; içerik maç başına ~2–4 KB |
 | Mesaj odası `mac/{maç no}` | Maçın yorumları (aşağıda "Mesajlar") | Telefonlar; sunucu yalnızca "yorum yazılabilir" bilgisini | Yorumlar sekmesi (açılınca) | Yorum yazılınca | yorum başına ~150 bayt |
 | R2 `sezon/{lig}-{yıl}.json` | Sezonun bütün maçları `{ "maç no": "gün,lig,hafta,ev,dep,saat,durum,ev gol,dep gol" }` (aşağıda "Sezonlar") | Sunucu | Takım ve lig sayfası (bir kez; 5 dk önbellek) | Günde 1 ve o ligden maç bitince | lig başına ~15–20 KB |
 | R2 `sezon/takimlar.json` | Takım dizini `{ takım no: ["lig-yıl", ...] }`: takım hangi sezon dosyalarında (aşağıda "Sezonlar") | Sunucu | Takım sayfası (bir kez; 5 dk önbellek) | Sezon listesinde yeni takım görülünce | ~birkaç KB |
@@ -23,7 +23,7 @@ Firestore dokümanlarında `guncellendi` alanı son yazma zamanıdır. Büyük d
 | R2 `lig.json` | Liglerin kadro / istatistik verip vermediği `{ "lig no": 1 / 0 }` | Sunucu | Site (açılışta bir kez) | Günde en fazla 1 | < 1 KB |
 | Firestore `elle/{maç no}` | Elle düzeltme kilidi `{ s: "2-1", d?: "FT", o?: "[olaylar]", t }`: kilit durdukça maçın skoru (ve durumu, olayları) API'nin yerine geçer, bildirim gitmez. Gün listesini, Özet'i ve maç içeriğini sunucu kilitten yazar; kilit konunca, değişince ve kalkınca maç API'den yeniden çekilir, konunca maçın hızlı kaydı silinir (yönetim sayfası yalnızca kilidi yazar; dün ve sonrası) | Yönetim sayfası | Sunucu (dinler), yönetim sayfası | Düzeltmede | ~40 bayt |
 | Firestore `istek/{ad}` | Yönetim sayfasının sunucudan istediği iş `{ tur, mac?, t }`: `yenile_{maç}` maçı API'den yeniden çek, `hizli_sil_{maç}` maçın hızlı kaydını sil, `hizli_sil_hepsi` bütün hızlı kayıtları sil. Sunucu işi yapınca siler (yönetim sayfası bunu bekler) | Yönetim sayfası | Sunucu (dinler) | İstendiğinde | ~50 bayt |
-| R2 `gun/{gün}.json` | Günün bütün maçları `{ "maç no": "satır" }` (gün odasındaki satırla aynı). Canlı maçta hızlı kaynağın skoru varsa (kilitli değilse) o. Arşiv, silinmez | Sunucu | Canlı Skor: dünden eski günler, yarın ve sonrası (bir kez); dün oda bağlanana kadar; gün odasına bağlanılamazsa bugün ve dün de. Açılışta bugünün listesi ve Özet'i gelince dün, yarın ve öbür gün arkada indirilir | Skor ya da durum değişince (hızlı kaynağın golünde de); gelecek günler fikstür çekilince (yarın 2 saatte, sonrakiler 8 saatte bir) | 200 maç ~7,7 KB |
+| R2 `gun/{gün}.json` | Günün bütün maçları `{ "maç no": "satır" }` (gün odasındaki satırla aynı). Canlı maçta hızlı kaynağın skoru, durumu ve kırmızı kartı varsa (kilitli değilse) onlar. Arşiv, silinmez | Sunucu | Canlı Skor: dünden eski günler, yarın ve sonrası (bir kez); dün oda bağlanana kadar; gün odasına bağlanılamazsa bugün ve dün de. Açılışta bugünün listesi ve Özet'i gelince dün, yarın ve öbür gün arkada indirilir | Skor ya da durum değişince (hızlı kaynağın golünde de); gelecek günler fikstür çekilince (yarın 2 saatte, sonrakiler 8 saatte bir) | 200 maç ~7,7 KB |
 | R2 `oran/{gün}.json` | Bugün ve sonraki 7 günün başlamamış maçlarının bütün oranları `{ "maç no": oranlar }` (aşağıda "Oranlar"; gzip ile sıkıştırılmış) | Sunucu | Gelecek bir gün açılınca listeden sonra arkada (maç sayfası ve oran sayfası); gün değişince sunucu bugününkileri gün odasına yazar | Günde 2 kez | gün başına ~400 KB (sıkıştırılmış ~150–200 KB) |
 | R2 `ozet/{gün}.json` | Dün ve bugünün oynanan ve biten maçlarının olayları `{ k, s, m: { "maç no": [olaylar] } }` (gzip ile sıkıştırılmış). `k`, `s`: dosya yazılırken gün odasının kimliği ve sırası (telefon sonrasını odadan ister; eski dosyalarda yok). Arşiv, silinmez | Sunucu | Site: son 7 gün; bugün ve dün listeden sonra (30 sn önbellekli, eksikler gün odasından); yönetim sayfası | Değişince, en sık 30 sn'de bir (`OZET_R2_ARALIK`) | 150 maç ~95 KB (sıkıştırılmış ~10–15 KB) |
 | R2 `mac/{maç no}.json` | Maçın içeriği `{ durum, istatistik, kadro, puan, oyuncu, olaylar, oran?, g: yazma anı (ms) }` (oran: gün odasındaki oranlar, varsa). Gün dünden eski olunca gün odasından taşınır. Arşiv, silinmez | Sunucu | Maç sayfası (dünden eski günlerde; dün ve bugün gün odasında içerik yoksa, bir kez) | Gün dünden eski olunca | ~2–4 KB |
@@ -63,17 +63,18 @@ Sunucu dün, bugün ve 7 gün ilerinin listesini yazar (fikstür: bugün 30 dk, 
 - Kayıtlı Oranlarım telefonda saklanır (Firestore'a yazılmaz).
 - Analiz sekmesi ilk açılınca `analiz_dizin/futbol` ve bugünün `analiz_gun` dokümanı okunur; başka gün seçilince o günün `analiz_gun`, lig seçilince `analiz_lig`, Detaylı Analiz'e basınca `analiz_futbol/{no}` bir kez okunur. Üstte basketbol seçiliyse aynısı NBA dokümanlarından (`analiz_dizin/nba`, `analiz_nba_gun`, `analiz_nba_lig`, `analiz_nba/{no}`). Başarı Karnesi `analiz_dizin/futbol`'daki `karne`'den. AI Kuponu sekmesi ilk açılınca seçili günlerin `kupon_gun` dokümanları okunur; kupon telefonda kurulur (ek okuma yok), kupondaki maça basınca Detaylı Analiz (`analiz_futbol/{no}` ya da `analiz_nba/{no}`). Analiz sürümü bugünün gün odasından (`v.analiz`) bağlanınca bir kez alınır. Okunan analiz dokümanları telefonda bu sürümle saklanır; sürüm aynıysa Firestore'dan yeniden okunmaz (geçmiş günler ve 1 günden eski maçlar telefondan silinir).
 
-## Hızlı kaynak (gün odasında `h`, `u`)
+## Hızlı kaynak (gün odasında `h`, `u`, `hd`, `hk`)
 
-- Canlı maçta iki kaynaktan (API, hızlı) en son değişen skor gösterilir. Açılışta farklıysa hızlı kaynağınki.
+- Canlı maçta iki kaynaktan (API, hızlı) en son değişen skor, durum ve kırmızı kart gösterilir (üçü ayrı ayrı). Açılışta farklıysa hızlı kaynağınki.
+- Hızlı durum API'ninkinden farklıysa (örneğin hızlı 2. yarı, API devre arası) dakika, durumun hızlı kaynakta değiştiği andan sayılır. Hızlı "MS" gelince maç biten sayılır. Görünüm aynıdır: İY, UA, PEN, MS, DUR, YRD, ERT, İPT.
 - Biten maçta (API'de canlı değil) hızlı kaynağa bakılmaz.
-- Canlı maçta hızlı skor API'ninkinden 2 dk farklı kalırsa sunucu o maçın hızlı kaydını (`h`, `u`) gün odasından siler.
-- Telefon bildirimi (sunucu) golü ve iptali hangi kaynak önce görürse ondan gönderir, aynı skor için bir kez.
+- Canlı maçta hızlı skor API'ninkinden 2 dk farklı kalırsa sunucu o maçın hızlı skorunu ve uyarısını (`h`, `u`) gün odasından siler; durum ya da kırmızı kart 2 dk farklı kalırsa yalnızca o alanı (`hd` ya da `hk`).
+- Telefon bildirimi (sunucu) golü ve iptali hangi kaynak önce görürse ondan gönderir, aynı skor için bir kez. Kırmızı kart, devre arası ve maç sonu da öyle (hızlı kaynaktan gelen kırmızı kart bildiriminde oyuncu adı yok).
 - Uyarı (`u`) varken (yalnızca top oyundayken) satır hafif kırmızı olur; `"2-2"`de beklenen takımın yanında kırmızı nokta. Uyarı geldikten sonra skor değişirse (hangi kaynaktan olursa) kırmızı kalkar.
 - Skor değişince o maçta 1 dk `"k"` uyarısı gösterilmez; `"2-2"` (nokta) gösterilir.
-- **Program yazar:** `POST {ODA_ADRES}/hizli/gun/{maçın günü}`, başlıkta `Authorization: Bearer HIZLI_ANAHTAR` (Cloudflare'de canli-oda → Variables and Secrets). Gövde yalnızca değişenler: `{ "h": { "maç no": "2-1" | null }, "u": { "maç no": "2-2" | "k" | null }, "t": 1 }` (`null` = sil, `t` = programın dakikalık çalışıyorum işareti, telefonlara gitmez; `/bak` sayfasında `hizli_son_isaret`). Biçime uymayan istek hiç yazılmaz (400). Bu anahtar yalnızca bunu yazabilir.
+- **Program yazar:** `POST {ODA_ADRES}/hizli/gun/{maçın günü}`, başlıkta `Authorization: Bearer HIZLI_ANAHTAR` (Cloudflare'de canli-oda → Variables and Secrets). Gövde yalnızca değişenler: `{ "h": { "maç no": "2-1" | null }, "u": { "maç no": "2-2" | "k" | null }, "t": 1 }` (`null` = sil, `t` = programın dakikalık çalışıyorum işareti, telefonlara gitmez; `/bak` sayfasında `hizli_son_isaret`). Durum ve kırmızı kart ayrı istekte: `{ "d": { "maç no": "1Y" | "IY" | "2Y" | "UZB" | "UZ1" | "UZIY" | "UZ2" | "PENB" | "PEN" | "MS" | "DUR" | "YARIDA" | "ERT" | "IPTAL" | null }, "k": { "maç no": "0-1" | null } }`; odada `hd` (`["2Y", değiştiği an ms]`, an odanın saatiyle) ve `hk` olarak durur (telefona giden mesajlarda `d` ve `k` başka anlamda). Cevap `{ s, degisen }`. Biçime uymayan istek hiç yazılmaz (400). Bu anahtar yalnızca bunu yazabilir.
 - **Program okur:** maç listesi R2 `gun/{gün}.json`, takım adları R2 `takim.json` (okuyucudan, yetki gerekmez).
-- Sunucu dün ve bugünün gün odasını dinleyerek hızlı skoru öğrenir (bildirim, R2 gün dosyası, 2 dk kontrolü); sildiğinde aynı adrese `ODA_ANAHTAR` ile yazar.
+- Sunucu dün ve bugünün gün odasını dinleyerek hızlı skoru, durumu ve kırmızı kartı öğrenir (bildirim, R2 gün dosyası, 2 dk kontrolü); sildiğinde aynı adrese `ODA_ANAHTAR` ile yazar.
 
 ---
 
@@ -139,19 +140,21 @@ Cloudflare Durable Objects; kodu `oda/src/index.js`, Cloudflare'de `canli-oda` W
 | `o` | Yalnızca değişikliklerde: olayları değişen maçlar `{ "maç no": [olaylar] \| null }` (Özet). Oda saklamaz; Özet'in tamamı R2 `ozet/{gün}.json` |
 | `h` | `{ "maç no": "2-1" }` hızlı kaynağın skoru (programın yazdığı gibi; kilitli maçta sunucu siler) |
 | `u` | `{ "maç no": "2-2" / "k" }` hızlı kaynağın uyarısı |
+| `hd` | `{ "maç no": ["2Y", değiştiği an (ms)] }` hızlı kaynağın durumu (programın gönderdiği `d`) |
+| `hk` | `{ "maç no": "0-1" }` hızlı kaynağın kırmızı kart sayısı (programın gönderdiği `k`) |
 | `v` | Sürümler `{ takim, analiz }`: takım adları (R2 `takim.json`) ve analiz dosyası (Firestore `analiz_dizin/futbol` → `surum`) |
 | `m` | Yalnızca sunucunun yazmasında: maçların içeriği `{ "maç no": { d?: içerik, oran?: oranlar } \| null }` (null: içerik silinir). Odada maç başına alan alan saklanır; içerik yazılınca içerikte olmayan alanlar silinir (oran hariç) |
 
-`r`, `v`'yi sunucu her seferinde o günün **tam hali** olarak gönderir (yalnızca son gönderilenden farklı alanlar). Oda kendi haliyle karşılaştırır, yalnızca değişenleri saklar ve telefonlara iletir. `o`'yu sunucu yalnızca değişen maçlar olarak gönderir (gönderemezse bir sonrakinde hepsini). `h`, `u`'yu hızlı kaynak yalnızca değişenler olarak yazar. Liste, hızlı kaynak ve sürümler odanın belleğinde hazır durur (oda uyanınca bir kez okunur).
+`r`, `v`'yi sunucu her seferinde o günün **tam hali** olarak gönderir (yalnızca son gönderilenden farklı alanlar). Oda kendi haliyle karşılaştırır, yalnızca değişenleri saklar ve telefonlara iletir. `o`'yu sunucu yalnızca değişen maçlar olarak gönderir (gönderemezse bir sonrakinde hepsini). `h`, `u`, `hd`, `hk`'yi hızlı kaynak yalnızca değişenler olarak yazar. Liste, hızlı kaynak ve sürümler odanın belleğinde hazır durur (oda uyanınca bir kez okunur).
 
 Telefona giden mesajlar:
 
 | Mesaj | Ne zaman |
 |---|---|
-| `{ t: "l", k, s, z, r, h, u, v }` | İlk bağlanışta (ya da kaçırılanlar saklanandan eskiyse): liste, hızlı kaynak, sürümler |
+| `{ t: "l", k, s, z, r, h, u, hd, hk, v }` | İlk bağlanışta (ya da kaçırılanlar saklanandan eskiyse): liste, hızlı kaynak, sürümler |
 | `{ t: "oz", s, o }` | Telefonun `{ a: "oz", s }` isteğine (R2 Özet dosyasını okuyunca, dosyanın `s`'i): o sıradan sonraki Özet değişiklikleri birleşik. `o: null`: günlükte yok (telefon dosyayla yetinir) |
 | `{ t: "h", k, s, z, n }` | Yeniden bağlanışta: ardından kaçırılan `n` değişiklik gelir |
-| `{ t: "d", s, r?, o?, h?, u?, v? }` | Değişiklik: yalnızca değişenler, `null` = silindi |
+| `{ t: "d", s, r?, o?, h?, u?, hd?, hk?, v? }` | Değişiklik: yalnızca değişenler, `null` = silindi |
 | `{ t: "mm", no, g, d }` | Telefonun `{ a: "mac", no }` isteğine (maç sayfası ya da oran sayfası açılınca): maçın içeriğinin tamamı, `g` son değişme anı (ms) |
 | `{ t: "mp", no, g, d }` | Maçın içeriğinde yalnızca değişen alanlar (`null` = silindi); yalnızca o maçı dinleyenlere |
 | `{ t: "my", no }` | Maçın içeriği odada yok (telefon R2 `mac/{no}.json`'a bakar) |

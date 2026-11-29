@@ -7126,15 +7126,27 @@ function checkNames(version) {
 
 /*
  * HIZLI KAYNAK (başka bir bilgisayardaki skor sunucusu), gün odasından:
- *   h { no: "2-1" } onaylı skor, u { no: "2-2" | "k" } uyarı ("2-2" gol bekleniyor, "k" genel uyarı)
- * İki kaynaktan (API, hızlı) en son değişen skor gösterilir; ilk açılışta farklıysa hızlı.
+ *   h { no: "2-1" } onaylı skor, u { no: "2-2" | "k" } uyarı ("2-2" gol bekleniyor, "k" genel uyarı),
+ *   hd { no: ["2Y", değiştiği an (sunucu saati, ms)] } maçın durumu, hk { no: "0-1" } kırmızı kart sayısı
+ * Skor, durum ve kırmızı kartta iki kaynaktan (API, hızlı) en son değişen gösterilir; ilk açılışta farklıysa hızlı.
+ * Hızlı durum API'den farklıysa dakika, durumun hızlı kaynakta değiştiği andan sayılır.
  * Uyarı geldikten sonra skor değişirse uyarı gizlenir.
  */
 const PLAYING_CODES = new Set(['CANLI', '1H', '2H', 'ET']);
 
 const fastScores = new Map();   /* maç no → "2-1" */
 const fastWarns = new Map();    /* maç no → "2-2" | "k" */
-const scoreSources = new Map(); /* maç no → { api, apiAt, fast, fastAt } (değişme anları) */
+const fastStates = new Map();   /* maç no → ["2Y", an] */
+const fastReds = new Map();     /* maç no → "0-1" */
+
+/* Hızlı kaynağın durumunun API karşılığı (sitenin yazısı da buradan: İY, UA, PEN, MS, DUR, YRD, ERT, İPT) */
+const FAST_CODES = {
+    '1Y': '1H', IY: 'HT', '2Y': '2H', UZB: 'BT', UZ1: 'ET', UZIY: 'BT', UZ2: 'ET',
+    PENB: 'P', PEN: 'P', MS: 'FT', DUR: 'SUSP', YARIDA: 'ABD', ERT: 'PST', IPTAL: 'CANC'
+};
+
+/* maç no → { api, apiAt, fast, fastAt } (skorun değişme anları); state ve red: durum ve kırmızı kart için { api, apiAt, fastAt } */
+const scoreSources = new Map();
 const warnScores = new Map();   /* maç no → uyarı geldiğinde gösterilen skor */
 const shownScores = new Map();  /* maç no → son gösterilen skor */
 const quietUntil = new Map();   /* maç no → skor değiştikten sonra "k" uyarısının gösterilmeyeceği an (1 dk) */
@@ -7142,25 +7154,48 @@ const QUIET_TIME = 60000;
 
 function sourceOf(id) {
     if (!scoreSources.has(id))
-        scoreSources.set(id, { api: null, apiAt: 0, fast: null, fastAt: 0 });
+        scoreSources.set(id, {
+            api: null, apiAt: 0, fast: null, fastAt: 0,
+            state: { api: null, apiAt: 0, fastAt: 0 },
+            red: { api: null, apiAt: 0, fastAt: 0 }
+        });
     return scoreSources.get(id);
 }
 
-/* Canlı maçın skoru ve uyarısı hızlı kaynakla birleştirilir */
+/* API'nin değeri değiştiyse değişme anı not edilir (açılışta / öne gelirken "değişim" sayılmaz); hızlı kaynak daha yeniyse true */
+function fastIsNewer(times, api) {
+    if (times.api !== api) {
+        times.apiAt = times.api === null || !scoresSettled ? 0 : Date.now();
+        times.api = api;
+    }
+    return times.fastAt >= times.apiAt;
+}
+
+/* Canlı maçın durumu, skoru, kırmızı kartları ve uyarısı hızlı kaynakla birleştirilir */
 function applyFast(match) {
 
     const source = sourceOf(match.id);
-    const api = match.score ? match.score.join('-') : null;
 
-    /* Uygulama açılırken / öne gelirken gelen ilk değerler "değişim" sayılmaz (iki kaynak farklıysa hızlı) */
-    if (source.api !== api) {
-        source.apiAt = source.api === null || !scoresSettled ? 0 : Date.now();
-        source.api = api;
+    /* Durum: hızlı kaynak daha yeniyse onun kodu; API'yle aynı devredeyse API'nin dakikası kalır */
+    const state = fastStates.get(match.id);
+    if (fastIsNewer(source.state, match.code) && state && FAST_CODES[state[0]] !== match.code) {
+        const code = FAST_CODES[state[0]];
+        match.code = code;
+        match.status = LIVE_CODES.has(code) ? 'live' : DONE_CODES.has(code) ? 'done' : 'upcoming';
+        match.halfStart = HALF_BASE[code] !== undefined ? state[1] : null;
+        const clock = match.halfStart ? halfMinute(code, match.halfStart) : null;
+        match.minute = clock ? clock[0] : null;
+        match.extra = clock ? clock[1] : null;
     }
 
-    const fast = fastScores.get(match.id);
+    /* Kırmızı kart */
+    const reds = fastReds.get(match.id);
+    if (fastIsNewer(source.red, match.reds.join('-')) && reds)
+        match.reds = reds.split('-').map(Number);
 
-    if (fast && source.fastAt >= source.apiAt)
+    /* Skor */
+    const fast = fastScores.get(match.id);
+    if (fastIsNewer(source, match.score ? match.score.join('-') : null) && fast)
         match.score = fast.split('-').map(Number);
 
     const shown = match.score ? match.score.join('-') : '';
@@ -7192,11 +7227,21 @@ function applyFast(match) {
 }
 
 /*
- * Gün odasından gelen hızlı skorlar ve uyarılar: { maç no: değer }, null = silindi.
+ * Gün odasından gelen hızlı skorlar, uyarılar, durumlar ve kırmızı kartlar ({ h, u, hd, hk }): { maç no: değer }, null = silindi.
  * initial: açılışta / yeniden bağlanınca gelen hal, "değişim" sayılmaz (iki kaynak farklıysa hızlı).
  */
-function takeFast(scores, warns, initial) {
-    Object.entries(scores || {}).forEach(([id, value]) => {
+function takeFast(fast, initial) {
+    const take = (list, map, kind, same) => Object.entries(list || {}).forEach(([id, value]) => {
+        const before = map.get(id) ?? null;
+        if (before === value || (before !== null && value !== null && same(before, value)))
+            return;
+        if (value === null) map.delete(id);
+        else map.set(id, value);
+        sourceOf(id)[kind].fastAt = initial ? 0 : Date.now();
+    });
+    take(fast.hd, fastStates, 'state', (a, b) => a[0] === b[0] && a[1] === b[1]);
+    take(fast.hk, fastReds, 'red', (a, b) => a === b);
+    Object.entries(fast.h || {}).forEach(([id, value]) => {
         if ((fastScores.get(id) ?? null) === value)
             return;
         if (value === null) fastScores.delete(id);
@@ -7205,7 +7250,7 @@ function takeFast(scores, warns, initial) {
         source.fastAt = initial ? 0 : Date.now();
         source.fast = value;
     });
-    Object.entries(warns || {}).forEach(([id, value]) => {
+    Object.entries(fast.u || {}).forEach(([id, value]) => {
         if ((fastWarns.get(id) ?? null) === value)
             return;
         if (value === null) fastWarns.delete(id);
@@ -7219,6 +7264,10 @@ function resetScoreTimes() {
     scoreSources.forEach(source => {
         source.apiAt = 0;
         source.fastAt = 0;
+        [source.state, source.red].forEach(times => {
+            times.apiAt = 0;
+            times.fastAt = 0;
+        });
     });
 }
 
@@ -7710,7 +7759,7 @@ function applyEvents(events, changes) {
     });
 }
 
-/* Gün odasından gelen değişiklik: { r?, o?, h?, u? }, her biri { maç no: değer }, null = silindi */
+/* Gün odasından gelen değişiklik: { r?, o?, h?, u?, hd?, hk? }, her biri { maç no: değer }, null = silindi */
 function applyDayChange(day, message) {
     if (message.r) {
         const rows = dayRows.get(day) || new Map();
@@ -7725,7 +7774,7 @@ function applyDayChange(day, message) {
         applyEvents(events, message.o);
         dayEvents.set(day, events);
     }
-    takeFast(message.h, message.u, false);
+    takeFast(message, false);
 }
 
 function openDay(day) {
@@ -7833,13 +7882,13 @@ function openDay(day) {
 
         if (message.t === 'l') {
             /* Liste: hızlı kaynağın bu günün maçlarındaki değerleri de baştan */
-            const scores = {};
-            const warns = {};
+            const fast = { h: {}, u: {}, hd: {}, hk: {} };
             Object.keys(message.r || {}).forEach(no => {
-                scores[no] = (message.h || {})[no] ?? null;
-                warns[no] = (message.u || {})[no] ?? null;
+                Object.keys(fast).forEach(kind => {
+                    fast[kind][no] = (message[kind] || {})[no] ?? null;
+                });
             });
-            takeFast(scores, warns, true);
+            takeFast(fast, true);
             takeRows(message.r);
             if (day === TODAY) {
                 checkNames((message.v || {}).takim);

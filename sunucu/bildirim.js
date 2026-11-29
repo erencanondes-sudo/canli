@@ -4,6 +4,7 @@
  * - Maçta gol, VAR iptali, kırmızı kart, başlama, devre ve maç sonunda konuya tek mesaj gönderir.
  * - Gol ve gol iptali hızlı kaynaktan (gün odasındaki h) da gelir: hangi kaynak önce görürse o gönderir,
  *   diğeri aynı skor için tekrar göndermez (bildirilen skor ortak tutulur).
+ * - Kırmızı kart (hk), devre arası ve maç sonu (hd) da öyle: önce gören gönderir, bildirilenler ortak tutulur.
  * Her olay yalnızca bir kez gönderilir; ilk görülen maç yalnızca not edilir.
  */
 
@@ -22,6 +23,8 @@ const konu = no => 'mac-' + no;
 
 const durumlar = new Map();   /* maç no → { skor, durum, kirmizi, takim, dakika } (API'den) */
 const bildirilen = new Map(); /* maç no → bildirimi gönderilmiş skor [ev, dep] (API ve hızlı kaynak ortak) */
+const bildirilenKirmizi = new Map(); /* maç no → bildirimi gönderilmiş kırmızı kart sayısı [ev, dep] (ortak) */
+const bildirilenDurum = new Map();   /* maç no → bildirimi gönderilmiş durumlar Set("devre", "son") (ortak) */
 const CANLI = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE']);
 
 /* Taraf başına kırmızı kart sayısı (ikinci sarıdan kırmızı dahil) */
@@ -60,14 +63,20 @@ function kontrol(f, olaylar, gonder) {
 
     durumlar.set(no, { skor, durum, kirmizi, takim, dakika });
 
-    /* Bildirilen skor: API'de değişen taraf ilerler (hızlı kaynak öndeyse geri gitmez); iptalde iner */
-    const duyurulan = bildirilen.get(no);
-    const yeni = duyurulan ? duyurulan.slice() : skor.slice();
-    if (once) [0, 1].forEach(t => {
-        if (skor[t] > once.skor[t]) yeni[t] = Math.max(yeni[t], skor[t]);
-        if (skor[t] < once.skor[t]) yeni[t] = skor[t];
-    });
-    bildirilen.set(no, yeni);
+    /* Bildirilen skor ve kırmızı kart: API'de değişen taraf ilerler (hızlı kaynak öndeyse geri gitmez); iptalde iner */
+    const ilerlet = (harita, deger, onceki) => {
+        const duyurulan = harita.get(no);
+        const yeni = duyurulan ? duyurulan.slice() : deger.slice();
+        if (onceki) [0, 1].forEach(t => {
+            if (deger[t] > onceki[t]) yeni[t] = Math.max(yeni[t], deger[t]);
+            if (deger[t] < onceki[t]) yeni[t] = deger[t];
+        });
+        harita.set(no, yeni);
+        return duyurulan;
+    };
+    const duyurulan = ilerlet(bildirilen, skor, once && once.skor);
+    const duyurulanKirmizi = ilerlet(bildirilenKirmizi, kirmizi, once && once.kirmizi);
+    const durumBildirildi = ad => (bildirilenDurum.get(no) || new Set()).has(ad);
 
     if (!once || !gonder) return;
 
@@ -83,17 +92,24 @@ function kontrol(f, olaylar, gonder) {
         }
         if (skor[t] < once.skor[t] && (!duyurulan || skor[t] < duyurulan[t]))
             gonderMesaj(no, 'VAR: ' + takim[t] + ' golü iptal', sonuc);
-        if (kirmizi[t] > once.kirmizi[t]) {
+        /* Hızlı kaynak bu kırmızı kartı zaten bildirdiyse tekrar gönderilmez */
+        if (kirmizi[t] > Math.max(once.kirmizi[t], duyurulanKirmizi ? duyurulanKirmizi[t] : 0)) {
             const oyuncu = oyuncular(olaylar, t, 'k').pop() || '';
             gonderMesaj(no, '🟥 Kırmızı kart: ' + takim[t], dakika + (oyuncu ? oyuncu + ' · ' : '') + sonuc);
         }
     });
 
+    const durumGonder = (ad, baslik) => {
+        if (durumBildirildi(ad)) return;
+        bildirilenDurum.set(no, (bildirilenDurum.get(no) || new Set()).add(ad));
+        gonderMesaj(no, baslik, sonuc);
+    };
+
     if (once.durum !== 'HT' && durum === 'HT')
-        gonderMesaj(no, 'Devre arası', sonuc);
+        durumGonder('devre', 'Devre arası');
 
     if (!BITTI.has(once.durum) && BITTI.has(durum))
-        gonderMesaj(no, 'Maç sonu', sonuc);
+        durumGonder('son', 'Maç sonu');
 }
 
 /* ---------- Hızlı kaynak (gün odasından, index.js iletir) ---------- */
@@ -123,8 +139,59 @@ function hizliSkor(no, deger, gonder) {
     });
 }
 
+/*
+ * Hızlı kaynağın kırmızı kartı ("0-1") API'nin bildirdiğinden ilerideyse kırmızı kart bildirimi.
+ * Hızlı kaynağın durumu IY / MS olunca devre arası / maç sonu bildirimi. Yalnızca API'de canlı görünen maçlarda.
+ */
+function hizliKirmizi(no, deger, gonder) {
+
+    const d = durumlar.get(no);
+    const m = /^(\d+)-(\d+)$/.exec(deger || '');
+    if (!d || !m || !CANLI.has(d.durum)) return;
+
+    const kirmizi = [Number(m[1]), Number(m[2])];
+    const duyurulan = bildirilenKirmizi.get(no) || d.kirmizi;
+    bildirilenKirmizi.set(no, kirmizi.slice());
+
+    if (!gonder) return;
+
+    const skor = bildirilen.get(no) || d.skor;
+    const sonuc = d.takim[0] + ' ' + skor[0] + ' - ' + skor[1] + ' ' + d.takim[1];
+    [0, 1].forEach(t => {
+        if (kirmizi[t] > duyurulan[t])
+            gonderMesaj(no, '🟥 Kırmızı kart: ' + d.takim[t], d.dakika + sonuc);
+    });
+}
+
+function hizliDurum(no, deger, gonder) {
+
+    const d = durumlar.get(no);
+    const ad = deger === 'IY' ? 'devre' : deger === 'MS' ? 'son' : null;
+    if (!d || !ad || !CANLI.has(d.durum)) return;
+
+    const bildirilenler = bildirilenDurum.get(no) || new Set();
+    bildirilenDurum.set(no, bildirilenler);
+    if (bildirilenler.has(ad) || (ad === 'devre' && d.durum === 'HT')) return;
+    bildirilenler.add(ad);
+
+    if (!gonder) return;
+
+    const skor = bildirilen.get(no) || d.skor;
+    gonderMesaj(no, ad === 'devre' ? 'Devre arası' : 'Maç sonu', d.takim[0] + ' ' + skor[0] + ' - ' + skor[1] + ' ' + d.takim[1]);
+}
+
+/* Hızlı kaynağın durumunun API'deki karşılığı (ilki yazılan kod): sunucunun gün dosyası ve karşılaştırma için */
+const HIZLI_API = {
+    '1Y': ['1H'], IY: ['HT'], '2Y': ['2H'], UZB: ['BT'], UZ1: ['ET'], UZIY: ['BT'], UZ2: ['ET'],
+    PENB: ['P', 'BT'], PEN: ['P'], MS: ['FT', 'AET', 'PEN'], DUR: ['SUSP', 'INT'], YARIDA: ['ABD'], ERT: ['PST'], IPTAL: ['CANC']
+};
+
 const hizliKayit = new Map();  /* maç no → hızlı kaynağın skoru "2-1" */
 const hizliFark = new Map();   /* maç no → API skorundan farklı olduğu ilk an (ms) */
+const hizliDurumKayit = new Map();    /* maç no → hızlı kaynağın durumu ["2Y", değiştiği an ms] */
+const hizliKirmiziKayit = new Map();  /* maç no → hızlı kaynağın kırmızı kartı "0-1" */
+const durumFark = new Map();          /* maç no → durumu API'dekinden farklı olduğu ilk an (ms) */
+const kirmiziFark = new Map();        /* maç no → kırmızı kartı API'dekinden farklı olduğu ilk an (ms) */
 
 /*
  * Gün odasından gelen hızlı skorlar: { maç no: "2-1" }, null = silindi (uyarılar sunucuyu ilgilendirmez).
@@ -148,31 +215,69 @@ function hizliAl(skorlar, gonder) {
     return degisen;
 }
 
+/* Gün odasından gelen hızlı durumlar ({ maç no: ["2Y", an] }) ve kırmızı kartlar ({ maç no: "0-1" }); hizliAl gibi */
+function hizliDurumAl(degerler, gonder) {
+    return hizliKaydet(hizliDurumKayit, durumFark, degerler, (no, deger) => hizliDurum(no, deger[0], gonder),
+        (a, b) => a && b && a[0] === b[0] && a[1] === b[1]);
+}
+
+function hizliKirmiziAl(degerler, gonder) {
+    return hizliKaydet(hizliKirmiziKayit, kirmiziFark, degerler, (no, deger) => hizliKirmizi(no, deger, gonder), (a, b) => a === b);
+}
+
+function hizliKaydet(kayit, fark, degerler, yeniGeldi, ayni) {
+    const degisen = new Set();
+    for (const [anahtar, deger] of Object.entries(degerler || {})) {
+        const no = Number(anahtar);
+        const once = kayit.get(no) ?? null;
+        if (once === deger || (once !== null && deger !== null && ayni(once, deger))) continue;
+        if (deger === null) {
+            kayit.delete(no);
+            fark.delete(no);
+        } else {
+            kayit.set(no, deger);
+            yeniGeldi(no, deger);
+        }
+        degisen.add(no);
+    }
+    return degisen;
+}
+
 /*
  * Hızlı kaynağın skoru, canlı maçta API'nin skorundan HIZLI_FARK süresince farklı kalırsa
  * (program durmuş, yanlış ya da iptal edilmiş gol) maçın hızlı kaydı ve uyarısı silinir; site API skoruna döner.
+ * Durum ve kırmızı kart da öyle: API'dekinden HIZLI_FARK süresince farklı kalırsa yalnızca o alan silinir.
  * Yalnızca API'nin canlı skoru yeni çekilmişken çağrılır (index.js), API'ye ulaşılamıyorsa karşılaştırılmaz.
- * sil(maç no): kaydı gün odasından siler (index.js verir).
+ * sil(maç no, alanlar): kaydı gün odasından siler (index.js verir; alanlar "h", "u", "d", "k").
  */
 function hizliKontrol(sil) {
     const t = Date.now();
-    for (const [no, deger] of hizliKayit) {
-        const d = durumlar.get(no);
-        if (!d || !CANLI.has(d.durum) || deger === d.skor.join('-')) {
-            hizliFark.delete(no);
-            continue;
+    /* kayit: hızlı değerler, fark: farklı olduğu ilk an, apiyle(değer, API hali): aynı mı, turler: silinecek alanlar */
+    const denetle = (kayit, fark, apiyle, turler) => {
+        for (const [no, deger] of kayit) {
+            const d = durumlar.get(no);
+            if (!d || !CANLI.has(d.durum) || apiyle(deger, d)) {
+                fark.delete(no);
+                continue;
+            }
+            if (!fark.has(no)) fark.set(no, t);
+            else if (t - fark.get(no) >= A.HIZLI_FARK) {
+                fark.delete(no);
+                console.log('Hızlı kayıt silindi (' + no + ', ' + turler.join(', ') + '): ' + JSON.stringify(deger) + ', API ' + d.durum + ' ' + d.skor.join('-') + ' kırmızı ' + d.kirmizi.join('-'));
+                sil(no, turler);
+            }
         }
-        if (!hizliFark.has(no)) hizliFark.set(no, t);
-        else if (t - hizliFark.get(no) >= A.HIZLI_FARK) {
-            hizliFark.delete(no);
-            console.log('Hızlı kayıt silindi (' + no + '): ' + deger + ', API ' + d.skor.join('-'));
-            sil(no);
-        }
-    }
+    };
+    denetle(hizliKayit, hizliFark, (deger, d) => deger === d.skor.join('-'), ['h', 'u']);
+    denetle(hizliDurumKayit, durumFark, (deger, d) => d.durum === 'LIVE' || (HIZLI_API[deger[0]] || []).includes(d.durum), ['d']);
+    denetle(hizliKirmiziKayit, kirmiziFark, (deger, d) => deger === d.kirmizi.join('-'), ['k']);
 }
 
 /* Hızlı kaynağın maç için son skoru ("2-1"), yoksa undefined */
 const hizliSkoru = no => hizliKayit.get(no);
+/* Hızlı kaynağın durumu ["2Y", an] / kırmızı kartı "0-1", yoksa undefined */
+const hizliDurumu = no => hizliDurumKayit.get(no);
+const hizliKirmizisi = no => hizliKirmiziKayit.get(no);
 
 function gonderMesaj(no, baslik, metin) {
     let mesajci;
@@ -261,4 +366,4 @@ async function eskiZilSil() {
     }
 }
 
-module.exports = { kontrol, hizliAl, hizliKontrol, hizliSkoru, abone, tokenlaraGonder, eskiZilSil };
+module.exports = { kontrol, hizliAl, hizliDurumAl, hizliKirmiziAl, hizliKontrol, hizliSkoru, hizliDurumu, hizliKirmizisi, HIZLI_API, abone, tokenlaraGonder, eskiZilSil };

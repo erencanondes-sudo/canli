@@ -14,7 +14,7 @@
  * sil(yol): gün odasını boşaltır ("gun/2026-11-09").
  * Aynı oda için istekler sırayla gider; beklerken yenisi gelirse yalnızca en son hali gider.
  * Gönderilemezse o odanın "son gönderilen"i unutulur: bir sonraki yazmada alanların hepsi yeniden gider.
- * hizliSil(gün, nolar): maçların hızlı skorunu ve uyarısını gün odasından siler (hızlı kaynağın yazdığı h, u).
+ * hizliSil(gün, nolar, alanlar): maçların hızlı kaydını gün odasından siler (hızlı kaynağın yazdığı h, u, d, k; verilmezse hepsi).
  * dinle(gün, mesajGeldi): gün odasına telefon gibi bağlanır (hızlı kaynağı öğrenmek için; anahtarla, ana odaya: kopya sınırına
  *   takılmaz). Her bağlanışta oda her şeyi
  *   baştan gönderir ("l"), sonra değişiklikler ("d"). Kopunca 5 sn sonra yeniden bağlanır. Kapatma fonksiyonu döner.
@@ -115,10 +115,10 @@ async function bosalt(yol) {
     gidiyor.delete(yol);
 }
 
-async function hizliSil(gunAdi, nolar) {
+async function hizliSil(gunAdi, nolar, alanlar = ['h', 'u', 'd', 'k']) {
     const bos = Object.fromEntries(nolar.map(no => [no, null]));
     try {
-        await istek('/hizli/gun/' + gunAdi, 'POST', { h: bos, u: bos });
+        await istek('/hizli/gun/' + gunAdi, 'POST', Object.fromEntries(alanlar.map(alan => [alan, bos])));
     } catch (e) {
         sonHata = e.message;
         console.error(e.message);

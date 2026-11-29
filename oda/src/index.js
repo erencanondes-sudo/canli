@@ -39,6 +39,11 @@ import { uygunsuz } from './filtre.js';
 import { hesap } from './hesap.js';
 
 const BICIM = { gun: /^\d{4}-\d{2}-\d{2}$/, mac: /^\d{1,10}$/ };
+/* Hızlı kaynağın maç durumları (d) */
+const HIZLI_DURUM = /^(1Y|IY|2Y|UZB|UZ1|UZIY|UZ2|PENB|PEN|MS|DUR|YARIDA|ERT|IPTAL)$/;
+/* veri tablosundaki değerin metni / metinden değeri (hd JSON, v sayı, diğerleri metin) */
+const veriMetni = (tur, deger) => tur === 'hd' ? JSON.stringify(deger) : String(deger);
+const veriOku = (tur, metin) => tur === 'hd' ? JSON.parse(metin) : tur === 'v' ? Number(metin) : metin;
 const GUNLUK_SAKLA = 300;        /* gün odası son bu kadar değişikliği saklar (yeniden bağlanış ve Özet'in eksikleri için) */
 const BELLEK_SAKLA = 300;        /* ... ve bellekte de tutar (oda uyanıkken satır okunmaz) */
 const KACIRILAN_SINIR = 100;     /* telefon bundan fazla değişiklik kaçırdıysa liste baştan gider (Özet'i R2'den yeniden okur) */
@@ -246,7 +251,8 @@ class Oda extends DurableObject {
  * GÜN ODASI
  * bilgi tablosunda "liste": günün satırları { maç no: satır } (tek satır, JSON metni); gun (odanın günü), kopya (kopyada numarası),
  *   hazir (kopya ana odadan doldu), kopyalar (ana odada: çalışan kopyaların numaraları, JSON)
- * veri tablosu: tur h (hızlı skor "2-1"), u (hızlı uyarı "2-2" / "k"), v (sürümler: takim, analiz; sayı)
+ * veri tablosu: tur h (hızlı skor "2-1"), u (hızlı uyarı "2-2" / "k"), hd (hızlı durum ["2Y", değiştiği an ms]; JSON),
+ *   hk (hızlı kırmızı kart "0-1"), v (sürümler: takim, analiz; sayı)
  * gunluk tablosu: değişiklikler (sıra → mesaj), son 300; bellekte de (oda uyanıkken eksikler oradan gider)
  * mac tablosu: maçların içeriği, maç başına alan alan (no, ad, v: JSON metni); ad "_g": içeriğin son değişme anı (ms)
  * r, v'yi sunucu o günün tam hali olarak yazar (oda karşılaştırır); o'yu (Özet) yalnızca değişen maçlar olarak yazar,
@@ -254,13 +260,14 @@ class Oda extends DurableObject {
  * m'yi (maç içeriği) yalnızca değişen maçlar olarak yazar: { maç no: { d?: içerik, oran?: oranlar } | null (silinir) };
  * içerikler gün eskiyince (dünden eski) sunucu tarafından R2'ye taşınır, oda boşaltılır;
  * içerik alan alan karşılaştırılır, içerikte olmayan alanlar silinir (oran hariç, o ayrı yazılır).
- * h, u'yu hızlı kaynak yazar (hizli: yalnızca değişenler).
+ * h, u, hd, hk'yi hızlı kaynak yazar (hizli: yalnızca değişenler; programın gönderdiği d, k odada hd, hk adıyla durur,
+ * çünkü telefona giden mesajlarda d ve k başka anlamda kullanılıyor).
  * Liste, hızlı kaynak ve sürümler bellekte tutulur; oda uyanınca bir kez okunur. Maç içeriği bellekte tutulmaz.
  *
  * Telefona giden mesajlar:
- *   { t: "l", k, s, z, r, h, u, v }  liste (satırlar, hızlı kaynak, sürümler), ilk bağlanışta ya da 100'den fazla değişiklik kaçırıldıysa
+ *   { t: "l", k, s, z, r, h, u, hd, hk, v }  liste (satırlar, hızlı kaynak, sürümler), ilk bağlanışta ya da 100'den fazla değişiklik kaçırıldıysa
  *   { t: "h", k, s, z, n }         yeniden bağlanış: ardından kaçırılan n değişiklik ("d") gelir (0: telefon güncel)
- *   { t: "d", s, r?, o?, h?, u?, v? }  değişiklik: yalnızca değişenler; null = silindi
+ *   { t: "d", s, r?, o?, h?, u?, hd?, hk?, v? }  değişiklik: yalnızca değişenler; null = silindi
  *   { t: "oz", s, o }              telefonun { a: "oz", s } isteğine: s'den sonraki Özet değişiklikleri birleşik
  *                                  (o: null = günlükte yok, telefon R2 dosyasıyla yetinir)
  *   { t: "mm", no, g, d }          telefonun { a: "mac", no } isteğine: maçın içeriğinin tamamı (g: son değişme anı)
@@ -289,12 +296,12 @@ export class GunOdasi extends Oda {
         this.bozuk = this.bozuk || new Set();
     }
 
-    /* Bellekteki hal (yoksa okunur): { r, h, u, v, metin: listenin hazır JSON parçası } */
+    /* Bellekteki hal (yoksa okunur): { r, h, u, hd, hk, v, metin: listenin hazır JSON parçası } */
     hal() {
         if (!this.bellek) {
-            const hal = { r: JSON.parse(this.bilgi('liste') || '{}'), h: {}, u: {}, v: {}, metin: null };
-            for (const { tur, no, v } of this.sql.exec("SELECT tur, no, v FROM veri WHERE tur IN ('h', 'u', 'v')"))
-                hal[tur][no] = tur === 'v' ? Number(v) : v;
+            const hal = { r: JSON.parse(this.bilgi('liste') || '{}'), h: {}, u: {}, hd: {}, hk: {}, v: {}, metin: null };
+            for (const { tur, no, v } of this.sql.exec("SELECT tur, no, v FROM veri WHERE tur IN ('h', 'u', 'hd', 'hk', 'v')"))
+                hal[tur][no] = veriOku(tur, v);
             this.bellek = hal;
         }
         return this.bellek;
@@ -326,7 +333,7 @@ export class GunOdasi extends Oda {
         this.kimlik();
         const s = this.sira() + 1;
         const metin = JSON.stringify({ t: 'd', s, ...degisen });
-        if (degisen.r || degisen.h || degisen.u || degisen.v)
+        if (degisen.r || degisen.h || degisen.u || degisen.hd || degisen.hk || degisen.v)
             this.hal().metin = null;
         this.gunluge(s, metin);
         this.ilet({ d: metin });
@@ -526,21 +533,24 @@ export class GunOdasi extends Oda {
     }
 
     /*
-     * Hızlı kaynak yazar: { h?: { no: "2-1" | null }, u?: { no: "2-2" | "k" | null }, t?: 1 }, yalnızca değişenler (null = sil).
+     * Hızlı kaynak yazar: { h?: { no: "2-1" | null }, u?: { no: "2-2" | "k" | null }, t?: 1 } ya da (ayrı istekte)
+     * { d?: { no: "2Y" | null }, k?: { no: "0-1" | null } }; yalnızca değişenler (null = sil).
+     * d (durum) odada hd olarak [durum, değiştiği an] saklanır (telefon, API geride kalınca dakikayı bu andan sayar); k odada hk.
      * t: programın çalıştığını gösteren işaret (zamanı saklanır, telefonlara gitmez). Biçime uymayan istek hiç yazılmaz (null döner).
      */
     hizli(govde, gun) {
-        const BICIMLER = { h: /^\d+-\d+$/, u: /^(k|\d+-\d+)$/ };
+        const ALANLAR = { h: 'h', u: 'u', d: 'hd', k: 'hk' };
+        const BICIMLER = { h: /^\d+-\d+$/, u: /^(k|\d+-\d+)$/, d: HIZLI_DURUM, k: /^\d+-\d+$/ };
         if (!govde || typeof govde !== 'object')
             return null;
-        for (const tur of ['h', 'u']) {
-            const alan = govde[tur];
+        for (const alanAdi of Object.keys(ALANLAR)) {
+            const alan = govde[alanAdi];
             if (alan === undefined)
                 continue;
             if (!alan || typeof alan !== 'object')
                 return null;
             for (const [no, deger] of Object.entries(alan))
-                if (!BICIM.mac.test(no) || (deger !== null && !BICIMLER[tur].test(String(deger))))
+                if (!BICIM.mac.test(no) || (deger !== null && !BICIMLER[alanAdi].test(String(deger))))
                     return null;
         }
 
@@ -550,16 +560,18 @@ export class GunOdasi extends Oda {
 
         const hal = this.hal();
         const degisen = {};
-        for (const tur of ['h', 'u']) {
+        for (const [alanAdi, tur] of Object.entries(ALANLAR)) {
             const fark = {};
-            for (const [no, deger] of Object.entries(govde[tur] || {})) {
-                if ((hal[tur][no] ?? null) === deger)
+            for (const [no, gelen] of Object.entries(govde[alanAdi] || {})) {
+                const once = hal[tur][no] ?? null;
+                if ((tur === 'hd' ? once && once[0] : once) === gelen || (once === null && gelen === null))
                     continue;
+                const deger = gelen !== null && tur === 'hd' ? [gelen, Date.now()] : gelen;
                 if (deger === null) {
                     this.sql.exec('DELETE FROM veri WHERE tur = ? AND no = ?', tur, no);
                     delete hal[tur][no];
                 } else {
-                    this.sql.exec('INSERT OR REPLACE INTO veri (tur, no, v) VALUES (?, ?, ?)', tur, no, deger);
+                    this.sql.exec('INSERT OR REPLACE INTO veri (tur, no, v) VALUES (?, ?, ?)', tur, no, veriMetni(tur, deger));
                     hal[tur][no] = deger;
                 }
                 fark[no] = deger;
@@ -611,7 +623,7 @@ export class GunOdasi extends Oda {
         /* Liste bellekteki hazır metinden (değişince bir kez yeniden hazırlanır) */
         const hal = this.hal();
         if (!hal.metin)
-            hal.metin = JSON.stringify({ r: hal.r, h: hal.h, u: hal.u, v: hal.v }).slice(1);
+            hal.metin = JSON.stringify({ r: hal.r, h: hal.h, u: hal.u, hd: hal.hd, hk: hal.hk, v: hal.v }).slice(1);
         ws.send('{"t":"l","k":' + JSON.stringify(kimlik) + ',"s":' + sira + ',"z":' + z + ',' + hal.metin);
     }
 
@@ -765,18 +777,18 @@ export class GunOdasi extends Oda {
                 }
                 this.bilgiYaz('liste', JSON.stringify(hal.r));
             }
-            for (const tur of ['h', 'u', 'v']) {
+            for (const tur of ['h', 'u', 'hd', 'hk', 'v']) {
                 for (const [no, deger] of Object.entries(m[tur] || {})) {
                     if (deger === null) {
                         this.sql.exec('DELETE FROM veri WHERE tur = ? AND no = ?', tur, no);
                         delete hal[tur][no];
                     } else {
-                        this.sql.exec('INSERT OR REPLACE INTO veri (tur, no, v) VALUES (?, ?, ?)', tur, no, String(deger));
-                        hal[tur][no] = tur === 'v' ? Number(deger) : deger;
+                        this.sql.exec('INSERT OR REPLACE INTO veri (tur, no, v) VALUES (?, ?, ?)', tur, no, veriMetni(tur, deger));
+                        hal[tur][no] = veriOku(tur, veriMetni(tur, deger));
                     }
                 }
             }
-            if (m.r || m.h || m.u || m.v)
+            if (m.r || m.h || m.u || m.hd || m.hk || m.v)
                 hal.metin = null;
             this.gunluge(m.s, paket.d);
         }
@@ -832,6 +844,8 @@ export class GunOdasi extends Oda {
             r: hal.r,
             h: hal.h,
             u: hal.u,
+            hd: hal.hd,
+            hk: hal.hk,
             v: hal.v,
             son_degisiklikler: this.sql.exec('SELECT v FROM gunluk ORDER BY s DESC LIMIT 20').toArray().map(x => JSON.parse(x.v))
         };

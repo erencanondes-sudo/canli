@@ -112,7 +112,7 @@ function yonetimDinle() {
             return;
         }
         if (veri.tur === 'hizli_sil' && no) hizliSilMac(no);
-        if (ad === 'hizli_sil_hepsi') [...hizliGunleri.keys()].forEach(hizliSilMac);
+        if (ad === 'hizli_sil_hepsi') [...hizliGunleri.keys()].forEach(no => hizliSilMac(no));
         db.sil('istek/' + ad).catch(e => console.error('İstek silinemedi (' + ad + '): ' + e.message));
     });
 
@@ -484,9 +484,15 @@ function gunYaz(gun) {
         const satir = B.satir(k.f, ertesi, devre, kirmizi);
         satirlar[no] = satir;
 
-        const skor = CANLI.has(durumu(k)) && !elle.has(no) && bildirim.hizliSkoru(no);
-        const hizli = /^(\d+)-(\d+)$/.exec(skor || '');
-        duz[no] = hizli ? B.satir({ ...k.f, goals: { home: Number(hizli[1]), away: Number(hizli[2]) } }, ertesi, devre, kirmizi) : satir;
+        /* R2 dosyasında canlı maçta hızlı kaynağın skoru, durumu ve kırmızı kartı (varsa) */
+        const canli = CANLI.has(durumu(k)) && !elle.has(no);
+        const hizli = canli && /^(\d+)-(\d+)$/.exec(bildirim.hizliSkoru(no) || '');
+        const hizliKirmizi = canli && /^(\d+)-(\d+)$/.exec(bildirim.hizliKirmizisi(no) || '');
+        const hizliDevre = canli && hizliDevreMetni(k, bildirim.hizliDurumu(no), devre);
+        duz[no] = hizli || hizliKirmizi || hizliDevre
+            ? B.satir(hizli ? { ...k.f, goals: { home: Number(hizli[1]), away: Number(hizli[2]) } } : k.f, ertesi,
+                hizliDevre || devre, hizliKirmizi ? [Number(hizliKirmizi[1]), Number(hizliKirmizi[2])] : kirmizi)
+            : satir;
     }
 
     const surumler = {};
@@ -496,6 +502,17 @@ function gunYaz(gun) {
     const [dun, bugun] = gunler();
     if (gun === dun || gun === bugun) oda.gun(gun, { r: satirlar, v: surumler });
     depo.yaz('gun/' + gun + '.json', JSON.stringify(duz));
+}
+
+/*
+ * Hızlı kaynağın durumu (["2Y", değiştiği an ms]) satırın durum alanı olarak; API'nin durumuyla aynıysa null (API'ninki kalır).
+ * Oynanan devrede "2H3725" (devrenin başladığı an: hızlı kaynakta değiştiği an), diğerlerinde API kodu (HT, FT…).
+ */
+function hizliDevreMetni(k, hizli, devre) {
+    const kodlar = hizli && bildirim.HIZLI_API[hizli[0]];
+    if (!kodlar || kodlar.includes(durumu(k))) return null;
+    const kod = kodlar[0];
+    return ['1H', '2H', 'ET'].includes(kod) ? kod + (Math.floor(hizli[1] / 1000) - k.f.fixture.timestamp) : kod;
 }
 
 /* Hızlı kaynağın skoru değişince (ya da kaydı silinince) maçın günleri hemen yeniden yazılır (R2 dosyası) */
@@ -525,32 +542,40 @@ function hizliDinle(gunler) {
 }
 
 function hizliMesaj(gun, mesaj) {
-    let skorlar;
-    if (mesaj.t === 'l') {
-        /* Bu günün maçlarında hızlı kaydı olmayanlar silinmiş sayılır */
-        skorlar = {};
-        Object.keys(mesaj.r || {}).forEach(no => { skorlar[no] = null; });
-        Object.assign(skorlar, mesaj.h || {});
-    } else if (mesaj.t === 'd' && mesaj.h) {
-        skorlar = mesaj.h;
-    } else {
-        return;
-    }
-    for (const [no, deger] of Object.entries(skorlar)) {
-        if (deger === null) {
-            if (hizliGunleri.get(Number(no)) === gun) hizliGunleri.delete(Number(no));
-        } else {
-            hizliGunleri.set(Number(no), gun);
-        }
-    }
-    bildirim.hizliAl(skorlar, mesaj.t === 'd' && canliSaatte()).forEach(hizliDegisti);
+    /* h skor, hd durum, hk kırmızı kart; "l" gelince bu günün maçlarında kaydı olmayanlar silinmiş sayılır */
+    const al = tur => {
+        if (mesaj.t === 'd') return mesaj[tur];
+        if (mesaj.t !== 'l') return null;
+        const hepsi = {};
+        Object.keys(mesaj.r || {}).forEach(no => { hepsi[no] = null; });
+        return Object.assign(hepsi, mesaj[tur] || {});
+    };
+    const gonder = mesaj.t === 'd' && canliSaatte();
+    const degisen = new Set();
+    const isle = (tur, alici) => {
+        const degerler = al(tur);
+        if (!degerler) return;
+        for (const [no, deger] of Object.entries(degerler))
+            if (deger !== null) hizliGunleri.set(Number(no), gun);
+        alici(degerler, gonder).forEach(no => degisen.add(no));
+    };
+    isle('h', bildirim.hizliAl);
+    isle('hd', bildirim.hizliDurumAl);
+    isle('hk', bildirim.hizliKirmiziAl);
+    /* Hızlı kaydı kalmayan maç bu günden çıkar */
+    degisen.forEach(no => {
+        if (hizliGunleri.get(no) === gun && bildirim.hizliSkoru(no) === undefined &&
+            bildirim.hizliDurumu(no) === undefined && bildirim.hizliKirmizisi(no) === undefined)
+            hizliGunleri.delete(no);
+    });
+    degisen.forEach(hizliDegisti);
 }
 
-/* Maçın hızlı kaydını (skor ve uyarı) gün odasından siler */
-function hizliSilMac(no) {
+/* Maçın hızlı kaydını gün odasından siler (alanlar: "h", "u", "d", "k"; verilmezse hepsi) */
+function hizliSilMac(no, alanlar) {
     const k = maclar.get(no);
     const gunler = new Set([hizliGunleri.get(no), k && k.gun, k && k.gun2].filter(Boolean));
-    gunler.forEach(gun => oda.hizliSil(gun, [no]));
+    gunler.forEach(gun => oda.hizliSil(gun, [no], alanlar));
 }
 
 /*
