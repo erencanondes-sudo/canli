@@ -6597,7 +6597,7 @@ function rowEvents(list) {
     return list
         .filter(e => e[3] === 'g' || e[3] === 'k' || (e[3] === 'v' && !used.has(e)))
         .map(e => {
-            const [minute, extra, side, type, detail, player] = e;
+            const [minute, extra, side, type, detail, player, second] = e;
             return {
                 side: side === 1 ? 'away' : 'home',
                 type: type === 'v' ? 'var' : type === 'g' ? (detail === 'kp' ? 'miss' : 'goal') : detail === 's' ? 'yellow' : 'red',
@@ -6605,6 +6605,8 @@ function rowEvents(list) {
                 minute: minute,
                 extra: extra,
                 player: player,
+                /* Golde asist yapan oyuncu (varsa) */
+                assist: type === 'g' && detail !== 'kp' ? second || null : null,
                 cancelled: cancelled.has(e)
             };
         });
@@ -14142,6 +14144,22 @@ function renderSummary(match) {
         if (event.type === 'goal') {
             label.textContent = '⚽ ' + (event.player || 'Gol') +
                 (event.detail === 'p' ? ' (P)' : event.detail === 'kk' ? ' (KK)' : '');
+            /* Asist: oyuncu değişikliğindeki gibi altta gri (iptal edilen golde yazılmaz) */
+            if (event.assist && !event.cancelled) {
+                const goal = label.textContent;
+                label.textContent = '';
+                label.classList.add('event-sub');
+                [['span', goal], ['small', 'Asist: ' + event.assist]].forEach(([tag, name]) => {
+                    const line = document.createElement('span');
+                    line.className = 'sub-line';
+                    const text = document.createElement(tag);
+                    if (tag === 'small')
+                        text.className = 'event-out';
+                    text.textContent = name;
+                    line.appendChild(text);
+                    label.appendChild(line);
+                });
+            }
             /* VAR ile iptal: üstü çizili, yanında "VAR iptal" */
             if (event.cancelled) {
                 label.classList.add('goal-cancelled');
