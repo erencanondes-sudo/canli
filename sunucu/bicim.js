@@ -65,16 +65,30 @@ function sayi(v) {
 }
 
 /* Olay: [dakika, uzatma, taraf, tür, ayrıntı, oyuncu, ikinci oyuncu] */
-function olaylar(f) {
+/*
+ * Kadrodaki oyuncu adları: oyuncu no → ad. API olaylarda adı kadrodakinden farklı (kısaltılmış) yazabiliyor;
+ * olaylarda kadrodaki ad kullanılır ki sitede kadrodaki oyuncuyla eşleşsin (kart, gol, değişiklik).
+ */
+function kadroAdlari(f) {
+    const adlar = new Map();
+    (f.lineups || []).forEach(t => [...(t.startXI || []), ...(t.substitutes || [])].forEach(p => {
+        if (p && p.player && p.player.id && p.player.name) adlar.set(p.player.id, ad(p.player.name));
+    }));
+    return adlar;
+}
+
+/* adlar: kadrodaki adlar (verilmezse maçın kendi kadrosundan; canlı listede kadro gelmediği için sunucu saklayıp verir) */
+function olaylar(f, adlar = kadroAdlari(f)) {
     const ev = f.teams.home.id;
+    const isim = o => (o && o.id && adlar.get(o.id)) || ad((o || {}).name);
     return (f.events || []).map(e => [
         (e.time || {}).elapsed,
         (e.time || {}).extra,
         (e.team || {}).id === ev ? 0 : (e.team || {}).id ? 1 : null,
         TUR[e.type] || e.type,
         e.type === 'subst' ? null : (AYRINTI[e.detail] || e.detail || null),
-        ad((e.player || {}).name),
-        ad((e.assist || {}).name)
+        isim(e.player),
+        isim(e.assist)
     ]);
 }
 
@@ -227,4 +241,4 @@ function macDokumani(f, olay) {
     return dokuman;
 }
 
-module.exports = { olaylar, kisaOlay, satir, macDokumani, ad, hafta };
+module.exports = { olaylar, kadroAdlari, kisaOlay, satir, macDokumani, ad, hafta };

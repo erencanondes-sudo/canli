@@ -188,7 +188,10 @@ function kaydet(f, canliIstek) {
     const sa = saatTR(ts);
     k.gun = macGunu(ts);
     k.gun2 = sa >= A.SABAH[0] && sa < A.SABAH[1] ? takvimGunu(ts) : null;
-    if (f.events) k.apiOlaylar = B.olaylar(f);
+    /* Kadro gelince oyuncu adları saklanır (canlı listede kadro yok; olaylardaki adlar kadrodakine çevrilir) */
+    const adlar = B.kadroAdlari(f);
+    if (adlar.size) k.adlar = adlar;
+    if (f.events) k.apiOlaylar = B.olaylar(f, k.adlar || adlar);
     k.olaylar = elleOlaylar(no) || k.apiOlaylar;
     espn.apiAl(k);
     espnUygula(no, k);
