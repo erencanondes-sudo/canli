@@ -4733,16 +4733,15 @@ body.has-layer .ac-kapa svg {
     color: #6b7280;
 }
 
-/* Kutular yazıları kadar geniş, satırı doldurur; sığmayan alt satıra geçer */
+/* 4 eşit kutu (hücumda 5); uzun yazı kutunun içinde iki satıra iner */
 .pc-grid {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 4), 1fr);
     gap: .4em;
 }
 
 .pc-cell {
-    flex: 1 1 auto;
-    padding: .3em .45em .28em;
+    padding: .3em .2em .28em;
     border-radius: .6em;
     background: white;
     text-align: center;
@@ -4757,7 +4756,6 @@ body.has-layer .ac-kapa svg {
 
 .pc-cell span {
     display: block;
-    white-space: nowrap;
     margin-top: .1em;
     font-size: .72em;
     font-weight: 600;
@@ -14574,13 +14572,13 @@ const playerBox = document.getElementById('playerBox');
 const POSITION_NAMES = { G: 'Kaleci', D: 'Defans', M: 'Orta saha', F: 'Forvet' };
 
 /* [başlık, [[sıra, ad, yüzde mi]...]]; Kaleci grubu yalnızca kalecide */
+/* Her bölümde 4 kutu (hücumda 5); kutular eşit genişlikte. Çalımlanma (17) gösterilmez */
 const PLAYER_GROUPS = [
-    ['GENEL', [[0, 'Dakika'], [1, 'Yedekten girdi']]],
+    ['GENEL', [[0, 'Dakika'], [1, 'Yedekten girdi'], [20, 'Sarı kart'], [21, 'Kırmızı kart']]],
     ['HÜCUM', [[2, 'Gol'], [3, 'Asist'], [4, 'Toplam şut'], [5, 'İsabetli şut'], [6, 'Ofsayt']]],
-    ['PAS', [[7, 'Toplam pas'], [8, 'Kilit pas'], [9, 'Pas isabeti', true]]],
-    ['SAVUNMA', [[10, 'Top kapma'], [11, 'Şut engelleme'], [12, 'Pas arası']]],
-    ['İKİLİ MÜCADELE VE ÇALIM', [[13, 'İkili mücadele'], [14, 'Kazanılan ikili'], [15, 'Çalım denemesi'], [16, 'Başarılı çalım'], [17, 'Çalımlanma']]],
-    ['FAUL VE KART', [[18, 'Yaptığı faul'], [19, 'Maruz kaldığı faul'], [20, 'Sarı kart'], [21, 'Kırmızı kart']]],
+    ['TOPLA OYUN', [[7, 'Toplam pas'], [8, 'Kilit pas'], [9, 'Pas isabeti', true], [19, 'Maruz kaldığı faul']]],
+    ['SAVUNMA', [[10, 'Top kapma'], [11, 'Şut engelleme'], [12, 'Pas arası'], [18, 'Yaptığı faul']]],
+    ['İKİLİ MÜCADELE VE ÇALIM', [[13, 'İkili mücadele'], [14, 'Kazanılan ikili'], [15, 'Çalım denemesi'], [16, 'Başarılı çalım']]],
     ['KALECİ', [[22, 'Kurtarış']]]
 ];
 
@@ -14631,6 +14629,8 @@ function renderPlayerCard(match) {
         group.appendChild(t);
         const grid = document.createElement('div');
         grid.className = 'pc-grid';
+        if (cells.length > 4)
+            grid.style.setProperty('--cols', cells.length);
         cells.forEach(([i, label, percent]) => {
             const v = value(i);
             const cell = document.createElement('div');
