@@ -4559,7 +4559,7 @@ body.has-layer .ac-kapa svg {
 #detailSheet .an-pane .inj-st.q { color: #9a5b13; }
 
 /* ---------- Başarı Karnesi, oyuncu kartı ve takım sayfası (alttan açılır) ---------- */
-#karneBox, #playerBox {
+#karneBox {
     position: fixed;
     inset: 0;
     z-index: 46;
@@ -4571,13 +4571,13 @@ body.has-layer .ac-kapa svg {
     transition: opacity .18s ease, visibility 0s linear .18s;
 }
 
-#karneBox.open, #playerBox.open {
+#karneBox.open {
     opacity: 1;
     visibility: visible;
     transition: opacity .18s ease, visibility 0s;
 }
 
-#karneSheet, #playerSheet {
+#karneSheet {
     width: 100%;
     max-height: 85vh;
     overflow-y: auto;
@@ -4590,12 +4590,37 @@ body.has-layer .ac-kapa svg {
     transition: transform .22s ease;
 }
 
-#karneBox.open #karneSheet, #playerBox.open #playerSheet { transform: none; }
+#karneBox.open #karneSheet { transform: none; }
 
-/* Oyuncu kartı: geniş ekranda içerik genişliğinde */
+/* Oyuncu kartı: maç sayfası kadar (reklamın altından), maç sayfasının üstüne alttan açılır; mavi topla kapanır */
+#playerBox {
+    position: fixed;
+    top: var(--ad-h);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 32;
+    background: #f4f5f7;
+    transform: translateY(100%);
+    visibility: hidden;
+    transition: transform .28s ease, visibility 0s linear .28s;
+}
+
+#playerBox.open {
+    transform: translateY(0);
+    visibility: visible;
+    transition: transform .28s ease, visibility 0s;
+}
+
+/* Altta mavi topa yer */
 #playerSheet {
+    height: 100%;
     max-width: var(--content-width);
     margin: 0 auto;
+    overflow-y: auto;
+    padding: 0 1rem 6rem;
+    font-size: .875rem;
+    color: #1d2340;
 }
 
 /* Takım ve lig sayfası: maç sayfası gibi (reklamın altından, alttan açılır) */
@@ -4642,7 +4667,7 @@ body.has-layer .ac-kapa svg {
     font-size: 1.05em;
 }
 
-#karneClose, #playerClose {
+#karneClose {
     padding: .3em .7em;
     border: none;
     border-radius: .6em;
@@ -4708,9 +4733,10 @@ body.has-layer .ac-kapa svg {
     color: #6b7280;
 }
 
+/* Bir grupta en fazla 5 kutu: hepsi tek satırda */
 .pc-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: .4em;
 }
 
@@ -13213,6 +13239,10 @@ acKapa.addEventListener('click', () => {
 
         /* En üstteki kapanır */
         if (confirmBox.classList.contains('open')) closeConfirm();
+        else if (playerBox.classList.contains('open')) {
+            hidePlayerCard();
+            layerClosed('player');
+        }
         else if (profileBox.classList.contains('open')) closeProfile();
         else if (calendarPop.classList.contains('open')) closeCalendar();
         else if (openLeagueMenu) closeLeagueMenu();
@@ -14569,15 +14599,6 @@ function renderPlayerCard(match) {
     head.querySelector('small').textContent = [team.mid || team.name, POSITION_NAMES[position]].filter(Boolean).join(' · ');
     if (rating)
         head.appendChild(ratingBadge({ rating: rating }));
-    const close = document.createElement('button');
-    close.id = 'playerClose';
-    close.setAttribute('aria-label', 'Kapat');
-    close.textContent = '✕';
-    close.addEventListener('click', () => {
-        hidePlayerCard();
-        layerClosed('player');
-    });
-    head.appendChild(close);
 
     const body = document.getElementById('playerBody');
     body.textContent = '';
@@ -14642,13 +14663,6 @@ document.getElementById('lineupBox').addEventListener('click', event => {
     document.getElementById('playerSheet').scrollTop = 0;
     playerBox.classList.add('open');
     layerOpened('player');
-});
-
-playerBox.addEventListener('click', event => {
-    if (event.target !== playerBox)
-        return;
-    hidePlayerCard();
-    layerClosed('player');
 });
 
 /* Sahanın üstünde iki takım: ev sahibi solda, deplasman sağda; adın altında diziliş */
