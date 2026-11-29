@@ -4733,15 +4733,16 @@ body.has-layer .ac-kapa svg {
     color: #6b7280;
 }
 
-/* Bir grupta en fazla 5 kutu: hepsi tek satırda */
+/* Kutular yazıları kadar geniş, satırı doldurur; sığmayan alt satıra geçer */
 .pc-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: .4em;
 }
 
 .pc-cell {
-    padding: .5em .3em .45em;
+    flex: 1 1 auto;
+    padding: .3em .45em .28em;
     border-radius: .6em;
     background: white;
     text-align: center;
@@ -4749,13 +4750,14 @@ body.has-layer .ac-kapa svg {
 
 .pc-cell b {
     display: block;
-    font-size: 1.15em;
+    font-size: 1em;
     font-weight: 800;
     color: #1d2340;
 }
 
 .pc-cell span {
     display: block;
+    white-space: nowrap;
     margin-top: .1em;
     font-size: .72em;
     font-weight: 600;
