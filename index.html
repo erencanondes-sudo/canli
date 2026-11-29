@@ -14486,9 +14486,9 @@ function playerEvents(match) {
 function pitchName(name, keeper) {
     const m = /^\S{1,3}\.\s+(.+)$/.exec(name || '');
     const short = Array.from(m ? m[1] : name || '');
-    /* Kalecide en fazla 6 harf, uzunsa 6 harf ve nokta; diğerlerinde en fazla 8 harf, uzunsa ilk 7 harf ve nokta */
+    /* Kalecide en fazla 7 harf, uzunsa ilk 6 harf ve nokta; diğerlerinde en fazla 8 harf, uzunsa ilk 7 harf ve nokta */
     if (keeper)
-        return short.length > 6 ? short.slice(0, 6).join('') + '.' : short.join('');
+        return short.length > 7 ? short.slice(0, 6).join('') + '.' : short.join('');
     return short.length > 8 ? short.slice(0, 7).join('') + '.' : short.join('');
 }
 
