@@ -14483,10 +14483,12 @@ function playerEvents(match) {
 }
 
 /* Kısa ad: "A. Antunes" → "Antunes" */
-function pitchName(name) {
+function pitchName(name, keeper) {
     const m = /^\S{1,3}\.\s+(.+)$/.exec(name || '');
     const short = Array.from(m ? m[1] : name || '');
-    /* En fazla 8 harf; uzunsa ilk 7 harf ve nokta */
+    /* Kalecide en fazla 6 harf, uzunsa 6 harf ve nokta; diğerlerinde en fazla 8 harf, uzunsa ilk 7 harf ve nokta */
+    if (keeper)
+        return short.length > 6 ? short.slice(0, 6).join('') + '.' : short.join('');
     return short.length > 8 ? short.slice(0, 7).join('') + '.' : short.join('');
 }
 
@@ -14739,12 +14741,12 @@ function renderPitch(match, box, events) {
             const [r, c] = spots[i];
             const n = perRow.get(r);
             /* Satır: kaleci kalenin önünde, en gerideki satır ceza sahası çizgisinde, en öndeki orta çizginin yakınında */
-            const depth = r === 1 ? 4.8 : PITCH_BOX + (rows > 2 ? (r - 2) / (rows - 2) : 0) * (44 - PITCH_BOX);
+            const depth = r === 1 ? 4.2 : PITCH_BOX + (rows > 2 ? (r - 2) / (rows - 2) : 0) * (44 - PITCH_BOX);
             /* Sıra 1 takımın sağıdır: soldaki (sağa oynayan) takımda ekranın altı, sağdakinde üstü */
             const across = c / (n + 1) * 100;
 
             const color = r === 1 ? colors[side].keeper : colors[side].field;
-            const el = playerShirt(number, name, color, events[side].get(name), blackEdge[side]);
+            const el = playerShirt(number, name, color, events[side].get(name), blackEdge[side], r === 1);
             el.dataset.side = side;
             el.dataset.name = name;
             el.style.left = (side === 0 ? depth : 100 - depth) + '%';
@@ -14779,11 +14781,11 @@ function renderPitch(match, box, events) {
     if (benches.children.length) box.appendChild(benches);
 }
 
-/* Forma (numara, olay işaretleri) ve altında ad; blackEdge: çerçeve siyah (yoksa beyaz) */
+/* Forma (numara, olay işaretleri) ve altında ad; blackEdge: çerçeve siyah (yoksa beyaz); keeper: kaleci (ad daha kısa) */
 /* Ceza sahası çizgisi (sahanın uzunluğunun yüzdesi, kendi kale çizgisi 2,5'te); en gerideki oyuncu satırı burada */
 const PITCH_BOX = 14.5;
 
-function playerShirt(number, name, color, ev, blackEdge) {
+function playerShirt(number, name, color, ev, blackEdge, keeper) {
 
     const el = document.createElement('div');
     el.className = 'pp';
@@ -14837,7 +14839,7 @@ function playerShirt(number, name, color, ev, blackEdge) {
 
     const label = document.createElement('div');
     label.className = 'pp-name';
-    label.textContent = pitchName(name);
+    label.textContent = pitchName(name, keeper);
 
     top.insertBefore(shirt, top.firstChild);
     if (goal)
