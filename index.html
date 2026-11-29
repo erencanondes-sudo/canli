@@ -2491,6 +2491,8 @@ body.has-layer .ac-kapa svg {
 /* Sekme sayfaları beyaz; Oranlar sayfaları koyu (aşağıda) */
 .tab-page, .os-page {
     background: white;
+    /* İçerik baştan çizilince tarayıcı kaydırmayı kendiliğinden kaydırmasın (yeri kod korur) */
+    overflow-anchor: none;
     flex: none;
     width: 20%;
     height: 100%;
@@ -14520,7 +14522,16 @@ function hasPitch(match) {
 function renderLineup(match) {
 
     const box = document.getElementById('lineupBox');
+    /* Canlı maçta içerik her güncellenişte baştan çizilir: sayfanın kaydırma yeri korunur */
+    const page = box.closest('.tab-page');
+    const scroll = page ? page.scrollTop : 0;
     box.textContent = '';
+    renderLineupContent(match, box);
+    if (page)
+        page.scrollTop = scroll;
+}
+
+function renderLineupContent(match, box) {
 
     if (!match.lineup || !match.lineup.some(Boolean)) {
         box.appendChild(leagueHasDetail(match.league.id)
@@ -14592,6 +14603,8 @@ function renderPlayerCard(match) {
     const [number, , position] = entry;
     const team = side ? match.away : match.home;
     const stats = (match.players && match.players[side] || {})[name];
+    /* Yedekten girdi: API'nin bilgisi bazen yanlış; yedekler listesinde olup oynadıysa girmiştir */
+    const fromBench = (lineup[3] || []).some(p => p[1] === name);
     const rating = (match.ratings && match.ratings[side] || {})[name];
 
     const head = document.getElementById('playerHead');
@@ -14619,7 +14632,7 @@ function renderPlayerCard(match) {
         return;
     }
 
-    const value = i => stats[i] || 0;
+    const value = i => i === 1 ? (fromBench ? 1 : 0) : stats[i] || 0;
     PLAYER_GROUPS.forEach(([title, cells]) => {
         if (position === 'G' ? !KEEPER_ONLY.has(title) : title === 'KALECİ')
             return;
