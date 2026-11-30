@@ -76,6 +76,9 @@
 :root {
     --content-width: 40rem;
     --side-gap: max(1rem, calc((100% - var(--content-width)) / 2));
+
+    /* Canlı skor sayfaları ve üstteki sekmeler biraz daha geniş */
+    --home-width: 46rem;
 }
 
 /*
@@ -194,7 +197,7 @@ button {
     z-index: 2;
 
     /* Sekmeler geniş olsun diye telefonda kenarlara sayfanın içeriğinden daha yakın (.5rem) */
-    padding: 0 max(.5rem, calc((100% - var(--content-width)) / 2));
+    padding: 0 max(.5rem, calc((100% - var(--home-width)) / 2));
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1426,7 +1429,8 @@ button {
 /* Durum: canlıda kırmızı, bitende gri hap; oynanacak maçta sadece saat */
 .score-status {
     justify-self: start;
-    font-size: .71875rem;
+    margin-left: -.2em;
+    font-size: .65625rem;
     font-weight: 850;
     color: #6b7080;
 }
@@ -1435,7 +1439,7 @@ button {
 .score-status.done {
     padding: .15em .45em;
     border-radius: 999px;
-    font-size: .6875rem;
+    font-size: .625rem;
     line-height: 1.3;
 }
 
@@ -1459,7 +1463,7 @@ button {
     position: relative;
     background: #fde4e2;
     color: #d93025;
-    font-size: .71875rem;
+    font-size: .65625rem;
 }
 
 /* Dakikanın ' işareti hapın genişliğine katılmaz: hap yalnızca sayıyı ortalar, işaret sağ iç boşluğa biner */
@@ -1482,9 +1486,22 @@ button {
     font-weight: 500;
 }
 
-.score-team.home {
-    justify-content: flex-end;
-    text-align: right;
+.score-team.away > span:not(.tlogo) {
+    flex: 1;
+}
+
+/* Kırmızı kart yeri: içindekiler (kart, nokta, top) üst üste, ortada */
+.red-slot {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: .7em;
+    margin: 0 -.1em;
+    font-style: normal;
+}
+
+.red-slot > * {
+    grid-area: 1 / 1;
 }
 
 .score-team > span {
@@ -1640,10 +1657,10 @@ button {
     touch-action: pan-y;
 
     /*
-     * Yan boşluk --side-gap ile aynı, ama ekran genişliğine göre (100vw): sayfanın içinde
-     * % şeridin genişliğine göre hesaplanırdı. Alttaki boşluk: son kart düğmenin arkasında kalmasın.
+     * Yan boşluk ekran genişliğine göre (100vw): sayfanın içinde % şeridin genişliğine göre
+     * hesaplanırdı. Telefonda kenarlara .5rem. Alttaki boşluk: son kart düğmenin arkasında kalmasın.
      */
-    padding: var(--title-h, 0) max(1rem, calc((100vw - var(--content-width)) / 2)) 11.25rem;
+    padding: var(--title-h, 0) max(.5rem, calc((100vw - var(--home-width)) / 2)) 11.25rem;
 }
 
 .home-empty {
@@ -5409,7 +5426,7 @@ body.has-layer .ac-kapa svg {
 .score-team .goal-ball {
     flex: none;
     font-style: normal;
-    font-size: .9em;
+    font-size: .75em;
 }
 
 /* Geri alınan gol: top kırmızı ve üstünde çapraz çizgi (siyah: topun kırmızı süzgecinden etkilenmeyen tek renk; ince açık kenarlı) */
@@ -9016,48 +9033,42 @@ function scoreRow(match, showDate, showLeague) {
         name.textContent = match[side].mid || match[side].name;
         el.appendChild(name);
 
-        /* Kırmızı kart: adın dış tarafında (soldaki takımda solda, sağdakinde sağda) küçük kırmızı kart; 1'den fazlaysa içinde sayı */
+        /* Logonun dış yanında hep duran bir kırmızı kart yeri: logolar her satırda aynı hizada kalır.
+           Kırmızı kart (1'den fazlaysa içinde sayı), gol bekleniyor noktası ve gol topu bu yerin üstüne biner. */
+        const slot = document.createElement('i');
+        slot.className = 'red-slot';
+
         const reds = (match.reds || [])[index];
         if (reds) {
             const red = document.createElement('i');
             red.className = 'score-red';
             if (reds > 1)
                 red.textContent = reds;
-            if (side === 'home')
-                el.insertBefore(red, name);
-            else
-                el.appendChild(red);
+            slot.appendChild(red);
         }
 
-        /* Gol bekleniyor: beklenen takımın dış tarafında yanıp sönen kırmızı nokta */
         if (match.warnSide === side) {
             const dot = document.createElement('i');
             dot.className = 'warn-dot';
             dot.style.animationDelay = pulsePhase();
-            if (side === 'home')
-                el.insertBefore(dot, name);
-            else
-                el.appendChild(dot);
+            slot.appendChild(dot);
         }
 
-        /* Gol atan takımın yanında top (10 saniye): soldaki takımda solda, sağdakinde sağda */
+        /* Gol atan takımın topu (10 saniye) */
         const ballKind = match.status === 'live' && hasBall(match.id, side);
         if (ballKind) {
             const ball = document.createElement('i');
             ball.className = 'goal-ball' + (ballKind === 'cancel' ? ' cancel' : '');
             ball.textContent = '⚽';
-            if (side === 'home')
-                el.insertBefore(ball, name);
-            else
-                el.appendChild(ball);
+            slot.appendChild(ball);
         }
 
-        /* Logo adın hemen dış yanında (logo ile ad arasına bir şey girmez) */
+        /* Ev sahibi: yer | logo | ad. Deplasman: ad | logo | yer (logo ile ad arasına bir şey girmez) */
         const mark = teamMark(match[side]);
         if (side === 'home')
-            el.insertBefore(mark, name);
+            el.prepend(slot, mark);
         else
-            name.after(mark);
+            el.append(mark, slot);
 
         return el;
     };
