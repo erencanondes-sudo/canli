@@ -9033,9 +9033,10 @@ function scoreRow(match, showDate, showLeague) {
         if (match.score && match.score[index] > match.score[1 - index])
             el.classList.add('won');
 
-        /* Uzun adlar kısaltılır (mid) */
+        /* Uzun adlar kısaltılır (mid); yine de 11 harften uzunsa ilk 10 harf ve nokta */
         const name = document.createElement('span');
-        name.textContent = match[side].mid || match[side].name;
+        const letters = Array.from(match[side].mid || match[side].name);
+        name.textContent = letters.length > 11 ? letters.slice(0, 10).join('').trimEnd() + '.' : letters.join('');
         el.appendChild(name);
 
         /* Logonun dış yanında hep duran bir kırmızı kart yeri: logolar her satırda aynı hizada kalır.
