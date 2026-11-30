@@ -19,6 +19,9 @@ Firestore dokümanlarında `guncellendi` alanı son yazma zamanıdır. Büyük d
 | R2 `sezon/takimlar.json` | Takım dizini `{ takım no: ["lig-yıl", ...] }`: takım hangi sezon dosyalarında (aşağıda "Sezonlar") | Sunucu | Takım sayfası (bir kez; 5 dk önbellek) | Sezon listesinde yeni takım görülünce | ~birkaç KB |
 | R2 `sezon/durum.json` | Her sezonun durumu (aşağıda "Sezonlar") | Sunucu | Sen, takım sayfası (bir kez) | Sezon işi ilerledikçe | < 1 KB / sezon |
 | R2 `takim/{takım no}-{sezon}.json` | Takımın o sezonki bütün maçları (lig, kupa, Avrupa, millî), maç başına satır: skor, istatistikler, goller, oyuncular (aşağıda "Takım dosyaları") | Sunucu | Henüz okunmuyor (görünüm sonra) | Takımın maçı bitince (son çekişte ve elle düzeltmede yeniden) | sezon başına ~15–30 KB |
+| R2 `logo/64-{sürüm}.bin`, `logo/128-{sürüm}.bin` | Bütün takım ve lig logoları (64 / 128 piksel WebP) tek pakette (aşağıda "Logolar") | Sunucu | Site (ilk girişte arkada; sürüm gün odasından `v.logo`) | 3 ayda bir | 64: ~4–6 MB, 128: ~12–15 MB |
+| R2 `logo/ek64-{sürüm}.bin`, `logo/ek128-{sürüm}.bin` | Yalnızca o sürümde eklenen ya da değişen logolar | Sunucu | APK (gömülü sürümünden sonrakiler) | 3 ayda bir | ~birkaç yüz KB |
+| R2 `logo/kapali.json` | Logosu gösterilmeyen takımlar `{ s: sürüm, t: [takım no] }` (şikâyet) | Sunucu (yönetim sayfasının isteğiyle) | Site (sürüm gün odasından `v.kapali`, değişince) | Kapatılınca / açılınca | birkaç bayt |
 | R2 `takim.json` | Bütün takımların adları `{ s: sürüm (zaman, saniye), t: { "takım no": ad } }`. Silinmez | Sunucu | Site (yalnızca sürüm telefondakinden farklıysa; sürüm gün odasından `v.takim`), hızlı kaynak, yönetim sayfası | Yeni takım görülünce | takım başına ~20 bayt |
 | R2 `puan/{lig}.json` | Ligin puan durumu `{ g: yazma anı (ms), sezon, cevap: API-Football /standings cevabı olduğu gibi }` (kullanılmayan alanlar da durur: form, ev / deplasman ayrımı, açıklama...); `son5` (her takımın bitmiş son 5 maçı `[rakip, iç saha 1 / deplasman 0, attığı, yediği, başlama (sn)]`, en yeni sonda; Form tablosu); kupalarda ayrıca `eslesme` (eleme turlarının maçları) ve `t` (takım adları). Aşağıda "Puan durumu" | Sunucu | Maç sayfası açılınca arka planda (Puan sekmesi; telefonda 10 dk, okuyucuda 5 dk önbellek) | Ligde maç bitince 5 dk sonra, ayrıca günde bir | 20 takım ~10–15 KB |
 | R2 `lig.json` | Liglerin kadro / istatistik verip vermediği `{ "lig no": 1 / 0 }` | Sunucu | Site (açılışta bir kez) | Günde en fazla 1 | < 1 KB |
@@ -146,6 +149,15 @@ Dosya: `{ t: takım no, m: { "maç no": satır } }`. Satır takımın gözünden
 | `kp` | Kaçan penaltılar [dakika, uzatma, taraf (0 biz, 1 rakip), oyuncu (yalnızca bizimkiler)]; penaltı atışları hariç |
 | `kr` | Kırmızı kartlar (ikinci sarıdan dahil) [dakika, uzatma, taraf, oyuncu (yalnızca bizimkiler)] |
 | `o` | Bizim oyuncular `{ ad: [dakika, gol, asist, sarı, kırmızı] }` (oynayanlar ve kart görenler). Dakika maç içeriğindeki oyuncu istatistiğinden; yoksa kadro ve oyuncu değişikliklerinden (ilk 11 çıkana kadar, yedek girdiği dakikadan, kırmızı kartla çıkan o dakikaya kadar; maç 90, uzatmalı 120 sayılır) |
+
+## Logolar
+
+Sunucu (sunucu/logo.js) takım adları dosyasındaki (`takim.json`) bütün takımların ve bizim liglerin logolarını API-Football'un resim adresinden (API hakkından düşmez) yavaşça indirir (~15–20 dk, canlı skor işini bekletmez), 64 ve 128 piksel kare WebP'ye çevirir, iki paket yazar. Paket hiç yoksa sunucu açılınca, sonra 3 ayda bir yeniden hazırlanır (yeni takımlar, değişen logolar). İndirilemeyen logo önceki paketteki haliyle kalır. `logo/dizin.json`: `{ s: sürüm, z: hazırlandığı an, l: { "t645": { h: özet, v: eklendiği/değiştiği sürüm } } }` (yalnızca sunucu okur).
+
+- Paket biçimi: 4 bayt (büyük sonlu) başlık uzunluğu, başlık JSON `{ "t645": [konum, uzunluk], "l203": [...] }` (`t` takım, `l` lig; konum logoların başladığı yerden), ardından logolar arka arkaya.
+- Sürümler gün odasının `v` alanında: `logo` (paket sürümü), `kapali` (kapalı liste sürümü). Telefon her bağlanışta gelen listeyle bakar, değiştiyse indirir; ayrı istek yok.
+- Kapatma (şikâyet): yönetim sayfası Firestore `istek/logo_kapat_{takım}` ya da `istek/logo_ac_{takım}` yazar `{ tur, takim, t }`; sunucu `logo/kapali.json`'u yazar (sürüm ilerler), sonraki pakete o takımın logosunu koymaz. Telefon listedeki takımda logo göstermez (APK'da gömülü olsa da).
+- Okuyucu: paketler 1 yıl / 30 gün önbellekte (sürümlü, değişmez), kapalı liste önbelleksiz.
 
 ## Odalar
 

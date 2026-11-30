@@ -10,7 +10,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /*
-     * Yönetim sayfası: elle/{maç} kilit { s, d?, o?, t }; istek/{tür}_{maç} { tur, mac?, t } (sunucu işleyip siler).
+     * Yönetim sayfası: elle/{maç} kilit { s, d?, o?, t }; istek/{tür}_{maç} { tur, mac?, t } ve
+     * istek/logo_kapat_{takım}, logo_ac_{takım} { tur, takim, t } (sunucu işleyip siler).
      * Yalnızca yönetici okur ve yazar.
      */
     match /elle/{mac} {
@@ -23,7 +24,7 @@ service cloud.firestore {
 
     match /istek/{ad} {
       allow read, write: if request.auth != null && request.auth.uid == 'Uub6yQU2vnYPa2pOWXxumPjkUMN2'
-        && ad.matches('^(yenile_[0-9]{1,10}|hizli_sil_[0-9]{1,10}|hizli_sil_hepsi)$');
+        && ad.matches('^(yenile_[0-9]{1,10}|hizli_sil_[0-9]{1,10}|hizli_sil_hepsi|logo_kapat_[0-9]{1,10}|logo_ac_[0-9]{1,10})$');
     }
 
     /* Oranlar: günün ve ligin menü oranları (maçın bütün oranları maç odasında) */

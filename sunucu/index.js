@@ -29,6 +29,7 @@ const oran = require('./oran');
 const espn = require('./espn');
 const puan = require('./puan');
 const takim = require('./takim');
+const logo = require('./logo');
 
 const CANLI = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE']);
 /* Duraklatılan maç (askıya alındı / kesintiye uğradı): saatlerce böyle kalabilir; ayrıntısı DURAK_ARALIK'ta bir çekilir */
@@ -113,6 +114,9 @@ function yonetimDinle() {
             return;
         }
         if (veri.tur === 'hizli_sil' && no) hizliSilMac(no);
+        /* Logo kapat / aç (şikâyet): { tur: "logo_kapat" | "logo_ac", takim } */
+        if (veri.tur === 'logo_kapat' || veri.tur === 'logo_ac')
+            logo.kapat(veri.takim, veri.tur === 'logo_kapat').catch(e => console.error('Logo kapatılamadı: ' + e.message));
         if (ad === 'hizli_sil_hepsi') [...hizliGunleri.keys()].forEach(no => hizliSilMac(no));
         db.sil('istek/' + ad).catch(e => console.error('İstek silinemedi (' + ad + '): ' + e.message));
     });
@@ -511,6 +515,7 @@ function gunYaz(gun) {
     const surumler = {};
     if (takimHali && takimHali.s) surumler.takim = takimHali.s;
     if (analizSurum) surumler.analiz = analizSurum;
+    Object.assign(surumler, logo.surumler());
     /* Gün odası yalnızca dün ve bugün; diğer günler yalnızca R2'den okunur */
     const [dun, bugun] = gunler();
     if (gun === dun || gun === bugun) oda.gun(gun, { r: satirlar, v: surumler });
@@ -726,6 +731,7 @@ async function tur() {
 
         await sezon.adim();
         takim.doldur(sezon.devamEdenler());
+        if (takimHali) logo.adim(Object.keys(takimHali.t));
         await puan.adim(new Map([...maclar.values()].map(k => [k.f.league.id, { sezon: k.f.league.season, kupa: kupa.has(k.f.league.id) }])));
 
         temizle(dun);

@@ -53,6 +53,14 @@ async function yukle(anahtar, metin, sikistir = false) {
     if (!cevap.ok) throw new Error('R2 yazılamadı (' + anahtar + '): ' + cevap.status + ' ' + (await cevap.text()).slice(0, 200));
 }
 
+/* Dosyanın baytları (açılmadan); yoksa null */
+async function okuHam(anahtar) {
+    const cevap = await istek('GET', anahtar);
+    if (cevap.status === 404) return null;
+    if (!cevap.ok) throw new Error('R2 okunamadı (' + anahtar + '): ' + cevap.status);
+    return Buffer.from(await cevap.arrayBuffer());
+}
+
 /* Dosyayı okur (sıkıştırılmışsa açar: ilk iki bayt 1f 8b); yoksa null */
 async function oku(anahtar) {
     const cevap = await istek('GET', anahtar);
@@ -106,4 +114,4 @@ function unutEski(gun) {
     }
 }
 
-module.exports = { yaz, yukle, oku, unutEski, sonHata: () => sonHata };
+module.exports = { yaz, yukle, oku, okuHam, unutEski, sonHata: () => sonHata };

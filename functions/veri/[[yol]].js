@@ -1,6 +1,7 @@
 /*
  * R2 okuyucusu (Cloudflare Pages Function): /veri/gun/{gün}.json, /veri/ozet/{gün}.json, /veri/oran/{gün}.json, /veri/mac/{maç no}.json,
- * /veri/takim.json, /veri/lig.json, /veri/puan/{lig}.json, /veri/sezon/{lig}-{yıl}.json, /veri/sezon/durum.json ve /veri/sezon/takimlar.json
+ * /veri/takim.json, /veri/lig.json, /veri/puan/{lig}.json, /veri/sezon/{lig}-{yıl}.json, /veri/sezon/durum.json, /veri/sezon/takimlar.json,
+ * /veri/takim/{takım}-{sezon}.json, /veri/logo/{64|128|ek64|ek128}-{sürüm}.bin ve /veri/logo/kapali.json
  * R2 kovası projeye DEPO adıyla bağlı (Pages → Settings → Bindings). Yapı: sunucu/VERITABANI.md → "R2".
  * Önbellek süreleri (telefon / Cloudflare):
  *   gün listesi: bugün 0 / 0 (bugün gün odasından; dosya yalnızca oda bağlanamazsa), dün 10 dk / 5 dk,
@@ -8,7 +9,8 @@
  *   Özet: bugün ve dün 30 sn / 30 sn (eksikleri telefon gün odasından ister), daha eski günler 1 gün / 1 saat
  *   oranlar (günün maçlarının bütün oranları): 4 saat / 1 saat
  *   maç dosyası (gün dünden eski olunca odadan taşınır): 1 saat / 1 saat
- *   takım adları ve sezon durumu tutulmaz (en son hali gerekir); lig bilgisi 1 saat; sezon maçları ve puan durumu 5 dakika.
+ *   takım adları ve sezon durumu tutulmaz (en son hali gerekir); lig bilgisi 1 saat; sezon maçları, puan durumu ve takım dosyaları 5 dakika.
+ *   logo paketleri (sürümlü, değişmez) 1 yıl / 30 gün; kapalı logolar listesi tutulmaz.
  * Özet ve oran dosyaları R2'de gzip ile sıkıştırılmış durur: okuyucu açıp gönderir (Cloudflare tarayıcıya giderken kendisi sıkıştırır).
  * Cloudflare önbelleği: Cache API (yalnızca kendi domainde çalışır, pages.dev'de etkisiz); aynı dosya her Cloudflare merkezinde
  * süresi boyunca R2'den bir kez okunur.
@@ -25,7 +27,8 @@ export async function onRequestGet({ request, params, env, waitUntil }) {
 
     const yol = (params.yol || []).join('/');
     const gunDosyasi = /^(gun|ozet|oran)\/(\d{4}-\d{2}-\d{2})\.json$/.exec(yol);
-    if (!gunDosyasi && !/^(mac\/\d{1,10}|takim|lig|puan\/\d{1,6}|sezon\/\d{1,6}-\d{4}|sezon\/durum|sezon\/takimlar)\.json$/.test(yol))
+    const logo = /^logo\/(ek)?(64|128)-\d{1,6}\.bin$/.test(yol);
+    if (!gunDosyasi && !logo && !/^(mac\/\d{1,10}|takim|lig|puan\/\d{1,6}|sezon\/\d{1,6}-\d{4}|sezon\/durum|sezon\/takimlar|takim\/\d{1,10}-\d{4}|logo\/kapali)\.json$/.test(yol))
         return new Response('', { status: 404, headers: IZIN });
 
     /* Bugün ve dün (Türkiye saati, gün 04:00'te değişir); [telefon, Cloudflare] saniye */
@@ -33,8 +36,9 @@ export async function onRequestGet({ request, params, env, waitUntil }) {
     const dun = new Date(Date.now() + (3 - 4) * 3600000 - 86400000).toISOString().slice(0, 10);
     const [tur, gun] = gunDosyasi ? [gunDosyasi[1], gunDosyasi[2]] : [null, null];
     const [sure, bulut] =
-        yol === 'takim.json' || yol === 'sezon/durum.json' ? [0, 0] :
-        yol.startsWith('sezon/') || yol.startsWith('puan/') ? [300, 300] :
+        yol === 'takim.json' || yol === 'sezon/durum.json' || yol === 'logo/kapali.json' ? [0, 0] :
+        logo ? [31536000, 2592000] :
+        yol.startsWith('sezon/') || yol.startsWith('puan/') || yol.startsWith('takim/') ? [300, 300] :
         !gunDosyasi ? [3600, 3600] :
         tur === 'oran' ? [14400, 3600] :
         gun < dun ? [86400, 3600] :
@@ -66,7 +70,7 @@ export async function onRequestGet({ request, params, env, waitUntil }) {
     }
 
     const cevap = new Response(govde, {
-        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + sure }
+        headers: { 'Content-Type': logo ? 'application/octet-stream' : 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + sure }
     });
     if (bulut) {
         const saklanan = cevap.clone();
