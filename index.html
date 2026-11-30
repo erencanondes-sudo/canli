@@ -1489,7 +1489,6 @@ button {
 /* Ad, logo ile skor arasındaki yeri doldurur; iki takımda da ad skorun yanında (ev sahibinde sağa yaslı) */
 .score-team > span:not(.tlogo) {
     flex: 1;
-    font-size: .78125rem;
 }
 
 .score-team.home > span:not(.tlogo) {
@@ -5491,16 +5490,16 @@ body.has-layer .ac-kapa svg {
     line-height: 1;
 }
 
-/* Maç satırında logo ve küçük arma 1 birim büyük */
+/* Maç satırında logo ve küçük arma 4 birim büyük */
 .score-team > .tlogo {
-    width: calc(1.25em + .0625rem);
-    height: calc(1.25em + .0625rem);
+    width: calc(1.25em + .25rem);
+    height: calc(1.25em + .25rem);
 }
 
 .score-team > .tlogo.mini {
     width: 1.05em;
     height: 1.2em;
-    font-size: .85em;
+    font-size: 1em;
 }
 
 /* Maç sayfasının üstündeki büyük logo (arma yerine) */
