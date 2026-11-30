@@ -241,4 +241,4 @@ function macDokumani(f, olay) {
     return dokuman;
 }
 
-module.exports = { olaylar, kadroAdlari, kisaOlay, satir, macDokumani, ad, hafta };
+module.exports = { olaylar, kadroAdlari, kisaOlay, satir, macDokumani, ad, hafta, saat };

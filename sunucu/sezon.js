@@ -22,6 +22,7 @@ const A = require('./ayarlar');
 const api = require('./api');
 const B = require('./bicim');
 const depo = require('./depo');
+const takim = require('./takim');
 
 const BITTI = new Set(['FT', 'AET', 'PEN']);
 const OYNANMAYACAK = new Set(['PST', 'CANC', 'ABD', 'AWD', 'WO']);
@@ -113,6 +114,9 @@ async function icerikCek(s, nolar) {
         const olay = B.olaylar(f);
         const icerik = B.macDokumani(f, olay || []);
         await depo.yukle('mac/' + f.fixture.id + '.json', JSON.stringify({ ...icerik, g: Date.now() }));
+        /* Takım dosyaları (canlıda kaçırılan maç) */
+        if (BITTI.has(f.fixture.status.short))
+            takim.macBitti(f, icerik, macGunu(f.fixture.timestamp), B.saat(f.fixture.timestamp), B.hafta(f.league.round));
         s.yazilan.add(f.fixture.id);
         if (!icerik.istatistik && !icerik.kadro && !(olay && olay.length)) d.icerigi_eksik++;
     }
@@ -194,4 +198,11 @@ function icerikYazildi(no) {
     for (const s of sezonlar.values()) if (s.yazilan && s.satirlar && s.satirlar[no]) s.yazilan.add(no);
 }
 
-module.exports = { adim, macDegisti, icerikYazildi, takimlar };
+/* Devam eden (bütün oynanmış maçlarının içeriği yazılmış) sezonlar: takım dosyalarının başlangıç doldurması için (takim.js) */
+function devamEdenler() {
+    return [...sezonlar.entries()]
+        .filter(([anahtar, s]) => s.satirlar && s.biten && durum && durum.sezonlar[anahtar].durum === 'devam ediyor')
+        .map(([anahtar, s]) => ({ anahtar, yil: s.yil, satirlar: s.satirlar, biten: s.biten }));
+}
+
+module.exports = { adim, macDegisti, icerikYazildi, devamEdenler, takimlar };

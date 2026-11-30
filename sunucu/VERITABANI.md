@@ -18,6 +18,7 @@ Firestore dokümanlarında `guncellendi` alanı son yazma zamanıdır. Büyük d
 | R2 `sezon/{lig}-{yıl}.json` | Sezonun bütün maçları `{ "maç no": "gün,lig,hafta,ev,dep,saat,durum,ev gol,dep gol" }` (aşağıda "Sezonlar") | Sunucu | Takım ve lig sayfası (bir kez; 5 dk önbellek) | Günde 1 ve o ligden maç bitince | lig başına ~15–20 KB |
 | R2 `sezon/takimlar.json` | Takım dizini `{ takım no: ["lig-yıl", ...] }`: takım hangi sezon dosyalarında (aşağıda "Sezonlar") | Sunucu | Takım sayfası (bir kez; 5 dk önbellek) | Sezon listesinde yeni takım görülünce | ~birkaç KB |
 | R2 `sezon/durum.json` | Her sezonun durumu (aşağıda "Sezonlar") | Sunucu | Sen, takım sayfası (bir kez) | Sezon işi ilerledikçe | < 1 KB / sezon |
+| R2 `takim/{takım no}-{sezon}.json` | Takımın o sezonki bütün maçları (lig, kupa, Avrupa, millî), maç başına satır: skor, istatistikler, goller, oyuncular (aşağıda "Takım dosyaları") | Sunucu | Henüz okunmuyor (görünüm sonra) | Takımın maçı bitince (son çekişte ve elle düzeltmede yeniden) | sezon başına ~15–30 KB |
 | R2 `takim.json` | Bütün takımların adları `{ s: sürüm (zaman, saniye), t: { "takım no": ad } }`. Silinmez | Sunucu | Site (yalnızca sürüm telefondakinden farklıysa; sürüm gün odasından `v.takim`), hızlı kaynak, yönetim sayfası | Yeni takım görülünce | takım başına ~20 bayt |
 | R2 `puan/{lig}.json` | Ligin puan durumu `{ g: yazma anı (ms), sezon, cevap: API-Football /standings cevabı olduğu gibi }` (kullanılmayan alanlar da durur: form, ev / deplasman ayrımı, açıklama...); `son5` (her takımın bitmiş son 5 maçı `[rakip, iç saha 1 / deplasman 0, attığı, yediği, başlama (sn)]`, en yeni sonda; Form tablosu); kupalarda ayrıca `eslesme` (eleme turlarının maçları) ve `t` (takım adları). Aşağıda "Puan durumu" | Sunucu | Maç sayfası açılınca arka planda (Puan sekmesi; telefonda 10 dk, okuyucuda 5 dk önbellek) | Ligde maç bitince 5 dk sonra, ayrıca günde bir | 20 takım ~10–15 KB |
 | R2 `lig.json` | Liglerin kadro / istatistik verip vermediği `{ "lig no": 1 / 0 }` | Sunucu | Site (açılışta bir kez) | Günde en fazla 1 | < 1 KB |
@@ -121,6 +122,30 @@ Depodaki `sezonlar.txt`'de yazan lig sezonlarının bütün maçları ve oynanm�
 - Takım ve lig sayfasında üstte sezon menüsü (kaydedilmiş sezonlar, en yenisi seçili). Takım sayfası (maç sayfasındaki takım adına basınca): seçilen sezonda takımın kaydedilmiş bütün turnuvaları, lig adı başlığıyla; sıra: önce lig, sonra Avrupa kupaları (2, 3, 848), sonra kupalar (adında Kupa / Cup / Pokal / Shield geçen).
 - Lig sayfası (ana listede lig başlığına, maç sayfasında lig satırına basınca): seçilen sezonun dosyasından hafta hafta (oklar ve açılır liste); açılışta bugüne en yakın maçın haftası.
 - Takım ve lig sayfası, maça basınca açılan maç sayfası üst üste yeni sayfa olarak açılır; mavi top ve geri tuşu yalnızca en üsttekini kapatır. Maç içeriği gün odasından / R2 maç dosyasından gelir.
+
+## Takım dosyaları
+
+`takim/{takım no}-{sezon}.json` (sunucu/takim.js). Kulüplerde sezon API'nin sezon numarası (2026 = 2026-27; takvim yılıyla oynayan liglerde 2026 yılı); millî takımlarda (millî maç organizasyonları) maçın takvim yılı. Takımın bizim liglerimizdeki bütün maçları; bizde olmayan organizasyonların maçları yok.
+
+- Maç bitince iki takımın dosyası güncellenir (bitiş sonrası çekişlerde, 2 saat sonraki son çekişte, elle düzeltmede ve sezon işinin sonradan çektiği maçlarda yeniden; satır değişmediyse yazılmaz). Ertelenen, iptal edilen maç yazılmaz.
+- Başlangıç: sezon kaydı yapılan liglerin devam eden sezonlarının lig maçları R2'deki maç içeriklerinden bir kez doldurulur (API isteği yok); doldurulan sezonlar `takim/doldurulan.json`. Diğer maçlar (kupa, Avrupa, diğer ligler) 30 Kasım 2026'dan itibaren.
+- Alt liglerde API istatistik vermediği için `i` yok; kadro yoksa oyuncu dakikaları 0.
+
+Dosya: `{ t: takım no, m: { "maç no": satır } }`. Satır takımın gözünden (biz / rakip); sondaki boş alanlar yazılmaz:
+
+| Alan | Ne |
+|---|---|
+| `g`, `z` | Maçın günü (gün listesindeki gibi) ve başlama saati ("2030") |
+| `l`, `h` | Lig (organizasyon) no ve hafta / tur kodu (canlı skor satırındaki gibi) |
+| `r`, `y` | Rakip takım no; 0 iç saha, 1 deplasman |
+| `s`, `iy` | Skor [biz, rakip] (uzatmalar dahil, penaltı atışları hariç) ve ilk yarı skoru |
+| `d` | Yalnızca uzatmalı (`AET`) ya da penaltılarla (`PEN`) biten maçta |
+| `i` | İstatistikler [biz, rakip], maç içeriğindeki sırayla ("Maç içeriği" → istatistik) |
+| `gl` | Bizim goller [dakika, uzatma, golcü, asist, tür]; tür `p` penaltı, `kk` rakibin kendi kalesine (golcü rakip oyuncu, asist yok). VAR ile iptal edilenler yok |
+| `rg` | Rakibin golleri [dakika, uzatma, tür] (isimsiz) |
+| `kp` | Kaçan penaltılar [dakika, uzatma, taraf (0 biz, 1 rakip), oyuncu (yalnızca bizimkiler)]; penaltı atışları hariç |
+| `kr` | Kırmızı kartlar (ikinci sarıdan dahil) [dakika, uzatma, taraf, oyuncu (yalnızca bizimkiler)] |
+| `o` | Bizim oyuncular `{ ad: [dakika, gol, asist, sarı, kırmızı] }` (oynayanlar ve kart görenler). Dakika maç içeriğindeki oyuncu istatistiğinden; yoksa kadro ve oyuncu değişikliklerinden (ilk 11 çıkana kadar, yedek girdiği dakikadan, kırmızı kartla çıkan o dakikaya kadar; maç 90, uzatmalı 120 sayılır) |
 
 ## Odalar
 

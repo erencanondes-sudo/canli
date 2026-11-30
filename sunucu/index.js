@@ -28,6 +28,7 @@ const bildirim = require('./bildirim');
 const oran = require('./oran');
 const espn = require('./espn');
 const puan = require('./puan');
+const takim = require('./takim');
 
 const CANLI = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE']);
 /* Duraklatılan maç (askıya alındı / kesintiye uğradı): saatlerce böyle kalabilir; ayrıntısı DURAK_ARALIK'ta bir çekilir */
@@ -334,6 +335,7 @@ async function detayCek(nolar) {
                 try {
                     const dokuman = icerik(k, f, bitti);
                     macGunleri(k).forEach(gun => oda.mac(gun, f.fixture.id, dokuman));
+                    if (bitti) takimYaz(k, dokuman);
                 } catch (e) {
                     console.error('Maç ' + f.fixture.id + ' yazılamadı: ' + e.message);
                 }
@@ -364,6 +366,7 @@ async function espnCek() {
         if (k.detayF && (bitti || detayli.get(k.f.league.id))) {
             const dokuman = icerik(k, k.detayF, bitti);
             macGunleri(k).forEach(gun => oda.mac(gun, no, dokuman));
+            if (bitti) takimYaz(k, dokuman);
         }
     });
 }
@@ -389,6 +392,12 @@ async function arsivle(gun) {
     } catch (e) {
         console.error('Arşiv ' + gun + ' yapılamadı: ' + e.message);
     }
+}
+
+/* Biten maçın iki takımının sezon dosyası (takim.js); skor ve ilk yarı skoru elle düzeltilmişse düzeltilmiş hali */
+function takimYaz(k, dokuman) {
+    takim.macBitti({ ...k.detayF, goals: k.f.goals, score: k.f.score || k.detayF.score, fixture: { ...k.detayF.fixture, status: k.f.fixture.status } },
+        dokuman, k.gun, B.saat(k.f.fixture.timestamp), B.hafta(k.f.league.round));
 }
 
 /* Maçın listesinde bulunduğu günler (kendi günü; sabah maçıysa ertesi gün de) */
@@ -716,6 +725,7 @@ async function tur() {
             oran.kontrol(maclar, ileri, bugun);
 
         await sezon.adim();
+        takim.doldur(sezon.devamEdenler());
         await puan.adim(new Map([...maclar.values()].map(k => [k.f.league.id, { sezon: k.f.league.season, kupa: kupa.has(k.f.league.id) }])));
 
         temizle(dun);
