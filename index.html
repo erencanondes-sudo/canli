@@ -3467,7 +3467,20 @@ body.has-layer .ac-kapa svg {
     border-top-color: #1d2340;
     border-bottom-width: 0;
 }
-.st-team { cursor: pointer; }
+.st-team {
+    display: inline-flex;
+    align-items: center;
+    gap: .35em;
+    max-width: 100%;
+    cursor: pointer;
+}
+
+.st-team > span:last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 
 .st-pick {
     min-height: 1.4em;
@@ -4854,8 +4867,9 @@ body.has-layer .ac-kapa svg {
     color: #1d2340;
 }
 
-.lg-home, .lg-away { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lg-home { text-align: right; }
+.lg-home, .lg-away { flex: 1; display: flex; align-items: center; gap: .35em; min-width: 0; font-weight: 700; }
+.lg-home { justify-content: flex-end; text-align: right; }
+.lg-home > span, .lg-away > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lg-mid { min-width: 3.4em; font-weight: 800; text-align: center; }
 
 .karne-part {
@@ -5431,6 +5445,41 @@ body.has-layer .ac-kapa svg {
     font-weight: 700;
     line-height: .82em;
     text-align: center;
+}
+
+/* Takım logosu (ya da logo yoksa küçük arma): satırın yazısı kadar, adın hemen dış yanında */
+.tlogo {
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+    object-fit: contain;
+}
+
+/* Küçük arma: takım renginde kalkan, ortada kısa adın ilk harfi */
+.tlogo.mini {
+    display: inline-grid;
+    place-items: center;
+    width: 1.05em;
+    height: 1.2em;
+    clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
+    font-size: .8em;
+    font-style: normal;
+    font-weight: 800;
+    line-height: 1;
+}
+
+/* Maç sayfasının üstündeki büyük logo (arma yerine) */
+.sb-logo {
+    display: block;
+    width: 3.9em;
+    height: 3.66em;
+    object-fit: contain;
+    filter: drop-shadow(0 .1em .2em rgba(0, 0, 0, .5));
+}
+
+#scoreBoard .sb-logo {
+    width: calc(3.9em - .1875rem);
+    height: calc(3.66em - .1875rem);
 }
 
 /* =====================================================
@@ -6608,6 +6657,143 @@ function teamInfo(id) {
     if (!teamCache.has(key))
         teamCache.set(key, { id: id, ...teamLook(name) });
     return teamCache.get(key);
+}
+
+/*
+ * LOGOLAR (sunucu/VERITABANI.md → "Logolar"): takım ve lig logoları iki pakette (64 ve 128 piksel WebP).
+ * Paket sürümü ve kapalı logolar listesinin sürümü bugünün gün odasından gelir (v.logo, v.kapali); ayrı istek yok.
+ * Paketler telefonun önbelleğinde (Cache Storage) saklanır; açılışta oradan okunur, internetten bir şey inmez.
+ * Sürüm değişince (sunucu 3 ayda bir yeni paket hazırlar) ya da paketler 4 aydan eskiyse arkada yeniden iner
+ * (liste ekrana geldikten sonra; önce 64, sonra 128). Logo görüntüsü yalnızca gerektiğinde açılır (paketten kesilip).
+ * Kapalı listedeki (şikâyet) takımda ve logosu olmayan takımda logo yerine küçük arma.
+ */
+const LOGO_KEY = 'canliLogo';            /* { s: paket sürümü, z: indirildiği an (ms) } */
+const LOGO_CLOSED_KEY = 'canliLogoKapali'; /* { s, t: [takım no] } */
+const LOGO_CACHE = 'logolar';
+const LOGO_MAX_AGE = 120 * 864e5;        /* 4 ay */
+const LOGO_SIZES = [64, 128];
+
+const logoPacks = {};                    /* boy → { buf, base, head: { "t645": [konum, uzunluk] } } */
+const logoUrls = new Map();              /* "64|t645" → nesne adresi */
+let logoMeta = readJSON(LOGO_KEY, null);
+let logoClosed = readJSON(LOGO_CLOSED_KEY, { s: 0, t: [] });
+let logoClosedSet = new Set(logoClosed.t);
+let logoStamp = 0;                       /* logolar değişince artar (satırlar yeniden çizilsin) */
+let logoLoading = false;
+
+const logoFile = (size, version) => VERI_ADRES + 'logo/' + size + '-' + version + '.bin';
+
+function readLogoPack(size, buf) {
+    const view = new DataView(buf);
+    const length = view.getUint32(0);
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, length)));
+    logoPacks[size] = { buf, base: 4 + length, head };
+}
+
+/* Takımın (kind "t") ya da ligin ("l") logosunun adresi; yoksa null */
+function logoUrl(kind, id, size) {
+    if (kind === 't' && logoClosedSet.has(Number(id)))
+        return null;
+    const pack = logoPacks[size];
+    const entry = pack && pack.head[kind + id];
+    if (!entry)
+        return null;
+    const key = size + '|' + kind + id;
+    if (!logoUrls.has(key))
+        logoUrls.set(key, URL.createObjectURL(new Blob([new Uint8Array(pack.buf, pack.base + entry[0], entry[1])], { type: 'image/webp' })));
+    return logoUrls.get(key);
+}
+
+/* Takımın logosu (64'lük paketten; big: 128'lik); yoksa küçük arma (takım renginde kalkan, ilk harf) */
+function teamMark(team, big) {
+    const url = team && team.id ? logoUrl('t', team.id, big ? 128 : 64) : null;
+    if (url) {
+        const img = document.createElement('img');
+        img.className = 'tlogo';
+        img.alt = '';
+        img.decoding = 'async';
+        img.src = url;
+        return img;
+    }
+    const mini = document.createElement('span');
+    mini.className = 'tlogo mini';
+    mini.style.background = team.bg;
+    mini.style.color = team.fg;
+    mini.textContent = Array.from(team.short || '')[0] || '';
+    return mini;
+}
+
+function clearLogoUrls() {
+    logoUrls.forEach(url => URL.revokeObjectURL(url));
+    logoUrls.clear();
+}
+
+/* Açılışta: saklı paketler önbellekten (4 aydan eskiyse kullanılır, sürüm gelince yenisi iner) */
+async function loadSavedLogos() {
+    if (!logoMeta || !('caches' in window))
+        return;
+    try {
+        const cache = await caches.open(LOGO_CACHE);
+        for (const size of LOGO_SIZES) {
+            const response = await cache.match(logoFile(size, logoMeta.s));
+            if (response)
+                readLogoPack(size, await response.arrayBuffer());
+        }
+        logoStamp++;
+        refreshViews();
+    } catch (error) {}
+}
+loadSavedLogos();
+
+/* Gün odasından gelen paket sürümü: farklıysa ya da paket eskidiyse arkada indirilir */
+function checkLogos(version) {
+    if (!version || logoLoading || !('caches' in window))
+        return;
+    const fresh = logoMeta && logoMeta.s === version && Date.now() - logoMeta.z < LOGO_MAX_AGE && logoPacks[64] && logoPacks[128];
+    if (fresh)
+        return;
+    logoLoading = true;
+    /* Liste ekrana gelsin diye biraz sonra */
+    setTimeout(async () => {
+        try {
+            const cache = await caches.open(LOGO_CACHE);
+            for (const size of LOGO_SIZES) {
+                const response = await fetch(logoFile(size, version));
+                if (!response.ok)
+                    throw new Error('Logo paketi indirilemedi: ' + response.status);
+                const buf = await response.arrayBuffer();
+                await cache.put(logoFile(size, version), new Response(buf));
+                if (size === 64)
+                    clearLogoUrls();
+                readLogoPack(size, buf);
+                logoStamp++;
+                refreshViews();
+            }
+            /* Eski sürümün paketleri silinir */
+            if (logoMeta && logoMeta.s !== version)
+                for (const size of LOGO_SIZES)
+                    await cache.delete(logoFile(size, logoMeta.s));
+            logoMeta = { s: version, z: Date.now() };
+            writeJSON(LOGO_KEY, logoMeta);
+        } catch (error) {}
+        logoLoading = false;
+    }, 3000);
+}
+
+/* Kapalı logolar listesinin sürümü farklıysa liste yeniden alınır */
+function checkClosedLogos(version) {
+    if (!version || version === logoClosed.s)
+        return;
+    readFile('logo/kapali').then(data => {
+        if (!data)
+            return;
+        logoClosed = { s: data.s, t: data.t || [] };
+        logoClosedSet = new Set(logoClosed.t);
+        writeJSON(LOGO_CLOSED_KEY, logoClosed);
+        clearLogoUrls();
+        logoStamp++;
+        refreshViews();
+    }, () => {});
 }
 
 const LIVE_CODES = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE', 'CANLI']);
@@ -7949,6 +8135,8 @@ function openDay(day) {
             takeRows(message.r);
             if (day === TODAY) {
                 checkNames((message.v || {}).takim);
+                checkLogos((message.v || {}).logo);
+                checkClosedLogos((message.v || {}).kapali);
                 takeAnVersion((message.v || {}).analiz ?? null);
             }
             ready();
@@ -8718,6 +8906,51 @@ function selectDay(key, keepScroll) {
     });
 });
 
+/*
+ * Satırlar saklanır: liste yeniden çizilirken görünüşü değişmeyen maçın satırı (logosu dahil) yeniden kurulmaz,
+ * yalnızca yerine konur. Görünüşü değişen (skor, dakika, kart, uyarı, gol topu...) satır yeniden kurulur.
+ * list: hangi liste ("live", "saved"); aynı maç iki listede ayrı satırdır.
+ */
+const rowCache = new Map();   /* liste|maç|gün|gösterim → { sig, row } */
+const rowSeen = new Map();    /* liste → bu çizimde kullanılan anahtarlar */
+
+function rowSignature(m, showDate, showLeague) {
+    const live = m.status === 'live';
+    return [
+        m.status, m.code, live ? minuteText(m) : '', m.minuteWait ? 1 : 0,
+        m.score ? m.score.join('-') : '', (m.reds || []).join(','), m.warn ? 1 : 0, m.warnSide || '',
+        live ? (hasBall(m.id, 'home') || '') + '/' + (hasBall(m.id, 'away') || '') : '',
+        m.home.id + m.home.name, m.away.id + m.away.name, formatTime(m.date), m.morning ? 1 : 0,
+        showDate ? dayLabel(m.day) + roundText(m) : '', showLeague ? m.league.name : '', logoStamp
+    ].join('|');
+}
+
+function cachedRow(list, match, showDate, showLeague) {
+    const key = list + '|' + match.id + '|' + match.day + '|' + (showDate ? 1 : 0) + (showLeague ? 1 : 0);
+    const sig = rowSignature(match, showDate, showLeague);
+    rowSeen.get(list).add(key);
+    const old = rowCache.get(key);
+    if (old && old.sig === sig) {
+        old.row.querySelector('.score-bell').classList.toggle('on', isSaved(match.id));
+        return old.row;
+    }
+    const row = scoreRow(match, showDate, showLeague);
+    rowCache.set(key, { sig, row });
+    return row;
+}
+
+/* Çizim başında / sonunda: kullanılmayan satırlar bırakılır */
+function rowsBegin(list) {
+    rowSeen.set(list, new Set());
+}
+
+function rowsEnd(list) {
+    const seen = rowSeen.get(list);
+    for (const key of rowCache.keys())
+        if (key.startsWith(list + '|') && !seen.has(key))
+            rowCache.delete(key);
+}
+
 /* Tek satırlık maç: durum | ev sahibi | skor | deplasman */
 function scoreRow(match, showDate, showLeague) {
 
@@ -8778,10 +9011,7 @@ function scoreRow(match, showDate, showLeague) {
         if (match.score && match.score[index] > match.score[1 - index])
             el.classList.add('won');
 
-        /*
-         * Tek satıra sığsın diye arma yok, sadece ad. Uzun adlar
-         * şimdilik kısaltılır (mid); gerçek veride düzenlenecek.
-         */
+        /* Uzun adlar kısaltılır (mid) */
         const name = document.createElement('span');
         name.textContent = match[side].mid || match[side].name;
         el.appendChild(name);
@@ -8821,6 +9051,13 @@ function scoreRow(match, showDate, showLeague) {
             else
                 el.appendChild(ball);
         }
+
+        /* Logo adın hemen dış yanında (logo ile ad arasına bir şey girmez) */
+        const mark = teamMark(match[side]);
+        if (side === 'home')
+            el.insertBefore(mark, name);
+        else
+            name.after(mark);
 
         return el;
     };
@@ -9078,6 +9315,12 @@ document.querySelectorAll('.sport-btn').forEach(button => {
 });
 
 function renderLive() {
+    rowsBegin('live');
+    renderLiveRows();
+    rowsEnd('live');
+}
+
+function renderLiveRows() {
 
     const box = document.getElementById('liveList');
     box.textContent = '';
@@ -9143,7 +9386,7 @@ function renderLive() {
 
         /* Zamana göre: başlık yok, her satırın üstünde ligi yazar */
         if (!league) {
-            list.forEach(m => block.appendChild(scoreRow(m, searching, true)));
+            list.forEach(m => block.appendChild(cachedRow('live', m, searching, true)));
             box.appendChild(block);
             return;
         }
@@ -9162,7 +9405,7 @@ function renderLive() {
         });
 
         block.appendChild(head);
-        list.forEach(m => block.appendChild(scoreRow(m, searching)));
+        list.forEach(m => block.appendChild(cachedRow('live', m, searching)));
         box.appendChild(block);
     });
 
@@ -9343,6 +9586,12 @@ document.addEventListener('click', event => {
 let savedOrder = 'league';
 
 function renderSaved() {
+    rowsBegin('saved');
+    renderSavedRows();
+    rowsEnd('saved');
+}
+
+function renderSavedRows() {
 
     const box = document.getElementById('mySaved');
     box.textContent = '';
@@ -9360,7 +9609,7 @@ function renderSaved() {
         const block = document.createElement('div');
         block.className = 'league-block';
         all.sort((a, b) => a.date - b.date)
-            .forEach(m => block.appendChild(scoreRow(m, true, true)));
+            .forEach(m => block.appendChild(cachedRow('saved', m, true, true)));
         box.appendChild(block);
         return;
     }
@@ -9388,7 +9637,7 @@ function renderSaved() {
         head.appendChild(document.createTextNode(league.name));
 
         block.appendChild(head);
-        list.forEach(m => block.appendChild(scoreRow(m, true)));
+        list.forEach(m => block.appendChild(cachedRow('saved', m, true)));
         box.appendChild(block);
     });
 
@@ -10186,6 +10435,19 @@ function readSeasonIndex() {
 const nearestMatch = list => list.find(m => m.date.getTime() + 3 * 3600000 >= Date.now());
 
 /* Maç satırına basınca maç sayfası üstte yeni sayfa olarak açılır */
+/* Takım ve lig sayfasındaki satırda takım: logo adın dış yanında (ev sahibinde solda, deplasmanda sağda) */
+function seasonTeam(row, cls, team) {
+    const el = document.createElement('span');
+    el.className = cls;
+    const name = document.createElement('span');
+    name.textContent = team.name;
+    if (cls === 'lg-home')
+        el.append(teamMark(team), name);
+    else
+        el.append(name, teamMark(team));
+    row.appendChild(el);
+}
+
 function seasonRowClick(row, m) {
     row.addEventListener('click', () => {
         if (!MATCH_BY_ID.has(m.id) && !ODDS_MATCH_BY_ID.has(m.id))
@@ -10296,9 +10558,9 @@ function drawTeamSeason(team, sections, content) {
                 row.appendChild(el);
             };
             add('tm-date', String(m.date.getDate()).padStart(2, '0') + '.' + String(m.date.getMonth() + 1).padStart(2, '0'));
-            add('lg-home', m.home.name);
+            seasonTeam(row, 'lg-home', m.home);
             add('lg-mid', m.score && m.status !== 'upcoming' ? m.score[0] + ' - ' + m.score[1] : OTHER_LABELS[m.code] || formatTime(m.date));
-            add('lg-away', m.away.name);
+            seasonTeam(row, 'lg-away', m.away);
             if (m.score && m.status === 'done') {
                 const mine = m.score[home ? 0 : 1];
                 const theirs = m.score[home ? 1 : 0];
@@ -10378,9 +10640,9 @@ function drawLeagueSeason(matches, content) {
                 row.appendChild(el);
             };
             add('tm-date', String(m.date.getDate()).padStart(2, '0') + '.' + String(m.date.getMonth() + 1).padStart(2, '0'));
-            add('lg-home', m.home.name);
+            seasonTeam(row, 'lg-home', m.home);
             add('lg-mid', m.score && m.status !== 'upcoming' ? m.score[0] + ' - ' + m.score[1] : OTHER_LABELS[m.code] || formatTime(m.date));
-            add('lg-away', m.away.name);
+            seasonTeam(row, 'lg-away', m.away);
             seasonRowClick(row, m);
             list.appendChild(row);
         });
@@ -13684,7 +13946,18 @@ function shieldCrest(team) {
 
 function sbTeam(el, team) {
     el.textContent = '';
-    el.appendChild(shieldCrest(team));
+    /* 128'lik logo varsa o, yoksa arma */
+    const url = team.id ? logoUrl('t', team.id, 128) : null;
+    if (url) {
+        const img = document.createElement('img');
+        img.className = 'sb-logo';
+        img.alt = '';
+        img.decoding = 'async';
+        img.src = url;
+        el.appendChild(img);
+    } else {
+        el.appendChild(shieldCrest(team));
+    }
     const name = document.createElement('span');
     name.textContent = team.mid || team.name;
     el.appendChild(name);
@@ -13739,7 +14012,9 @@ function standingsZone(text) {
 function standingsTeam(id, text) {
     const el = document.createElement('span');
     el.className = 'st-team';
-    el.textContent = text;
+    const name = document.createElement('span');
+    name.textContent = text;
+    el.append(teamMark(teamInfo(id)), name);
     el.addEventListener('click', event => {
         event.stopPropagation();
         pushPage({ kind: 'team', team: teamInfo(id) });
@@ -15251,6 +15526,8 @@ function showDetail(id, tab = 'summary') {
         stopComments();
 
     detailId = id;
+    /* İstenen sekme ilk çizilsin */
+    detailTab = tab;
     setDetailMode(false);
 
     if (match) {
@@ -15299,11 +15576,37 @@ function fillDetail(match) {
         match.status === 'done' ? 'done' :
         OTHER_LABELS[match.code] ? '' : 'upcoming';
 
-    renderSummary(match);
-    renderStats(match);
-    renderStandings(match);
-    renderLineup(match);
-    renderDetailOdds(match);
+    renderDetailTabs(match);
+}
+
+/*
+ * Sekmelerin içeriği: açık sekme hemen, diğerleri telefon boşta kalınca (kaydırırken yandaki sekme ve geçişte hazır olsun).
+ * Her sekmenin kaydırma yeri korunur. Yeni çizim gelirse bekleyen eskisi yapılmaz.
+ */
+const DETAIL_RENDER = { summary: renderSummary, stats: renderStats, standings: renderStandings, lineup: renderLineup, odds: renderDetailOdds };
+let detailRenderTurn = 0;
+
+function renderDetailTab(tab, match) {
+    const page = detailTrack.querySelector('.tab-page[data-page="' + tab + '"]');
+    const top = page ? page.scrollTop : 0;
+    DETAIL_RENDER[tab](match);
+    if (page && page.scrollTop !== top)
+        page.scrollTop = top;
+}
+
+function renderDetailTabs(match) {
+    const turn = ++detailRenderTurn;
+    const first = DETAIL_RENDER[detailTab] ? detailTab : 'summary';
+    renderDetailTab(first, match);
+    const rest = Object.keys(DETAIL_RENDER).filter(tab => tab !== first);
+    const idle = window.requestIdleCallback || (fn => setTimeout(fn, 30));
+    const next = () => {
+        if (turn !== detailRenderTurn || !rest.length)
+            return;
+        renderDetailTab(rest.shift(), match);
+        idle(next);
+    };
+    idle(next);
 }
 
 /* Veri beklenirken: skor tablosu boş, Özet'te "Yükleniyor…" (bugünün listesinde yoksa "Maç bulunamadı.") */
