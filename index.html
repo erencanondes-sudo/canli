@@ -1486,8 +1486,13 @@ button {
     font-weight: 500;
 }
 
-.score-team.away > span:not(.tlogo) {
+/* Ad, logo ile skor arasındaki yeri doldurur; iki takımda da ad skorun yanında (ev sahibinde sağa yaslı) */
+.score-team > span:not(.tlogo) {
     flex: 1;
+}
+
+.score-team.home > span:not(.tlogo) {
+    text-align: right;
 }
 
 /* Kırmızı kart yeri: içindekiler (kart, nokta, top) üst üste, ortada */
