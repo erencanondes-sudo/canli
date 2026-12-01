@@ -834,7 +834,7 @@ button {
 }
 
 .lc-match + .lc-match {
-    border-top: .1875rem solid #e3e7ee;
+    border-top: .1875rem solid #1d2340;
 }
 
 .lc-match.warn .lc-main { background: #fdecec; }
@@ -884,35 +884,42 @@ button {
     font-weight: 850;
 }
 
-/* Skor kutusu: üstte küçük durum (dakika), altında skor; canlıda kırmızı */
+/* Skor kutusu (canlıda kırmızı), altında küçük durum (dakika; canlıda kırmızı); adlar kutudan biraz uzakta */
 .lc-mid {
     display: flex;
     flex-direction: column;
     align-items: center;
-    min-width: 3.6em;
-    padding: .15em .5em .2em;
-    border-radius: .55rem;
-    background: #1d2340;
-    color: white;
+    margin: 0 .25em;
 }
 
-.lc-mid.live {
+.lc-score {
+    min-width: 3.2em;
+    padding: .1em .45em;
+    border-radius: .5rem;
+    background: #1d2340;
+    color: white;
+    text-align: center;
+    font-size: 1rem;
+    font-weight: 850;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.lc-mid.live .lc-score {
     background: #d93025;
 }
 
 .lc-status {
+    margin-top: .1em;
     font-size: .5625rem;
     font-weight: 800;
     line-height: 1.2;
-    opacity: .9;
+    color: #6b7385;
     white-space: nowrap;
 }
 
-.lc-score {
-    font-size: 1.125rem;
-    font-weight: 850;
-    line-height: 1.15;
-    white-space: nowrap;
+.lc-mid.live .lc-status {
+    color: #d93025;
 }
 
 /* İstatistik şeridi: topla oynama | şut | isabetli | korner | sarı kart | ofsayt */
@@ -9436,7 +9443,7 @@ function liveCard(match, withDate) {
     };
 
     const live = match.status === 'live';
-    /* Skor kutusu: üstte durum (dakika), altında skor */
+    /* Skor kutusu, altında durum (dakika) */
     const mid = document.createElement('div');
     mid.className = 'lc-mid';
     const status = document.createElement('span');
@@ -9453,7 +9460,7 @@ function liveCard(match, withDate) {
     score.className = 'lc-score';
     score.textContent = match.score ? match.score[0] + ' - ' + match.score[1] : '-';
     mid.classList.toggle('live', live);
-    mid.append(status, score);
+    mid.append(score, status);
 
     main.append(...team('home', 0), mid, ...team('away', 1));
     card.appendChild(main);
