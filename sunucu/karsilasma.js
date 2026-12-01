@@ -1,6 +1,7 @@
 /*
  * ARALARINDAKİ MAÇLAR: başlamamış maçların iki takımının son 5 karşılaşması (API-Football /fixtures/headtohead), R2 h2h/{küçük takım no}-{büyük}.json
- * (sunucu/VERITABANI.md → "Aralarındaki maçlar").
+ * (yalnızca sunucu okur: yeniden açılınca API'ye sorulmasın diye). Site günün maç bilgisi dosyasından (bilgi/{gün}.json) alır.
+ * sunucu/VERITABANI.md → "Aralarındaki maçlar".
  *   Dosya: { g: yazma anı (ms), m: [[başlama (sn), lig no, lig adı, ev, dep, ev gol, dep gol, durum?], ...] }: yalnızca bitmiş maçlar,
  *          en yeni önce; durum yalnızca uzatmada (AET) ya da penaltılarla (PEN) bitende.
  *   Ne zaman: maç fikstürde ilk görülünce (bugün ve sonraki 7 gün). İkilinin dosyası H2H_YENILE'den yeniyse istek atılmaz;
@@ -15,6 +16,7 @@ const depo = require('./depo');
 const BITTI = new Set(['FT', 'AET', 'PEN']);
 
 const ikililer = new Map();   /* "küçük-büyük" → 'bak' (dosyaya bakılacak) | 'cek' (API'den çekilecek) | 'tamam' */
+const listeler = new Map();   /* "küçük-büyük" → aralarındaki maçlar (dosyanın m'si) */
 
 const anahtar = (a, b) => a < b ? a + '-' + b : b + '-' + a;
 
@@ -39,8 +41,12 @@ async function cek(k) {
             if (f.fixture.status.short !== 'FT') satir.push(f.fixture.status.short);
             return satir;
         });
+    listeler.set(k, m);
     depo.yaz('h2h/' + k + '.json', JSON.stringify({ g: Date.now(), m }));
 }
+
+/* İki takımın aralarındaki maçlar (henüz bilinmiyorsa null) */
+const liste = (ev, dep) => listeler.get(anahtar(ev, dep)) || null;
 
 /* Her turda (index.js) */
 async function adim() {
@@ -55,6 +61,7 @@ async function adim() {
             okuma++;
             try {
                 const dosya = await depo.oku('h2h/' + k + '.json');
+                if (dosya) listeler.set(k, dosya.m);
                 ikililer.set(k, dosya && Date.now() - dosya.g < A.H2H_YENILE ? 'tamam' : 'cek');
             } catch (e) {
                 console.error('Aralarındaki maçlar okunamadı (' + k + '): ' + e.message);
@@ -73,4 +80,4 @@ async function adim() {
     }
 }
 
-module.exports = { goruldu, oynandi, adim };
+module.exports = { goruldu, oynandi, adim, liste };

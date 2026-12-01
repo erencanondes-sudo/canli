@@ -11,7 +11,7 @@
  *      yorumlardaki @rumuz yanıt bildirimleri bildirim kuyruğu odasından gelir
  *   ESPN_LIGLER'deki liglerde ESPN ikinci kaynak (espn.js): skor, durum, olaylar ve istatistik API'ninkiyle birleştirilir.
  *   Puan durumu (puan.js): ligde maç bitince ve günde bir, R2 puan/{lig}.json.
- *   Maç bilgisi (stat, şehir, hakem) gün listesiyle R2 bilgi/{gün}.json; aralarındaki maçlar (karsilasma.js) R2 h2h/{takım}-{takım}.json.
+ *   Başlamamış maçların bilgisi (stat, şehir, hakem, aralarındaki maçlar: karsilasma.js) gün listesiyle R2 bilgi/{gün}.json.
  *   6. Sırası gelen sezon işi (sezon.js: sezonlar.txt'deki liglerin sezon maçları ve içerikleri R2'ye, turda birkaç istek)
  * Yönetim sayfasından (Firestore): elle/{maç} kilidi API'nin skorunun / durumunun yerine geçer; istek/{...} maçı yeniden çektirir
  *   ya da hızlı kaydı sildirir; analiz_dizin/futbol'daki surum gün odasına aktarılır.
@@ -513,11 +513,14 @@ function gunYaz(gun) {
         const satir = B.satir(k.f, ertesi, devre, kirmizi);
         satirlar[no] = satir;
 
-        /* Maç bilgisi: [stat, şehir, hakem] (hakemde API'nin eklediği ülke yazılmaz; sondaki boşlar yazılmaz) */
-        const yer = k.f.fixture.venue || {};
-        const b = [yer.name || '', yer.city || '', (k.f.fixture.referee || '').split(',')[0].trim()];
-        while (b.length && !b[b.length - 1]) b.pop();
-        if (b.length) bilgi[no] = b;
+        /* Başlamamış maçın bilgisi: [stat, şehir, hakem, aralarındaki maçlar] (hakemde API'nin eklediği ülke yazılmaz; sondaki boşlar yazılmaz) */
+        if (durumu(k) === 'NS' || durumu(k) === 'TBD') {
+            const yer = k.f.fixture.venue || {};
+            const b = [yer.name || '', yer.city || '', (k.f.fixture.referee || '').split(',')[0].trim(),
+                karsilasma.liste(k.f.teams.home.id, k.f.teams.away.id) || ''];
+            while (b.length && (!b[b.length - 1] || !b[b.length - 1].length)) b.pop();
+            if (b.length) bilgi[no] = b;
+        }
 
         /* R2 dosyasında canlı maçta hızlı kaynağın skoru, durumu ve kırmızı kartı (varsa) */
         const canli = CANLI.has(durumu(k)) && !elle.has(no);
@@ -538,7 +541,7 @@ function gunYaz(gun) {
     const [dun, bugun] = gunler();
     if (gun === dun || gun === bugun) oda.gun(gun, { r: satirlar, v: surumler });
     depo.yaz('gun/' + gun + '.json', JSON.stringify(duz));
-    depo.yaz('bilgi/' + gun + '.json', JSON.stringify(bilgi), true);
+    if (gun >= bugun) depo.yaz('bilgi/' + gun + '.json', JSON.stringify(bilgi), true);
 }
 
 /*

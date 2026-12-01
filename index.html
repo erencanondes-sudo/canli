@@ -3298,6 +3298,10 @@ body.has-layer .ac-kapa svg {
     font-size: .8125rem;
 }
 
+.pre-h2h-card {
+    margin: .75em .5em;
+}
+
 .pre-title {
     margin-bottom: .35em;
     font-size: .6875rem;
@@ -6559,8 +6563,8 @@ body:has(#oddsSheet.open) #homeBanner::before {
      R2 takim             : takım adları (telefonda saklanır; sürüm gün odasından)
      R2 lig               : liglerin kadro / istatistik verip vermediği ve güncel sezonu
      R2 takim/{takım}-{s} : takımın sezonu (başlamamış maçın İstatistik sekmesi, maç öncesi; 1 saat bellekte)
-     R2 bilgi/{gün}       : maçların stat, şehir, hakem bilgisi (başlamamış maçın Özet sekmesi; 1 saat bellekte)
-     R2 h2h/{t1}-{t2}     : iki takımın aralarındaki son 5 maç (başlamamış maçın Özet sekmesi; 1 saat bellekte)
+     R2 bilgi/{gün}       : başlamamış maçların stat, şehir, hakem ve aralarındaki son 5 maçı (Özet ve İstatistik sekmesi;
+                            bugün ve sonraki günler, Özet'ten / listeden sonra arkada; telefonda 12 saat)
      Mesaj odası mac/{no} : maç sayfasında yorumlar; hesap işlemleri (rumuz, engel...) HESAP_ADRES
 ================================================= */
 
@@ -8255,8 +8259,10 @@ function openDay(day) {
         /* Gelecek gün: liste gelince günün oranları arkada */
         readFile('gun/' + day).then(rows => {
             takeRows(rows);
-            if (day > TODAY)
+            if (day > TODAY) {
                 loadDayOdds(day);
+                loadPreFile('bilgi/' + day);
+            }
         }, failed);
         if (day < TODAY && day >= dayShift(-7))
             readFile('ozet/' + day).then(data => {
@@ -8300,6 +8306,9 @@ function openDay(day) {
         dayEvents.set(day, events);
         refreshViews();
         preloadFs();
+        /* Maç öncesi bilgiler (bilgi/{gün}): Özet'ten sonra arkada */
+        if (day >= TODAY)
+            loadPreFile('bilgi/' + day);
         if (day === TODAY)
             prefetchDays();
     };
@@ -14580,101 +14589,74 @@ function renderWait(box, match) {
 }
 
 /*
- * MAÇ ÖNCESİ ÖZET (başlamamış maçta geri sayımın altında): maç bilgisi (R2 bilgi/{gün}.json: { maç no: [stat, şehir, hakem] }),
- * iki takımın puan durumundaki yeri (Puan sekmesinin dosyası) ve aralarındaki son 5 maç (R2 h2h/{küçük takım no}-{büyük}.json).
- * sunucu/VERITABANI.md → "Maç bilgisi", "Aralarındaki maçlar". Bilgisi olmayan bölüm gösterilmez.
+ * MAÇ ÖNCESİ ÖZET (başlamamış maçta geri sayımın altında): maç bilgisi, R2 bilgi/{gün}.json'dan
+ * ({ maç no: [stat, şehir, hakem, aralarındaki maçlar] }; sunucu/VERITABANI.md → "Maç bilgisi"). Bilgi yoksa gösterilmez.
  */
+function preInfo(match) {
+    const path = 'bilgi/' + match.day;
+    return { path: path, info: (cachedPreFile(path) || {})[match.id] || null };
+}
+
 function renderPreSummary(box, match) {
 
-    const pair = [match.home.id, match.away.id].sort((x, y) => x - y).join('-');
-    const infoPath = 'bilgi/' + match.day;
-    const h2hPath = 'h2h/' + pair;
-    needPreFiles([infoPath, h2hPath], match, 'summary');
+    const { path, info } = preInfo(match);
+    needPreFiles([path], match, 'summary');
 
-    const card = title => {
-        const el = document.createElement('div');
-        el.className = 'pre-card';
-        const head = document.createElement('div');
-        head.className = 'pre-title';
-        head.textContent = title;
-        el.appendChild(head);
-        box.appendChild(el);
-        return el;
-    };
-    const cell = (row, text, className) => {
+    const rows = info && [['Stat', info[0]], ['Şehir', info[1]], ['Hakem', info[2]]].filter(([, value]) => value);
+    if (!rows || !rows.length)
+        return;
+
+    const card = document.createElement('div');
+    card.className = 'pre-card';
+    card.innerHTML = '<div class="pre-title">MAÇ BİLGİSİ</div>';
+    rows.forEach(([label, value]) => {
+        const row = document.createElement('div');
+        row.className = 'pre-info';
+        row.innerHTML = '<span class="pre-label"></span><span></span>';
+        row.children[0].textContent = label;
+        row.children[1].textContent = value;
+        card.appendChild(row);
+    });
+    box.appendChild(card);
+}
+
+/* Aralarındaki son 5 maç (İstatistik'in en altında): [başlama (sn), lig no, lig adı, ev, dep, ev gol, dep gol, durum?] */
+function renderHeadToHead(box, list) {
+
+    if (!list || !list.length)
+        return;
+
+    const card = document.createElement('div');
+    card.className = 'pre-card pre-h2h-card';
+    card.innerHTML = '<div class="pre-title">ARALARINDAKİ SON MAÇLAR</div>';
+
+    const side = (id, won) => {
         const el = document.createElement('span');
-        if (className)
-            el.className = className;
-        if (text instanceof Node)
-            el.appendChild(text);
-        else
-            el.textContent = text;
-        row.appendChild(el);
+        el.className = 'pre-team' + (won ? ' won' : '');
+        const name = document.createElement('span');
+        name.textContent = teamInfo(id).mid || teamInfo(id).name;
+        el.append(teamMark(teamInfo(id)), name);
         return el;
     };
 
-    /* Maç bilgisi */
-    const info = (cachedPreFile(infoPath) || {})[match.id];
-    if (info) {
-        const el = card('MAÇ BİLGİSİ');
-        [['Stat', info[0]], ['Şehir', info[1]], ['Hakem', info[2]]].filter(([, value]) => value).forEach(([label, value]) => {
-            const row = document.createElement('div');
-            row.className = 'pre-info';
-            cell(row, label, 'pre-label');
-            cell(row, value);
-            el.appendChild(row);
-        });
-    }
-
-    /* Puan durumundaki yerleri (iki takım da tablodaysa) */
-    const data = standingsData(match.league.id, true);
-    const groups = (((data && data.cevap || [])[0] || {}).league || {}).standings || [];
-    const places = [match.home.id, match.away.id].map(id => groups.flat().find(r => r.team.id === id));
-    if (places.every(Boolean)) {
-        const el = card('PUAN DURUMU');
-        const head = document.createElement('div');
-        head.className = 'pre-st pre-st-head';
-        ['#', 'Takım', 'O', 'AV', 'P'].forEach(text => cell(head, text));
-        el.appendChild(head);
-        places.forEach(r => {
-            const row = document.createElement('div');
-            row.className = 'pre-st';
-            const team = document.createElement('span');
-            team.className = 'pre-team';
-            const name = document.createElement('span');
-            name.textContent = teamInfo(r.team.id).mid || teamInfo(r.team.id).name;
-            team.append(teamMark(teamInfo(r.team.id)), name);
-            [r.rank, team, (r.all || {}).played ?? '', r.goalsDiff > 0 ? '+' + r.goalsDiff : r.goalsDiff, r.points].forEach(value => cell(row, value));
-            el.appendChild(row);
-        });
-    }
-
-    /* Aralarındaki son 5 maç: [başlama (sn), lig no, lig adı, ev, dep, ev gol, dep gol, durum?] */
-    const h2h = cachedPreFile(h2hPath);
-    if (h2h && h2h.m && h2h.m.length) {
-        const el = card('ARALARINDAKİ SON MAÇLAR');
-        h2h.m.forEach(([time, league, leagueName, home, away, hg, ag, state]) => {
-            const row = document.createElement('div');
-            row.className = 'pre-h2h';
-            const date = new Date(time * 1000);
-            cell(row, String(date.getDate()).padStart(2, '0') + '.' + String(date.getMonth() + 1).padStart(2, '0') + '.' + date.getFullYear() + ' · ' + (LEAGUE_BY_ID.has(league) ? LEAGUE_BY_ID.get(league).name : leagueName), 'pre-h2h-meta');
-            const line = document.createElement('div');
-            line.className = 'pre-h2h-line';
-            const side = (id, won) => {
-                const el = document.createElement('span');
-                el.className = 'pre-team' + (won ? ' won' : '');
-                const name = document.createElement('span');
-                name.textContent = teamInfo(id).mid || teamInfo(id).name;
-                el.append(teamMark(teamInfo(id)), name);
-                return el;
-            };
-            line.append(side(home, hg > ag));
-            cell(line, hg + ' - ' + ag + (state === 'PEN' ? ' (pen.)' : state === 'AET' ? ' (uz.)' : ''), 'pre-h2h-score');
-            line.append(side(away, ag > hg));
-            row.appendChild(line);
-            el.appendChild(row);
-        });
-    }
+    list.forEach(([time, league, leagueName, home, away, hg, ag, state]) => {
+        const row = document.createElement('div');
+        row.className = 'pre-h2h';
+        const date = new Date(time * 1000);
+        const meta = document.createElement('span');
+        meta.className = 'pre-h2h-meta';
+        meta.textContent = String(date.getDate()).padStart(2, '0') + '.' + String(date.getMonth() + 1).padStart(2, '0') + '.' +
+            date.getFullYear() + ' · ' + (LEAGUE_BY_ID.has(league) ? LEAGUE_BY_ID.get(league).name : leagueName);
+        const line = document.createElement('div');
+        line.className = 'pre-h2h-line';
+        const score = document.createElement('span');
+        score.className = 'pre-h2h-score';
+        score.textContent = hg + ' - ' + ag + (state === 'PEN' ? ' (pen.)' : state === 'AET' ? ' (uz.)' : '');
+        line.append(side(home, hg > ag), score, side(away, ag > hg));
+        row.append(meta, line);
+        card.appendChild(row);
+    });
+    box.appendChild(card);
 }
 
 function renderSummary(match) {
@@ -14864,7 +14846,10 @@ function renderSummary(match) {
  * sunucu/VERITABANI.md → "Takım dosyaları"), yalnızca maçın ligindeki (kupada o kupadaki) maçlar. Ev sahibi iç saha, deplasman
  * dış saha maçlarıyla; altında küçük "Genel" (o ligdeki bütün maçları). Hesap telefonda.
  */
-/* Maç öncesi dosyaları (takım dosyaları, maç bilgisi, aralarındaki maçlar): yol → { at, data } ya da inerken Promise; 1 saat bellekte */
+/*
+ * Maç öncesi dosyaları: takım dosyaları ve günün maç bilgisi (bilgi/{gün}: bugün ve sonraki günler, Özet'ten / listeden sonra arkada iner).
+ * yol → { at, data } ya da inerken Promise; 1 saat bellekte (sonra telefonun önbelleğinden: bilgi 12 saat)
+ */
 const preFiles = new Map();
 
 /* Bellekteki dosya (yoksa null, inemediyse false: 1 dk sonra yeniden denenir; inmemişse ya da 1 saatten eskiyse undefined) */
@@ -15006,7 +14991,15 @@ function preForm(results) {
     return wrap;
 }
 
+/* Başlamamış maçın İstatistik sekmesi: maç öncesi istatistikler, en altta aralarındaki son 5 maç (günün maç bilgisi dosyasından) */
 function renderPreMatch(match, box) {
+    renderPreStats(match, box);
+    const { path, info } = preInfo(match);
+    needPreFiles([path], match, 'stats');
+    renderHeadToHead(box, info && info[3]);
+}
+
+function renderPreStats(match, box) {
 
     const season = teamFileSeason(match);
     if (!season) {
