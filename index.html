@@ -1486,13 +1486,9 @@ button {
     font-weight: 500;
 }
 
-/* Ad, logo ile skor arasındaki yeri doldurur; iki takımda da ad skorun yanında (ev sahibinde sağa yaslı) */
-.score-team > span:not(.tlogo) {
-    flex: 1;
-}
-
-.score-team.home > span:not(.tlogo) {
-    text-align: right;
+/* İki takımda da logo, ad ve kart yeri skora yaslı (ev sahibinde sağa) */
+.score-team.home {
+    justify-content: flex-end;
 }
 
 /* Kırmızı kart yeri: içindekiler (kart, nokta, top) üst üste, ortada */
@@ -9051,7 +9047,7 @@ function scoreRow(match, showDate, showLeague) {
         name.textContent = letters.length > 11 ? letters.slice(0, 10).join('').trimEnd() + '.' : letters.join('');
         el.appendChild(name);
 
-        /* Logonun dış yanında hep duran bir kırmızı kart yeri: logolar her satırda aynı hizada kalır.
+        /* Adın dış yanında hep duran bir kırmızı kart yeri: kart gelince ad yerinden oynamaz.
            Kırmızı kart (1'den fazlaysa içinde sayı), gol bekleniyor noktası ve gol topu bu yerin üstüne biner. */
         const slot = document.createElement('i');
         slot.className = 'red-slot';
@@ -9081,12 +9077,15 @@ function scoreRow(match, showDate, showLeague) {
             slot.appendChild(ball);
         }
 
-        /* Ev sahibi: yer | logo | ad. Deplasman: ad | logo | yer (logo ile ad arasına bir şey girmez) */
+        /* Logolar skorun yanında. Ev sahibi: yer | ad | logo. Deplasman: logo | ad | yer (kırmızı kart adın dış yanında) */
         const mark = teamMark(match[side]);
-        if (side === 'home')
-            el.prepend(slot, mark);
-        else
-            el.append(mark, slot);
+        if (side === 'home') {
+            el.prepend(slot);
+            el.append(mark);
+        } else {
+            el.prepend(mark);
+            el.append(slot);
+        }
 
         return el;
     };
