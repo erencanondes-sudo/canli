@@ -884,15 +884,14 @@ button {
     font-weight: 850;
 }
 
-/* Skor kutusu (canlıda kırmızı) logolarla aynı hizada; küçük durum (dakika; canlıda kırmızı) alt satırda; adlar kutudan biraz uzakta */
+/* Skor kutusu (canlıda kırmızı) logolar ve adlarla ortadan hizalı; küçük durum (dakika; canlıda kırmızı) üst satırda; adlar kutudan biraz uzakta */
 .lc-main > * {
-    grid-row: 1;
+    grid-row: 2;
 }
 
 .lc-mid {
     display: flex;
     justify-content: center;
-    align-self: end;
     margin: 0 .25em;
 }
 
@@ -903,7 +902,7 @@ button {
     background: #1d2340;
     color: white;
     text-align: center;
-    font-size: .9375rem;
+    font-size: .875rem;
     font-weight: 850;
     line-height: 1.2;
     white-space: nowrap;
@@ -914,10 +913,10 @@ button {
 }
 
 .lc-main > .lc-status {
-    grid-row: 2;
+    grid-row: 1;
     grid-column: 4;
     justify-self: center;
-    margin-top: .1em;
+    margin-bottom: .1em;
     font-size: .625rem;
     font-weight: 800;
     line-height: 1.2;
@@ -934,13 +933,23 @@ button {
     display: grid;
     grid-template-columns: minmax(0, 2.5fr) repeat(5, minmax(0, 1fr));
     align-items: center;
-    padding: .2em .4em .25em;
-    border-top: 1px solid #eef0f4;
+    padding: .1em .4em .25em;
     background: white;
 }
 
+/* Dikey ayraçlar kısa: hücrenin ortasında yarı boy */
 .lc-strip > div + div {
-    border-left: 1px solid #e6e9f0;
+    position: relative;
+}
+
+.lc-strip > div + div::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 25%;
+    bottom: 25%;
+    width: 1px;
+    background: #e6e9f0;
 }
 
 .lc-pos {
@@ -9450,7 +9459,7 @@ function liveCard(match, withDate) {
     };
 
     const live = match.status === 'live';
-    /* Skor kutusu (logolarla aynı hizada); durum (dakika) bir alt satırda, kutunun altında */
+    /* Skor kutusu (logolar ve adlarla ortadan hizalı); durum (dakika) bir üst satırda, kutunun üstünde */
     const mid = document.createElement('div');
     mid.className = 'lc-mid';
     const status = document.createElement('span');
