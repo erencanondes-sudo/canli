@@ -797,7 +797,7 @@ button {
     grid-template-columns: 2.5em 1fr auto 1fr 2.5em;
     align-items: center;
 
-    /* Dar ekranda aralar biraz daralır, takım adları (12 harf) sığsın */
+    /* Dar ekranda aralar biraz daralır, takım adları (11 harf) sığsın */
     gap: min(.35em, 1.2vw);
     cursor: pointer;
     width: 100%;
@@ -849,10 +849,10 @@ button {
 }
 
 /* kart yeri | logo | ad (skora yaslı) | durum ve skor | ad | logo | kart yeri.
-   Ad sütunu en fazla 12 harf genişliğinde, skor kutusu sabit genişlikte; artan yer kartın iki kenarına (logolar her satırda aynı yerde) */
+   Ad sütunu en fazla 11 harf genişliğinde, skor kutusu sabit genişlikte; artan yer kartın iki kenarına (logolar her satırda aynı yerde) */
 .lc-main {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 5.5rem) auto minmax(0, 5.5rem) auto auto;
+    grid-template-columns: auto auto minmax(0, 5rem) auto minmax(0, 5rem) auto auto;
     justify-content: center;
     align-items: center;
     column-gap: .0625rem;
@@ -1714,7 +1714,8 @@ button {
 .score-team {
     display: flex;
     align-items: center;
-    gap: .3em;
+    /* logo ile ad arası (kart yeri ve skor tarafındaki aralar aşağıda) */
+    gap: .0625rem;
     min-width: 0;
     font-size: .84375rem;
     font-weight: 500;
@@ -1778,6 +1779,14 @@ body.rows-in .score-team.home > .tlogo { order: 2; }
 body.rows-in .score-team.away > .tlogo { order: 0; }
 body.rows-in .score-team.away > span:not(.tlogo) { order: 1; }
 body.rows-in .score-team.away > .red-slot { order: 2; }
+
+/* Kart yeri ile yanındaki arası; skorun yanındaki öğe (dışta: ad, içte: logo) skordan yarım harf fazla uzak */
+.score-team.home > .red-slot { margin-right: .25em; }
+.score-team.away > .red-slot { margin-left: .25em; }
+body:not(.rows-in) .score-team.home > span:not(.tlogo),
+body.rows-in .score-team.home > .tlogo { margin-right: .2rem; }
+body:not(.rows-in) .score-team.away > span:not(.tlogo),
+body.rows-in .score-team.away > .tlogo { margin-left: .2rem; }
 
 /* Deneme görünümü düğmeleri (listenin altında) */
 .trial-view {
@@ -7274,10 +7283,10 @@ function nameColor(name) {
     return { bg: 'hsl(' + hue + ', 55%, ' + light + '%)', fg: '#ffffff' };
 }
 
-/* Ekranda takım adı en fazla 12 harf: 13 ve üstüyse 11 harf ve nokta ("Borussia Mö.") */
+/* Ekranda takım adı en fazla 11 harf: 12 ve üstüyse 10 harf ve nokta ("Borussia M.") */
 function teamLabel(name) {
     const letters = Array.from(name);
-    return letters.length > 12 ? letters.slice(0, 11).join('').trimEnd() + '.' : name;
+    return letters.length > 11 ? letters.slice(0, 10).join('').trimEnd() + '.' : name;
 }
 
 /* Takımın adından görünümü: ekrandaki ad (mid), rozet kısaltması ve renkleri (analizlerde de kullanılır) */
@@ -9851,10 +9860,10 @@ function scoreRow(match, showDate, showLeague) {
         if (match.score && match.score[index] > match.score[1 - index])
             el.classList.add('won');
 
-        /* Uzun adlar kısaltılır (mid); yine de 12 harften uzunsa ilk 11 harf ve nokta */
+        /* Uzun adlar kısaltılır (mid); yine de 11 harften uzunsa ilk 10 harf ve nokta */
         const name = document.createElement('span');
         const letters = Array.from(match[side].mid || match[side].name);
-        name.textContent = letters.length > 12 ? letters.slice(0, 11).join('').trimEnd() + '.' : letters.join('');
+        name.textContent = letters.length > 11 ? letters.slice(0, 10).join('').trimEnd() + '.' : letters.join('');
         el.appendChild(name);
 
         /* Logonun dış yanında hep duran bir kırmızı kart yeri: kart gelince logo ve ad yerinden oynamaz */
