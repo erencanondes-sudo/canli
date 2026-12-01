@@ -11,6 +11,7 @@
  *      yorumlardaki @rumuz yanıt bildirimleri bildirim kuyruğu odasından gelir
  *   ESPN_LIGLER'deki liglerde ESPN ikinci kaynak (espn.js): skor, durum, olaylar ve istatistik API'ninkiyle birleştirilir.
  *   Puan durumu (puan.js): ligde maç bitince ve günde bir, R2 puan/{lig}.json.
+ *   Maç bilgisi (stat, şehir, hakem) gün listesiyle R2 bilgi/{gün}.json; aralarındaki maçlar (karsilasma.js) R2 h2h/{takım}-{takım}.json.
  *   6. Sırası gelen sezon işi (sezon.js: sezonlar.txt'deki liglerin sezon maçları ve içerikleri R2'ye, turda birkaç istek)
  * Yönetim sayfasından (Firestore): elle/{maç} kilidi API'nin skorunun / durumunun yerine geçer; istek/{...} maçı yeniden çektirir
  *   ya da hızlı kaydı sildirir; analiz_dizin/futbol'daki surum gün odasına aktarılır.
@@ -30,6 +31,7 @@ const espn = require('./espn');
 const puan = require('./puan');
 const takim = require('./takim');
 const logo = require('./logo');
+const karsilasma = require('./karsilasma');
 
 const CANLI = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE']);
 /* Duraklatılan maç (askıya alındı / kesintiye uğradı): saatlerce böyle kalabilir; ayrıntısı DURAK_ARALIK'ta bir çekilir */
@@ -209,6 +211,7 @@ function kaydet(f, canliIstek) {
 function macBitti(k) {
     k.bitis = simdi();
     if (k.bitis - k.f.fixture.timestamp < 4 * 3600) puan.macBitti(k.f.league.id, k.f.league.season);
+    karsilasma.oynandi(k.f.teams.home.id, k.f.teams.away.id);
 }
 
 /* Gösterilen hal (ESPN liglerinde iki kaynak birleşir), maç sonu ve bildirim */
@@ -499,6 +502,7 @@ function kirmizilar(k) {
 function gunYaz(gun) {
     const satirlar = {};
     const duz = {};
+    const bilgi = {};
 
     for (const [no, k] of maclar) {
         if (k.gun !== gun && k.gun2 !== gun) continue;
@@ -508,6 +512,12 @@ function gunYaz(gun) {
         const kirmizi = k.kirmizi || kirmizilar(k);
         const satir = B.satir(k.f, ertesi, devre, kirmizi);
         satirlar[no] = satir;
+
+        /* Maç bilgisi: [stat, şehir, hakem] (hakemde API'nin eklediği ülke yazılmaz; sondaki boşlar yazılmaz) */
+        const yer = k.f.fixture.venue || {};
+        const b = [yer.name || '', yer.city || '', (k.f.fixture.referee || '').split(',')[0].trim()];
+        while (b.length && !b[b.length - 1]) b.pop();
+        if (b.length) bilgi[no] = b;
 
         /* R2 dosyasında canlı maçta hızlı kaynağın skoru, durumu ve kırmızı kartı (varsa) */
         const canli = CANLI.has(durumu(k)) && !elle.has(no);
@@ -528,6 +538,7 @@ function gunYaz(gun) {
     const [dun, bugun] = gunler();
     if (gun === dun || gun === bugun) oda.gun(gun, { r: satirlar, v: surumler });
     depo.yaz('gun/' + gun + '.json', JSON.stringify(duz));
+    depo.yaz('bilgi/' + gun + '.json', JSON.stringify(bilgi), true);
 }
 
 /*
@@ -741,6 +752,12 @@ async function tur() {
         takim.doldur(sezon.devamEdenler());
         if (takimHali) logo.adim(Object.keys(takimHali.t));
         await puan.adim(new Map([...maclar.values()].map(k => [k.f.league.id, { sezon: k.f.league.season, kupa: kupa.has(k.f.league.id) }])));
+
+        /* Aralarındaki maçlar: fikstürdeki başlamamış maçlar (gün sırasıyla; önce yakın günler) */
+        [...maclar.values()].filter(k => k.gun >= bugun && (durumu(k) === 'NS' || durumu(k) === 'TBD'))
+            .sort((a, b) => a.f.fixture.timestamp - b.f.fixture.timestamp)
+            .forEach(k => karsilasma.goruldu(k.f.teams.home.id, k.f.teams.away.id));
+        await karsilasma.adim();
 
         temizle(dun);
         sonHata = null;

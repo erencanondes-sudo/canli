@@ -24,6 +24,8 @@ Firestore dokümanlarında `guncellendi` alanı son yazma zamanıdır. Büyük d
 | R2 `logo/kapali.json` | Logosu gösterilmeyen takımlar `{ s: sürüm, t: [takım no] }` (şikâyet) | Sunucu (yönetim sayfasının isteğiyle) | Site (sürüm gün odasından `v.kapali`, değişince) | Kapatılınca / açılınca | birkaç bayt |
 | R2 `takim.json` | Bütün takımların adları `{ s: sürüm (zaman, saniye), t: { "takım no": ad } }`. Silinmez | Sunucu | Site (yalnızca sürüm telefondakinden farklıysa; sürüm gün odasından `v.takim`), hızlı kaynak, yönetim sayfası | Yeni takım görülünce | takım başına ~20 bayt |
 | R2 `puan/{lig}.json` | Ligin puan durumu `{ g: yazma anı (ms), sezon, cevap: API-Football /standings cevabı olduğu gibi }` (kullanılmayan alanlar da durur: form, ev / deplasman ayrımı, açıklama...); `son5` (her takımın bitmiş son 5 maçı `[rakip, iç saha 1 / deplasman 0, attığı, yediği, başlama (sn)]`, en yeni sonda; Form tablosu); kupalarda ayrıca `eslesme` (eleme turlarının maçları) ve `t` (takım adları). Aşağıda "Puan durumu" | Sunucu | Maç sayfası açılınca arka planda (Puan sekmesi; telefonda 10 dk, okuyucuda 5 dk önbellek) | Ligde maç bitince 5 dk sonra, ayrıca günde bir | 20 takım ~10–15 KB |
+| R2 `bilgi/{gün}.json` | Günün maçlarının bilgisi `{ "maç no": [stat, şehir, hakem] }` (hakemde ülke yok; sondaki boşlar yazılmaz; gzip ile sıkıştırılmış) | Sunucu (gün listesiyle birlikte) | Başlamamış maçın Özet sekmesi (bir kez; telefonda 1 saat, okuyucuda 30 dk / 10 dk) | Fikstür çekilince, değiştiyse | gün başına ~3 KB (sıkıştırılmış) |
+| R2 `h2h/{küçük takım no}-{büyük}.json` | İki takımın aralarındaki son 5 maç (aşağıda "Aralarındaki maçlar") | Sunucu | Başlamamış maçın Özet sekmesi (bir kez; telefonda 1 saat, okuyucuda 1 saat) | Maç fikstürde ilk görülünce; ikili aralarında oynayınca | ~0,5 KB |
 | R2 `lig.json` | Liglerin kadro / istatistik verip vermediği ve güncel sezonu `{ "lig no": [1 / 0, sezon] }` (sezon API'nin güncel sezonu, takım dosyasının adındaki; millî maç organizasyonlarında 0: takım dosyası maçın yılına göre; bilinmiyorsa yalnızca `[1 / 0]`) | Sunucu | Site (açılışta bir kez) | Günde en fazla 1 | < 1 KB |
 | Firestore `elle/{maç no}` | Elle düzeltme kilidi `{ s: "2-1", d?: "FT", o?: "[olaylar]", t }`: kilit durdukça maçın skoru (ve durumu, olayları) API'nin yerine geçer, bildirim gitmez. Gün listesini, Özet'i ve maç içeriğini sunucu kilitten yazar; kilit konunca, değişince ve kalkınca maç API'den yeniden çekilir, konunca maçın hızlı kaydı silinir (yönetim sayfası yalnızca kilidi yazar; dün ve sonrası) | Yönetim sayfası | Sunucu (dinler), yönetim sayfası | Düzeltmede | ~40 bayt |
 | Firestore `istek/{ad}` | Yönetim sayfasının sunucudan istediği iş `{ tur, mac?, t }`: `yenile_{maç}` maçı API'den yeniden çek, `hizli_sil_{maç}` maçın hızlı kaydını sil, `hizli_sil_hepsi` bütün hızlı kayıtları sil. Sunucu işi yapınca siler (yönetim sayfası bunu bekler) | Yönetim sayfası | Sunucu (dinler) | İstendiğinde | ~50 bayt |
@@ -151,6 +153,15 @@ Dosya: `{ t: takım no, m: { "maç no": satır } }`. Satır takımın gözünden
 | `kp` | Kaçan penaltılar [dakika, uzatma, taraf (0 biz, 1 rakip), oyuncu (yalnızca bizimkiler)]; penaltı atışları hariç |
 | `kr` | Kırmızı kartlar (ikinci sarıdan dahil) [dakika, uzatma, taraf, oyuncu (yalnızca bizimkiler)] |
 | `o` | Bizim oyuncular `{ ad: [dakika, gol, asist, sarı, kırmızı] }` (oynayanlar ve kart görenler). Dakika maç içeriğindeki oyuncu istatistiğinden; yoksa kadro ve oyuncu değişikliklerinden (ilk 11 çıkana kadar, yedek girdiği dakikadan, kırmızı kartla çıkan o dakikaya kadar; maç 90, uzatmalı 120 sayılır) |
+
+## Aralarındaki maçlar
+
+`h2h/{küçük takım no}-{büyük}.json` (sunucu/karsilasma.js): `{ g: yazma anı (ms), m: [[başlama (sn), lig no, lig adı (API'nin), ev, dep, ev gol, dep gol, durum?], ...] }`, yalnızca bitmiş maçlar, en yeni önce, en fazla 5; durum yalnızca uzatmada (`AET`) ya da penaltılarla (`PEN`) bitende. API'nin verdiği bütün turnuvalar (hazırlık maçları da).
+
+- Fikstürde (bugün ve sonraki 7 gün) başlamamış maç ilk görülünce ikilinin dosyasına bakılır; yoksa ya da `H2H_YENILE`'den (30 gün) eskiyse API'den çekilir (1 istek). Yakın günler önce.
+- İkili aralarında oynayınca (sonraki maçları fikstürdeyse) yeniden çekilir.
+- Her turda en fazla `H2H_TUR_ISTEK` istek ve `H2H_TUR_OKUMA` dosya okuması; API hakkı azaldıysa hiç.
+- Site (başlamamış maçın Özet sekmesi, geri sayımın altında): maç bilgisi (`bilgi/{gün}.json`), iki takımın puan durumundaki yeri (puan dosyasından: sıra, oynadığı, averaj, puan) ve bu dosya. Bilgisi olmayan bölüm gösterilmez. Bizim liglerde lig adı sitedeki Türkçe ad, diğerlerinde API'nin adı.
 
 ## Logolar
 
