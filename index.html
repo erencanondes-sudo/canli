@@ -797,7 +797,7 @@ button {
     grid-template-columns: 2.5em 1fr auto 1fr 2.5em;
     align-items: center;
 
-    /* Dar ekranda aralar biraz daralır, takım adları (11 harf) sığsın */
+    /* Dar ekranda aralar biraz daralır, takım adları (12 harf) sığsın */
     gap: min(.35em, 1.2vw);
     cursor: pointer;
     width: 100%;
@@ -849,10 +849,10 @@ button {
 }
 
 /* kart yeri | logo | ad (skora yaslı) | durum ve skor | ad | logo | kart yeri.
-   Ad sütunu en fazla 11 harf genişliğinde, skor kutusu sabit genişlikte; artan yer kartın iki kenarına (logolar her satırda aynı yerde) */
+   Ad sütunu en fazla 12 harf genişliğinde, skor kutusu sabit genişlikte; artan yer kartın iki kenarına (logolar her satırda aynı yerde) */
 .lc-main {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 5rem) auto minmax(0, 5rem) auto auto;
+    grid-template-columns: auto auto minmax(0, 5.5rem) auto minmax(0, 5.5rem) auto auto;
     justify-content: center;
     align-items: center;
     column-gap: .0625rem;
@@ -876,7 +876,6 @@ button {
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
-    text-overflow: ellipsis;
     font-size: .8125rem;
     font-weight: 700;
 }
@@ -1721,13 +1720,14 @@ button {
     font-weight: 500;
 }
 
-/* İki takımda da logo, ad ve kart yeri skora yaslı (ev sahibinde sağa) */
-.score-team.home {
-    justify-content: flex-end;
+/* Kart yeri ve logo dışta, ad skora yaslı (ev sahibinde sağa) */
+.score-team > span:not(.tlogo) {
+    flex: 1;
+    font-size: .71875rem;
 }
 
-.score-team > span:not(.tlogo) {
-    font-size: .71875rem;
+.score-team.home > span:not(.tlogo) {
+    text-align: right;
 }
 
 /* Kırmızı kart yeri: içindekiler (kart, nokta, top) üst üste, ortada */
@@ -1744,20 +1744,10 @@ button {
     grid-area: 1 / 1;
 }
 
-/* Kart yeri adın yerinden yemez: ad sütunu doldurunca kart yeri dışarıya, araya taşar (11 harfli ad sığsın) */
-.score-team.home > .red-slot {
-    margin-left: -.8em;
-}
-
-.score-team.away > .red-slot {
-    margin-right: -.8em;
-}
-
 .score-team > span {
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
-    text-overflow: ellipsis;
 }
 
 .score-team.won {
@@ -7239,10 +7229,10 @@ function nameColor(name) {
     return { bg: 'hsl(' + hue + ', 55%, ' + light + '%)', fg: '#ffffff' };
 }
 
-/* Ekranda takım adı en fazla 11 harf: uzunsa 10 harf ve nokta ("Borussia M.") */
+/* Ekranda takım adı en fazla 12 harf: 13 ve üstüyse 11 harf ve nokta ("Borussia Mö.") */
 function teamLabel(name) {
     const letters = Array.from(name);
-    return letters.length > 11 ? letters.slice(0, 10).join('') + '.' : name;
+    return letters.length > 12 ? letters.slice(0, 11).join('').trimEnd() + '.' : name;
 }
 
 /* Takımın adından görünümü: ekrandaki ad (mid), rozet kısaltması ve renkleri (analizlerde de kullanılır) */
@@ -9816,24 +9806,21 @@ function scoreRow(match, showDate, showLeague) {
         if (match.score && match.score[index] > match.score[1 - index])
             el.classList.add('won');
 
-        /* Uzun adlar kısaltılır (mid); yine de 11 harften uzunsa ilk 10 harf ve nokta */
+        /* Uzun adlar kısaltılır (mid); yine de 12 harften uzunsa ilk 11 harf ve nokta */
         const name = document.createElement('span');
         const letters = Array.from(match[side].mid || match[side].name);
-        name.textContent = letters.length > 11 ? letters.slice(0, 10).join('').trimEnd() + '.' : letters.join('');
+        name.textContent = letters.length > 12 ? letters.slice(0, 11).join('').trimEnd() + '.' : letters.join('');
         el.appendChild(name);
 
-        /* Adın dış yanında hep duran bir kırmızı kart yeri (yer kaplamaz): kart gelince ad yerinden oynamaz */
+        /* Logonun dış yanında hep duran bir kırmızı kart yeri: kart gelince logo ve ad yerinden oynamaz */
         const slot = redSlot(match, side, index);
 
-        /* Logolar skorun yanında. Ev sahibi: yer | ad | logo. Deplasman: logo | ad | yer (kırmızı kart adın dış yanında) */
+        /* Ev sahibi: yer | logo | ad (skora yaslı). Deplasman: ad | logo | yer (kırmızı kart, gol topu, nokta logonun dış yanında) */
         const mark = teamMark(match[side]);
-        if (side === 'home') {
-            el.prepend(slot);
-            el.append(mark);
-        } else {
-            el.prepend(mark);
-            el.append(slot);
-        }
+        if (side === 'home')
+            el.prepend(slot, mark);
+        else
+            el.append(mark, slot);
 
         return el;
     };
