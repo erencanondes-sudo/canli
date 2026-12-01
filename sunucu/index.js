@@ -11,7 +11,7 @@
  *      yorumlardaki @rumuz yanıt bildirimleri bildirim kuyruğu odasından gelir
  *   ESPN_LIGLER'deki liglerde ESPN ikinci kaynak (espn.js): skor, durum, olaylar ve istatistik API'ninkiyle birleştirilir.
  *   Puan durumu (puan.js): ligde maç bitince ve günde bir, R2 puan/{lig}.json.
- *   Başlamamış maçların bilgisi (stat, şehir, hakem, aralarındaki maçlar: karsilasma.js, muhtemel 11 ve eksikler: muhtemel.js)
+ *   Başlamamış maçların bilgisi (stat, şehir, hakem, aralarındaki maçlar: karsilasma.js, eksik oyuncular: eksik.js)
  *   gün listesiyle R2 bilgi/{gün}.json.
  *   6. Sırası gelen sezon işi (sezon.js: sezonlar.txt'deki liglerin sezon maçları ve içerikleri R2'ye, turda birkaç istek)
  * Yönetim sayfasından (Firestore): elle/{maç} kilidi API'nin skorunun / durumunun yerine geçer; istek/{...} maçı yeniden çektirir
@@ -33,7 +33,7 @@ const puan = require('./puan');
 const takim = require('./takim');
 const logo = require('./logo');
 const karsilasma = require('./karsilasma');
-const muhtemel = require('./muhtemel');
+const eksik = require('./eksik');
 
 const CANLI = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE']);
 /* Duraklatılan maç (askıya alındı / kesintiye uğradı): saatlerce böyle kalabilir; ayrıntısı DURAK_ARALIK'ta bir çekilir */
@@ -516,16 +516,14 @@ function gunYaz(gun) {
         satirlar[no] = satir;
 
         /*
-         * Başlamamış maçın bilgisi: [stat, şehir, hakem, aralarındaki maçlar, muhtemel 11 ([ev, dep] ya da kupada [ev, dep, 1]), eksikler [ev, dep]]
+         * Başlamamış maçın bilgisi: [stat, şehir, hakem, aralarındaki maçlar, eksik oyuncular [ev, dep]]
          * (hakemde API'nin eklediği ülke yazılmaz; sondaki boşlar yazılmaz)
          */
         if (durumu(k) === 'NS' || durumu(k) === 'TBD') {
             const yer = k.f.fixture.venue || {};
-            const tahmin = muhtemel.tahmin(no);
             const b = [yer.name || '', yer.city || '', (k.f.fixture.referee || '').split(',')[0].trim(),
                 karsilasma.liste(k.f.teams.home.id, k.f.teams.away.id) || '',
-                tahmin ? (kupa.has(k.f.league.id) ? [...tahmin, 1] : tahmin) : '',
-                muhtemel.eksik(no, k.f.teams.home.id, k.f.teams.away.id) || ''];
+                eksik.liste(no, k.f.teams.home.id, k.f.teams.away.id) || ''];
             while (b.length && (!b[b.length - 1] || !b[b.length - 1].length)) b.pop();
             if (b.length) bilgi[no] = b;
         }
@@ -770,15 +768,10 @@ async function tur() {
             .forEach(k => karsilasma.goruldu(k.f.teams.home.id, k.f.teams.away.id));
         await karsilasma.adim();
 
-        /* Muhtemel 11 ve eksik oyuncular: bugün ve sonraki günlerin başlamamış maçları, kadro veren ligler */
-        await muhtemel.adim({
+        /* Eksik oyuncular: bugün ve sonraki günlerin başlamamış maçları, kadro veren ligler */
+        await eksik.adim({
             maclar, bugun,
-            secili: k => k.gun >= bugun && (durumu(k) === 'NS' || durumu(k) === 'TBD') && detayli.get(k.f.league.id),
-            kupa: lig => kupa.has(lig),
-            kadroBul: no => {
-                const k = maclar.get(no);
-                return k && k.detayF ? B.macDokumani(k.detayF, null).kadro : null;
-            }
+            secili: k => k.gun >= bugun && (durumu(k) === 'NS' || durumu(k) === 'TBD') && detayli.get(k.f.league.id)
         });
 
         temizle(dun);

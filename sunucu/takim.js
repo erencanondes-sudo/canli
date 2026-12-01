@@ -6,7 +6,7 @@
  *
  * Maç bitince (index.js; son çekişte ve elle düzeltmede yeniden) iki takımın dosyası güncellenir; satır değişmediyse yazılmaz.
  * Sezon kaydı yapılan liglerin devam eden sezonları bir kez R2'deki maç içeriklerinden doldurulur (API isteği yok);
- * doldurulan sezonlar R2 takim/doldurulan.json'da.
+ * doldurulan sezonlar R2 takim/doldurulan2.json'da (kadro alanı eklenince baştan dolduruldu).
  * Aynı dosyanın işleri sırayla yapılır (oku, birleştir, yaz), iki iş birbirinin yazdığını ezmez.
  */
 
@@ -145,6 +145,11 @@ function satir(b, icerik, taraf) {
     Object.keys(o).forEach(ad => { o[ad] = kisa(o[ad], 0); });
     s.o = o;
 
+    /* Bizim kadro: [diziliş, [ilk 11: [forma, ad, mevki, yer]], [yedekler: [forma, ad, mevki]]] (kadrosu olan maçta) */
+    const kadro = (icerik.kadro || [])[taraf];
+    if (kadro && kadro[2] && kadro[2].length)
+        s.k = [kadro[0] || '', kadro[2].map(p => kisa([p[0], p[1], p[2], p[3]])), (kadro[3] || []).map(p => kisa([p[0], p[1], p[2]]))];
+
     ['gl', 'rg', 'kp', 'kr'].forEach(a => { if (!s[a].length) delete s[a]; });
     if (!Object.keys(s.o).length) delete s.o;
     return s;
@@ -197,7 +202,7 @@ function macBitti(f, icerik, gun, saat, hafta) {
 
 /* ---------- Başlangıç doldurması (sezon kaydı yapılan ligler) ---------- */
 
-let doldurulan = null;   /* R2 takim/doldurulan.json: ["lig-yıl", ...] */
+let doldurulan = null;   /* R2 takim/doldurulan2.json: ["lig-yıl", ...] (2: kadro eklenince baştan) */
 let dolduruluyor = false;
 
 /*
@@ -208,7 +213,7 @@ function doldur(sezonlar) {
     if (dolduruluyor) return;
     dolduruluyor = true;
     (async () => {
-        if (!doldurulan) doldurulan = await depo.oku('takim/doldurulan.json') || [];
+        if (!doldurulan) doldurulan = await depo.oku('takim/doldurulan2.json') || [];
         for (const s of sezonlar) {
             if (doldurulan.includes(s.anahtar)) continue;
             const dosyalar = new Map();   /* dosya → { takim, satirlar } */
@@ -235,7 +240,7 @@ function doldur(sezonlar) {
             }
             for (const [dosya, { takim, satirlar }] of dosyalar) await guncelle(dosya, takim, satirlar);
             doldurulan.push(s.anahtar);
-            await depo.yukle('takim/doldurulan.json', JSON.stringify(doldurulan));
+            await depo.yukle('takim/doldurulan2.json', JSON.stringify(doldurulan));
             console.log('Takım dosyaları dolduruldu: ' + s.anahtar + ' (' + sayi + ' maç, ' + dosyalar.size + ' takım)');
         }
     })().catch(e => console.error('Takım doldurma: ' + e.message)).finally(() => { dolduruluyor = false; });
