@@ -850,7 +850,7 @@ button {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr) auto minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: .4em;
+    column-gap: .4em;
     padding: .15em .45em;
 }
 
@@ -884,11 +884,14 @@ button {
     font-weight: 850;
 }
 
-/* Skor kutusu (canlıda kırmızı), altında küçük durum (dakika; canlıda kırmızı); adlar kutudan biraz uzakta */
+/* Skor kutusu (canlıda kırmızı) logolarla aynı hizada; küçük durum (dakika; canlıda kırmızı) alt satırda; adlar kutudan biraz uzakta */
+.lc-main > * {
+    grid-row: 1;
+}
+
 .lc-mid {
     display: flex;
-    flex-direction: column;
-    align-items: center;
+    justify-content: center;
     margin: 0 .25em;
 }
 
@@ -909,8 +912,11 @@ button {
     background: #d93025;
 }
 
-.lc-status {
-    margin-top: .1em;
+.lc-main > .lc-status {
+    grid-row: 2;
+    grid-column: 4;
+    justify-self: center;
+    margin-top: -.1em;
     font-size: .5625rem;
     font-weight: 800;
     line-height: 1.2;
@@ -918,7 +924,7 @@ button {
     white-space: nowrap;
 }
 
-.lc-mid.live .lc-status {
+.lc-status.live {
     color: #d93025;
 }
 
@@ -9443,7 +9449,7 @@ function liveCard(match, withDate) {
     };
 
     const live = match.status === 'live';
-    /* Skor kutusu, altında durum (dakika) */
+    /* Skor kutusu (logolarla aynı hizada); durum (dakika) bir alt satırda, kutunun altında */
     const mid = document.createElement('div');
     mid.className = 'lc-mid';
     const status = document.createElement('span');
@@ -9460,9 +9466,10 @@ function liveCard(match, withDate) {
     score.className = 'lc-score';
     score.textContent = match.score ? match.score[0] + ' - ' + match.score[1] : '-';
     mid.classList.toggle('live', live);
-    mid.append(score, status);
+    status.classList.toggle('live', live);
+    mid.append(score);
 
-    main.append(...team('home', 0), mid, ...team('away', 1));
+    main.append(...team('home', 0), mid, ...team('away', 1), status);
     card.appendChild(main);
 
     /* Bilinmeyen değer 0; hiçbiri bilinmiyorsa şerit yok */
