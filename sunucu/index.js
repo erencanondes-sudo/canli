@@ -228,7 +228,18 @@ function icerik(k, f, bitti) {
     const dokuman = B.macDokumani(f, bitti ? (k.olaylar || []) : null);
     dokuman.durum = durumu(k);
     dokuman.istatistik = espn.istatistik(k, dokuman.istatistik);
+    k.istatistik = dokuman.istatistik;
     return dokuman;
+}
+
+/*
+ * Canlı maçın satırdaki istatistiği (sitede "Canlı" listesinin maç kartı): [topla oynama, şut, isabetli şut, korner, sarı kart, ofsayt],
+ * her biri ev, dep (12 sayı). İki takımın istatistiği yoksa null. Sıra: VERITABANI.md → "İstatistik sırası"
+ */
+function canliIstatistik(k) {
+    const ist = CANLI.has(durumu(k)) && k.istatistik;
+    if (!ist || !ist[0] || !ist[1]) return null;
+    return [9, 2, 0, 7, 10, 8].flatMap(i => [ist[0][i], ist[1][i]]);
 }
 
 /* ---------- API'den çekme ---------- */
@@ -512,7 +523,8 @@ function gunYaz(gun) {
         const ertesi = k.gun === gun && takvimGunu(k.f.fixture.timestamp) !== gun;
         const devre = devreMetni(k);
         const kirmizi = k.kirmizi || kirmizilar(k);
-        const satir = B.satir(k.f, ertesi, devre, kirmizi);
+        const ist = canliIstatistik(k);
+        const satir = B.satir(k.f, ertesi, devre, kirmizi, ist);
         satirlar[no] = satir;
 
         /*
@@ -535,7 +547,7 @@ function gunYaz(gun) {
         const hizliDevre = canli && hizliDevreMetni(k, bildirim.hizliDurumu(no), devre);
         duz[no] = hizli || hizliKirmizi || hizliDevre
             ? B.satir(hizli ? { ...k.f, goals: { home: Number(hizli[1]), away: Number(hizli[2]) } } : k.f, ertesi,
-                hizliDevre || devre, hizliKirmizi ? [Number(hizliKirmizi[1]), Number(hizliKirmizi[2])] : kirmizi)
+                hizliDevre || devre, hizliKirmizi ? [Number(hizliKirmizi[1]), Number(hizliKirmizi[2])] : kirmizi, ist)
             : satir;
     }
 

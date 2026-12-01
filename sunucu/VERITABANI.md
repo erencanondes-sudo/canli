@@ -248,6 +248,7 @@ Virgülle ayrılmış metin. Sondaki boş alanlar yazılmaz (başlamamış maçt
 | 8 | Deplasman gol | 1 |
 | 9 | Ev sahibinin kırmızı kartı (yoksa boş) | |
 | 10 | Deplasmanın kırmızı kartı (yoksa boş) | 1 |
+| 11–22 | Yalnızca canlı maçta, istatistiği varsa (kadro / istatistik veren ligler; 2 dk'da bir güncellenir): topla oynama, şut, isabetli şut, korner, sarı kart, ofsayt; her biri ev, dep (bilinmeyen boş). Sitede "Canlı" seçiliyken maç kartının altındaki istatistik | 54,46,7,4,3,1,4,2,1,0,2,1 |
 
 Kırmızı kart sayısı maçın olaylarından (kırmızı ve ikinci sarıdan kırmızı); olayları bilinmeyen maçta boş. Sezon dosyalarındaki satırlarda yok.
 

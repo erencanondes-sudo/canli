@@ -143,7 +143,7 @@ function durum(f) {
  * devre: oynanan devrede durum yerine "2H3725" (devre + başlama saatinden kaç saniye sonra başladığı).
  */
 /* kirmizi: [ev, dep] kırmızı kart sayısı (verilmezse yazılmaz; 0 boş) */
-function satir(f, ertesi, devre, kirmizi) {
+function satir(f, ertesi, devre, kirmizi, istatistik) {
     const alan = [
         f.league.id,
         hafta(f.league.round),
@@ -154,7 +154,9 @@ function satir(f, ertesi, devre, kirmizi) {
         f.goals.home === null ? '' : f.goals.home,
         f.goals.away === null ? '' : f.goals.away,
         kirmizi && kirmizi[0] || '',
-        kirmizi && kirmizi[1] || ''
+        kirmizi && kirmizi[1] || '',
+        /* Canlı maçta istatistik (11–22. alan): topla oynama, şut, isabetli şut, korner, sarı kart, ofsayt; her biri ev, dep */
+        ...(istatistik || []).map(v => v === null || v === undefined ? '' : v)
     ].map(String);
     while (alan.length && alan[alan.length - 1] === '') alan.pop();
     return alan.join(',');
