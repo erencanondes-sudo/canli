@@ -9456,9 +9456,9 @@ function liveCard(match) {
     main.append(team('home', 0), mid, team('away', 1));
     card.appendChild(main);
 
-    const st = match.liveStats;
+    /* Bilinmeyen değer 0; hiçbiri bilinmiyorsa şerit yok */
+    const st = match.liveStats && match.liveStats.some(v => v !== null) ? match.liveStats.map(v => v || 0) : null;
     if (st) {
-        const num = v => v === null ? '–' : v;
         const strip = document.createElement('div');
         strip.className = 'lc-strip';
 
@@ -9466,8 +9466,8 @@ function liveCard(match) {
         const ring = (value, side) => {
             const el = document.createElement('span');
             el.className = 'lc-ring ' + side;
-            el.style.setProperty('--p', value === null ? 0 : value);
-            el.textContent = value === null ? '–' : '%' + value;
+            el.style.setProperty('--p', value);
+            el.textContent = '%' + value;
             return el;
         };
         const pos = document.createElement('div');
@@ -9475,9 +9475,9 @@ function liveCard(match) {
         const label = document.createElement('div');
         label.className = 'lc-pos-label';
         label.innerHTML = '<small>Topla oynama</small><span class="stat-bars"><i class="h"></i><i class="a"></i></span>';
-        const total = (st[0] || 0) + (st[1] || 0);
-        label.querySelector('.h').style.flex = total ? String(Math.max(st[0] || 0, .001) / total) : '1';
-        label.querySelector('.a').style.flex = total ? String(Math.max(st[1] || 0, .001) / total) : '1';
+        const total = st[0] + st[1];
+        label.querySelector('.h').style.flex = total ? String(Math.max(st[0], .001) / total) : '1';
+        label.querySelector('.a').style.flex = total ? String(Math.max(st[1], .001) / total) : '1';
         pos.append(ring(st[0], 'h'), label, ring(st[1], 'a'));
         strip.appendChild(pos);
 
@@ -9488,8 +9488,8 @@ function liveCard(match) {
                 cell.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
                     'stroke-linejoin="round" aria-hidden="true">' + CARD_ICONS[icon] + '</svg><small></small><span><b class="h"></b><i></i><b class="a"></b></span>';
                 cell.querySelector('small').textContent = text;
-                cell.querySelector('.h').textContent = num(st[i]);
-                cell.querySelector('.a').textContent = num(st[i + 1]);
+                cell.querySelector('.h').textContent = st[i];
+                cell.querySelector('.a').textContent = st[i + 1];
                 strip.appendChild(cell);
             });
         card.appendChild(strip);
