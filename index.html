@@ -851,7 +851,7 @@ button {
     grid-template-columns: auto auto minmax(0, 1fr) auto minmax(0, 1fr) auto auto;
     align-items: center;
     column-gap: .4em;
-    padding: .15em .45em;
+    padding: .3em .45em .15em;
 }
 
 .lc-logo {
@@ -892,17 +892,18 @@ button {
 .lc-mid {
     display: flex;
     justify-content: center;
+    align-self: end;
     margin: 0 .25em;
 }
 
 .lc-score {
-    min-width: 3.2em;
-    padding: .1em .45em;
-    border-radius: .5rem;
+    min-width: 3em;
+    padding: .05em .4em;
+    border-radius: .45rem;
     background: #1d2340;
     color: white;
     text-align: center;
-    font-size: 1rem;
+    font-size: .9375rem;
     font-weight: 850;
     line-height: 1.2;
     white-space: nowrap;
@@ -916,8 +917,8 @@ button {
     grid-row: 2;
     grid-column: 4;
     justify-self: center;
-    margin-top: -.1em;
-    font-size: .5625rem;
+    margin-top: .1em;
+    font-size: .625rem;
     font-weight: 800;
     line-height: 1.2;
     color: #6b7385;
@@ -935,7 +936,7 @@ button {
     align-items: center;
     padding: .2em .4em .25em;
     border-top: 1px solid #eef0f4;
-    background: #fafafb;
+    background: white;
 }
 
 .lc-strip > div + div {
@@ -954,13 +955,13 @@ button {
     flex: none;
     display: grid;
     place-items: center;
-    width: 2.9em;
-    height: 2.9em;
+    width: 3em;
+    height: 3em;
     border-radius: 50%;
     background:
-        radial-gradient(closest-side, #fafafb 78%, transparent 80%),
+        radial-gradient(closest-side, white 78%, transparent 80%),
         conic-gradient(var(--c) calc(var(--p) * 1%), #e6e9f0 0);
-    font-size: .5625rem;
+    font-size: .5rem;
     font-weight: 850;
     letter-spacing: -.02em;
 }
@@ -977,7 +978,7 @@ button {
 .lc-pos-label small {
     display: block;
     margin-bottom: .25em;
-    font-size: .5625rem;
+    font-size: .5rem;
     line-height: 1.15;
     color: #6b7385;
 }
@@ -999,14 +1000,14 @@ button {
 }
 
 .lc-cell svg {
-    width: .8rem;
-    height: .8rem;
+    width: .7375rem;
+    height: .7375rem;
 }
 
 .lc-cell small {
     max-width: 100%;
     line-height: 1.15;
-    font-size: .5625rem;
+    font-size: .5rem;
     color: #6b7385;
     white-space: nowrap;
     overflow: hidden;
@@ -1018,7 +1019,7 @@ button {
     align-items: center;
     gap: .2em;
     line-height: 1.15;
-    font-size: .8125rem;
+    font-size: .75rem;
     font-weight: 800;
 }
 
