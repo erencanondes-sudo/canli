@@ -15314,7 +15314,7 @@ function renderLineup(match) {
  * (satırın k alanı: [diziliş, [[forma, ad, mevki, yer]], [[forma, ad, mevki]]]; bu sezon yoksa geçen sezon). Oynamayacak eksikler
  * (günün maç bilgisi dosyası, 5. alan) ve o maçta kırmızı kart görenler çıkarılır; yerine o maçın yedeklerinden aynı mevkide
  * (yoksa kaleci dışında herhangi) bu sezon en çok dakika almış oyuncu, çıkanın sahadaki yerine. sunucu/VERITABANI.md → "Muhtemel 11".
- * Dönüş: [ev, dep] (takım: [diziliş, ilk 11] ya da null); dosyalar inerken undefined.
+ * Dönüş: [ev, dep] (takım: [diziliş, ilk 11, yedekler (o maçın yedekleri: ilk 11'e girenler ve eksikler hariç)] ya da null); dosyalar inerken undefined.
  */
 function predictLineup(match, missing) {
 
@@ -15357,7 +15357,7 @@ function predictLineup(match, missing) {
             const [sub] = bench.splice(i, 1);
             return [sub[0], sub[1], sub[2], p[3]];
         }).filter(Boolean);
-        return [last.k[0], eleven];
+        return [last.k[0], eleven, bench];
     };
 
     const home = team(match.home.id, 0);
@@ -15380,7 +15380,7 @@ function renderLineupContent(shown, box) {
         if (!shown.base && (!match.lineup || !match.lineup.some(Boolean))) {
             const guess = predictLineup(match, missing);
             if (guess && guess.some(Boolean))
-                shown = Object.assign({}, match, { lineup: guess.map(t => t ? [t[0], '', t[1], []] : null), base: match });
+                shown = Object.assign({}, match, { lineup: guess.map(t => t ? [t[0], '', t[1], t[2]] : null), base: match });
         }
         if (shown.base) {
             const note = document.createElement('p');
@@ -15392,10 +15392,14 @@ function renderLineupContent(shown, box) {
     }
 
     renderLineupBody(shown, box);
-    renderMissing(box, match, missing);
+    if (match.status === 'upcoming')
+        renderMissing(box, match, missing);
 }
 
-/* Eksik oyuncular (başlamamış maç): [ev, dep], oyuncu [ad, "e" oynamayacak | "s" şüpheli, neden (API'nin, İngilizce)] */
+/*
+ * Eksik ve cezalılar (başlamamış maç): [ev, dep], oyuncu [ad, "e" oynamayacak | "s" şüpheli, neden (API'nin, İngilizce)].
+ * Sahanın altında, yedeklerin üstünde; eksiği olmayan takımda "–".
+ */
 const MISSING_REASONS = { 'Red Card': 'Kırmızı kart cezası', 'Yellow Cards': 'Sarı kart cezası', 'Suspended': 'Cezalı', 'Illness': 'Hastalık',
     'Personal Reasons': 'Kişisel nedenler', 'Coach\'s decision': 'Teknik karar', 'Inactive': 'Kadroda değil', 'Knock': 'Darbe',
     'International duty': 'Millî takım görevi', 'Lack of match fitness': 'Maç eksikliği' };
@@ -15407,22 +15411,23 @@ function missingReason(reason) {
 
 function renderMissing(box, match, missing) {
 
-    if (!missing || !missing.some(list => list && list.length))
-        return;
-
     const card = document.createElement('div');
     card.className = 'pre-card pre-missing';
-    card.innerHTML = '<div class="pre-title">EKSİK OYUNCULAR</div>';
+    card.innerHTML = '<div class="pre-title">EKSİK VE CEZALILAR</div>';
     [match.home, match.away].forEach((team, i) => {
-        const list = missing[i] || [];
-        if (!list.length)
-            return;
+        const list = (missing || [])[i] || [];
         const head = document.createElement('div');
         head.className = 'pre-team pre-missing-team';
         const name = document.createElement('span');
         name.textContent = team.mid || team.name;
         head.append(teamMark(team), name);
         card.appendChild(head);
+        if (!list.length) {
+            const none = document.createElement('div');
+            none.className = 'pre-info';
+            none.textContent = '–';
+            card.appendChild(none);
+        }
         list.forEach(([player, kind, reason]) => {
             const row = document.createElement('div');
             row.className = 'pre-info';
@@ -15432,7 +15437,7 @@ function renderMissing(box, match, missing) {
             card.appendChild(row);
         });
     });
-    box.appendChild(card);
+    box.insertBefore(card, box.querySelector('.benches'));
 }
 
 function renderLineupBody(match, box) {
