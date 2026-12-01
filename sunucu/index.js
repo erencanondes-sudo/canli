@@ -41,6 +41,7 @@ const LIG_NO = A.LIGLER.map(l => l.no);
 const LIG_SIRA = new Map(LIG_NO.map((no, i) => [no, i]));
 const detayli = new Map(LIG_NO.map(no => [no, true]));   /* lig → kadro / istatistik veriyor mu */
 const kupa = new Set();      /* türü kupa olan ligler (API'nin lig bilgisinden; puan sekmesinde eşleşmeler) */
+const ligSezon = new Map();  /* lig → API'nin güncel sezonu (takım dosyasının adındaki sezon; site maç öncesi istatistikte) */
 
 /*
  * Takip edilen maçlar: no → { f, gun, gun2 (sabah maçının kendi takvim günü), devre { kod, bas }, olaylar, apiOlaylar, bitis, sonHal,
@@ -232,6 +233,7 @@ async function kapsamCek() {
         const r = await api.istek('/leagues?id=' + no + '&current=true');
         const kapsam = r[0] && r[0].seasons[0] && r[0].seasons[0].coverage.fixtures;
         if (kapsam) detayli.set(no, !!(kapsam.lineups || kapsam.statistics_fixtures));
+        if (r[0] && r[0].seasons[0]) ligSezon.set(no, r[0].seasons[0].year);
         if (r[0] && r[0].league.type === 'Cup') kupa.add(no);
         /* Lig numarasının doğruluğunu kontrol için API'deki adı */
         console.log('Lig ' + no + ': ' + (r[0] ? r[0].league.name + ' (' + r[0].country.name + ')' : 'BULUNAMADI') +
@@ -437,9 +439,15 @@ async function takimYaz() {
     }
 }
 
-/* R2 lig.json: liglerin kadro / istatistik verip vermediği { lig no: 1 / 0 } */
+/*
+ * R2 lig.json: { lig no: [kadro / istatistik veriyor mu 1 / 0, güncel sezon] }. Sezon takım dosyasının adındaki sezon;
+ * millî maç organizasyonlarında 0 (takım dosyası maçın takvim yılına göre). Bilinmiyorsa yalnızca [1 / 0].
+ */
 function ligYaz() {
-    depo.yaz('lig.json', JSON.stringify(Object.fromEntries(LIG_NO.map(no => [no, detayli.get(no) ? 1 : 0]))));
+    depo.yaz('lig.json', JSON.stringify(Object.fromEntries(LIG_NO.map(no => {
+        const sezon = takim.MILLI.has(no) ? 0 : ligSezon.get(no);
+        return [no, sezon === undefined ? [detayli.get(no) ? 1 : 0] : [detayli.get(no) ? 1 : 0, sezon]];
+    }))));
 }
 
 /*

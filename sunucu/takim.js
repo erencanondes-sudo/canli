@@ -241,4 +241,4 @@ function doldur(sezonlar) {
     })().catch(e => console.error('Takım doldurma: ' + e.message)).finally(() => { dolduruluyor = false; });
 }
 
-module.exports = { macBitti, doldur };
+module.exports = { macBitti, doldur, MILLI };
