@@ -811,63 +811,63 @@ button {
 }
 
 /*
- * CANLI MAÇ KARTI ("Canlı" seçiliyken): lig kutusunun içinde maç başına bölüm; üstte büyük logolar ve skor, altta istatistik.
+ * CANLI MAÇ KARTI ("Canlı" seçiliyken): her maç ayrı beyaz kart (lig kutusu gibi), üstte lacivert lig başlığı.
  * Ev sahibi mavi, deplasman turuncu (istatistik çubuklarıyla aynı).
  */
 .live-card {
     position: relative;
-    padding: .7em .6em .6em;
+    margin: 0 max(-1.25vw, -.375em) .7em;
+    border-radius: 1rem;
+    overflow: hidden;
     background: white;
+    box-shadow: 0 1px .375rem rgba(0,0,0,.10);
     cursor: pointer;
     color: #1d2340;
 }
 
-.live-card + .live-card {
-    border-top: 1px solid #e6e9f0;
+.live-card .league-head {
+    padding: .45em .9em;
 }
 
-.live-card.warn { background: #fdecec; }
-.live-card.goal-hit { background: #c0f0cf; }
-.live-card.goal-off { background: #f9dcdc; }
+.live-card.warn .lc-main { background: #fdecec; }
+.live-card.goal-hit .lc-main { background: #c0f0cf; }
+.live-card.goal-off .lc-main { background: #f9dcdc; }
 
-.live-card:active {
+.live-card:active .lc-main {
     background: #f4f6fa;
 }
 
+/* logo + ad | durum ve skor | ad + logo */
 .lc-main {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: .4em;
+    padding: .65em .6em;
 }
 
 .lc-team {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: .3em;
+    gap: .4em;
     min-width: 0;
-    text-align: center;
+}
+
+.lc-team.away {
+    justify-content: flex-end;
 }
 
 .lc-logo {
-    width: 2.5rem;
-    height: 2.5rem;
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
     object-fit: contain;
 }
 
 .lc-team .tlogo.mini.lc-logo {
-    width: 2.1rem;
-    height: 2.4rem;
-    font-size: 1.6rem;
-}
-
-.lc-line {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: .3em;
-    max-width: 100%;
+    width: 1.9rem;
+    height: 2.2rem;
+    font-size: 1.4rem;
 }
 
 .lc-name {
@@ -876,106 +876,146 @@ button {
     white-space: nowrap;
     text-overflow: ellipsis;
     font-size: .875rem;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .lc-team.won .lc-name {
-    font-weight: 800;
+    font-weight: 850;
 }
 
+/* Durum hapı skor kutusunun üst kenarına biner */
 .lc-mid {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: .3em;
 }
 
 .lc-status {
-    padding: .15em .6em;
+    position: relative;
+    z-index: 1;
+    margin-bottom: -.45em;
+    padding: .12em .6em;
     border-radius: 999px;
     background: #e9ecf2;
     color: #555a66;
-    font-size: .6875rem;
+    font-size: .625rem;
     font-weight: 850;
     white-space: nowrap;
 }
 
 .lc-status.live {
-    background: #fde4e2;
-    color: #d93025;
+    background: #d93025;
+    color: white;
 }
 
 .lc-score {
-    padding: .15em .55em;
+    min-width: 3.4em;
+    padding: .3em .5em .15em;
     border-radius: .6rem;
     background: #1d2340;
     color: white;
-    font-size: 1.5rem;
+    text-align: center;
+    font-size: 1.375rem;
     font-weight: 850;
-    letter-spacing: .02em;
     white-space: nowrap;
 }
 
-/* Topla oynama: yüzde | çubuk | yüzde, altında küçük ad */
-.lc-pos {
+/* İstatistik şeridi: topla oynama | şut | isabetli | korner | sarı kart | ofsayt */
+.lc-strip {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: minmax(0, 2.5fr) repeat(5, minmax(0, 1fr));
     align-items: center;
-    gap: .5em;
-    margin-top: .65em;
-    font-size: .8125rem;
-}
-
-.lc-pos > b:first-child { color: #1f6ff2; }
-.lc-pos > b:nth-child(3) { color: #d97706; }
-
-.lc-pos .stat-bars i {
-    display: block;
-}
-
-.lc-pos small {
-    grid-column: 1 / -1;
-    margin-top: -.2em;
-    text-align: center;
-    font-size: .625rem;
-    color: #8a8f9c;
-}
-
-/* Şut, isabetli, korner, sarı kart, ofsayt: beş eşit sütun, ev | dep */
-.lc-stats {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    margin-top: .45em;
-    padding-top: .45em;
+    padding: .5em .4em .55em;
     border-top: 1px solid #eef0f4;
+    background: #fafafb;
+}
+
+.lc-strip > div + div {
+    border-left: 1px solid #e6e9f0;
+}
+
+.lc-pos {
+    display: flex;
+    align-items: center;
+    gap: .25em;
+    padding-right: .3em;
+}
+
+/* Halka: yüzde kadar dolu (ev mavi, dep turuncu) */
+.lc-ring {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 3.1em;
+    height: 3.1em;
+    border-radius: 50%;
+    background:
+        radial-gradient(closest-side, #fafafb 78%, transparent 80%),
+        conic-gradient(var(--c) calc(var(--p) * 1%), #e6e9f0 0);
+    font-size: .5625rem;
+    font-weight: 850;
+    letter-spacing: -.02em;
+}
+
+.lc-ring.h { --c: #1f6ff2; color: #1f6ff2; }
+.lc-ring.a { --c: #f59e0b; color: #d97706; }
+
+.lc-pos-label {
+    flex: 1;
+    min-width: 0;
     text-align: center;
 }
 
-.lc-stats > div + div {
-    border-left: 1px solid #eef0f4;
+.lc-pos-label small {
+    display: block;
+    margin-bottom: .25em;
+    font-size: .5625rem;
+    line-height: 1.15;
+    color: #6b7385;
 }
 
-.lc-stats small {
+.lc-pos-label .stat-bars {
+    height: .25rem;
+}
+
+.lc-pos-label .stat-bars i {
     display: block;
-    font-size: .625rem;
-    color: #8a8f9c;
+}
+
+.lc-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    color: #1d2340;
+}
+
+.lc-cell svg {
+    width: .95rem;
+    height: .95rem;
+}
+
+.lc-cell small {
+    max-width: 100%;
+    font-size: .5625rem;
+    color: #6b7385;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.lc-stats span {
+.lc-cell span {
     display: inline-flex;
     align-items: center;
-    gap: .3em;
-    font-size: .875rem;
+    gap: .2em;
+    font-size: .8125rem;
     font-weight: 800;
 }
 
-.lc-stats .h { color: #1f6ff2; }
-.lc-stats .a { color: #d97706; }
+.lc-cell .h { color: #1f6ff2; }
+.lc-cell .a { color: #d97706; }
 
-.lc-stats span i {
+.lc-cell span i {
     width: 1px;
     height: .8em;
     background: #c8ccd6;
@@ -7256,7 +7296,8 @@ function rowToMatch(day, no, text, events) {
         score: hg === undefined || hg === '' ? null : [Number(hg), Number(ag)],
         reds: [Number(hr) || 0, Number(ar) || 0],
         /* Canlı maçta istatistik (11–22. alan): topla oynama, şut, isabetli şut, korner, sarı kart, ofsayt; her biri ev, dep */
-        liveStats: stats.length >= 12 ? stats.slice(0, 12).map(v => v === '' ? null : Number(v)) : null,
+        /* (sondaki boşlar yazılmadığı için 12'den az olabilir) */
+        liveStats: stats.length ? Array.from({ length: 12 }, (_, i) => stats[i] === undefined || stats[i] === '' ? null : Number(stats[i])) : null,
         /* Olaylar bilinmiyorsa (eski günler, maç dokümanı gelmeden) null */
         events: status === 'upcoming' || !events ? null : rowEvents(events)
     };
@@ -9320,8 +9361,9 @@ function rowsEnd(list) {
 }
 
 /*
- * CANLI MAÇ KARTI ("Canlı" seçiliyken, aramasız): logo, ad, durum ve büyük skor, ad, logo; altında (istatistiği olan maçta)
- * topla oynama çubuğu ve şut, isabetli şut, korner, sarı kart, ofsayt (satırın 11–22. alanı: match.liveStats). Basınca maç sayfası.
+ * CANLI MAÇ KARTI ("Canlı" seçiliyken, aramasız): her maç ayrı kart; üstte lig başlığı (bayrak, ülke · lig; basınca lig sayfası),
+ * ortada logo + ad | durum ve skor | ad + logo, altta (istatistiği olan maçta) topla oynama halkaları ve şut, isabetli şut, korner,
+ * sarı kart, ofsayt (satırın 11–22. alanı: match.liveStats). Basınca maç sayfası.
  */
 function cardSignature(m) {
     return rowSignature(m) + '|' + (m.liveStats || []).join(',');
@@ -9339,6 +9381,15 @@ function cachedCard(list, match) {
     return card;
 }
 
+/* Kart istatistiklerinin simgeleri */
+const CARD_ICONS = {
+    shot: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+    target: '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M3 10h18M8 6v12M16 6v12"/>',
+    corner: '<path d="M6 21V3l11 4-11 4"/>',
+    yellow: '<rect x="7" y="3" width="10" height="16" rx="1.5" fill="#f5c518" stroke="#d4a90f"/>',
+    offside: '<path d="M6 21V3h11l-2 4 2 4H6"/><path d="M3 21h18"/>'
+};
+
 function liveCard(match) {
 
     const balls = [hasBall(match.id, 'home'), hasBall(match.id, 'away')];
@@ -9347,6 +9398,18 @@ function liveCard(match) {
         (balls.includes('cancel') ? ' goal-off' : balls.includes('goal') ? ' goal-hit' : '');
     card.setAttribute('role', 'button');
     card.tabIndex = 0;
+
+    /* Lig başlığı */
+    const head = document.createElement('div');
+    head.className = 'league-head';
+    head.innerHTML = match.league.flag + '<span></span>';
+    head.querySelector('span').textContent = match.league.country + ' · ';
+    head.appendChild(document.createTextNode(match.league.name));
+    head.addEventListener('click', event => {
+        event.stopPropagation();
+        pushPage({ kind: 'league', id: match.league.id });
+    });
+    card.appendChild(head);
 
     const main = document.createElement('div');
     main.className = 'lc-main';
@@ -9358,21 +9421,21 @@ function liveCard(match) {
         let mark;
         if (url) {
             mark = document.createElement('img');
-            mark.className = 'lc-logo';
             mark.alt = '';
             mark.decoding = 'async';
             mark.src = url;
         } else {
             mark = teamMark(match[side]);
-            mark.classList.add('lc-logo');
         }
+        mark.classList.add('lc-logo');
         const name = document.createElement('span');
         name.className = 'lc-name';
         name.textContent = teamLabel(match[side].mid || match[side].name);
-        const line = document.createElement('div');
-        line.className = 'lc-line';
-        line.append(name, redSlot(match, side, index));
-        el.append(mark, line);
+        const slot = redSlot(match, side, index);
+        if (side === 'home')
+            el.append(mark, name, slot);
+        else
+            el.append(slot, name, mark);
         return el;
     };
 
@@ -9396,29 +9459,40 @@ function liveCard(match) {
     const st = match.liveStats;
     if (st) {
         const num = v => v === null ? '–' : v;
+        const strip = document.createElement('div');
+        strip.className = 'lc-strip';
 
-        /* Topla oynama: iki yüzde ve aralarında çubuk */
+        /* Topla oynama: iki halka (ev mavi, dep turuncu), arada ad ve çubuk */
+        const ring = (value, side) => {
+            const el = document.createElement('span');
+            el.className = 'lc-ring ' + side;
+            el.style.setProperty('--p', value === null ? 0 : value);
+            el.textContent = value === null ? '–' : '%' + value;
+            return el;
+        };
         const pos = document.createElement('div');
         pos.className = 'lc-pos';
-        pos.innerHTML = '<b></b><span class="stat-bars"><i class="h"></i><i class="a"></i></span><b></b><small>Topla oynama</small>';
-        pos.children[0].textContent = st[0] === null ? '–' : '%' + st[0];
-        pos.children[2].textContent = st[1] === null ? '–' : '%' + st[1];
+        const label = document.createElement('div');
+        label.className = 'lc-pos-label';
+        label.innerHTML = '<small>Topla oynama</small><span class="stat-bars"><i class="h"></i><i class="a"></i></span>';
         const total = (st[0] || 0) + (st[1] || 0);
-        pos.querySelector('.h').style.flex = total ? String(Math.max(st[0] || 0, .001) / total) : '1';
-        pos.querySelector('.a').style.flex = total ? String(Math.max(st[1] || 0, .001) / total) : '1';
-        card.appendChild(pos);
+        label.querySelector('.h').style.flex = total ? String(Math.max(st[0] || 0, .001) / total) : '1';
+        label.querySelector('.a').style.flex = total ? String(Math.max(st[1] || 0, .001) / total) : '1';
+        pos.append(ring(st[0], 'h'), label, ring(st[1], 'a'));
+        strip.appendChild(pos);
 
-        const cells = document.createElement('div');
-        cells.className = 'lc-stats';
-        [['Şut', 2], ['İsabetli', 4], ['Korner', 6], ['Sarı kart', 8], ['Ofsayt', 10]].forEach(([label, i]) => {
-            const cell = document.createElement('div');
-            cell.innerHTML = '<small></small><span><b class="h"></b><i></i><b class="a"></b></span>';
-            cell.querySelector('small').textContent = label;
-            cell.querySelector('.h').textContent = num(st[i]);
-            cell.querySelector('.a').textContent = num(st[i + 1]);
-            cells.appendChild(cell);
-        });
-        card.appendChild(cells);
+        [['shot', 'Şut', 2], ['target', 'İsabetli', 4], ['corner', 'Korner', 6], ['yellow', 'Sarı kart', 8], ['offside', 'Ofsayt', 10]]
+            .forEach(([icon, text, i]) => {
+                const cell = document.createElement('div');
+                cell.className = 'lc-cell';
+                cell.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
+                    'stroke-linejoin="round" aria-hidden="true">' + CARD_ICONS[icon] + '</svg><small></small><span><b class="h"></b><i></i><b class="a"></b></span>';
+                cell.querySelector('small').textContent = text;
+                cell.querySelector('.h').textContent = num(st[i]);
+                cell.querySelector('.a').textContent = num(st[i + 1]);
+                strip.appendChild(cell);
+            });
+        card.appendChild(strip);
     }
 
     card.addEventListener('click', () => openDetail(match.id));
@@ -9865,12 +9939,15 @@ function renderLiveRows() {
         const block = document.createElement('div');
         block.className = 'league-block';
 
-        /* "Canlı" seçiliyken (aramasız) her maç kart: canlı maç kartı */
-        const cards = liveOnly && !searching;
+        /* "Canlı" seçiliyken (aramasız) her maç ayrı kart, kendi lig başlığıyla */
+        if (liveOnly && !searching) {
+            list.forEach(m => box.appendChild(cachedCard('live', m)));
+            return;
+        }
 
         /* Zamana göre: başlık yok, her satırın üstünde ligi yazar */
         if (!league) {
-            list.forEach(m => block.appendChild(cards ? cachedCard('live', m) : cachedRow('live', m, searching, true)));
+            list.forEach(m => block.appendChild(cachedRow('live', m, searching, true)));
             box.appendChild(block);
             return;
         }
@@ -9889,7 +9966,7 @@ function renderLiveRows() {
         });
 
         block.appendChild(head);
-        list.forEach(m => block.appendChild(cards ? cachedCard('live', m) : cachedRow('live', m, searching)));
+        list.forEach(m => block.appendChild(cachedRow('live', m, searching)));
         box.appendChild(block);
     });
 
