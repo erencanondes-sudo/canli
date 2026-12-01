@@ -3298,18 +3298,8 @@ body.has-layer .ac-kapa svg {
     font-size: .8125rem;
 }
 
-.pre-h2h-card,
-.pre-missing {
+.pre-h2h-card {
     margin: .75em .5em;
-}
-
-.pre-missing .pre-info {
-    grid-template-columns: 1fr auto;
-}
-
-.pre-missing-team {
-    margin: .45em 0 .2em;
-    font-weight: 750;
 }
 
 /* Muhtemel 11'in üstündeki açıklama */
@@ -15398,46 +15388,41 @@ function renderLineupContent(shown, box) {
 
 /*
  * Eksik ve cezalılar (başlamamış maç): [ev, dep], oyuncu [ad, "e" oynamayacak | "s" şüpheli, neden (API'nin, İngilizce)].
- * Sahanın altında, yedeklerin üstünde; eksiği olmayan takımda "–".
+ * Sahanın altında, yedeklerin üstünde, yedekler gibi iki sütun; eksiği olmayan takımda "–". Neden kısa: Kart, Sakatlık, Diğer (şüpheliyse Şüpheli).
  */
-const MISSING_REASONS = { 'Red Card': 'Kırmızı kart cezası', 'Yellow Cards': 'Sarı kart cezası', 'Suspended': 'Cezalı', 'Illness': 'Hastalık',
-    'Personal Reasons': 'Kişisel nedenler', 'Coach\'s decision': 'Teknik karar', 'Inactive': 'Kadroda değil', 'Knock': 'Darbe',
-    'International duty': 'Millî takım görevi', 'Lack of match fitness': 'Maç eksikliği' };
-
 function missingReason(reason) {
-    return MISSING_REASONS[reason] || (/injur|strain|fracture|broken|muscle|ligament|tear|sprain/i.test(reason) ? 'Sakatlık'
-        : /suspen|card/i.test(reason) ? 'Cezalı' : 'Diğer');
+    return /card|suspen/i.test(reason) ? 'Kart' : /injur|knock|strain|fracture|broken|muscle|ligament|tear|sprain/i.test(reason) ? 'Sakatlık' : 'Diğer';
 }
 
 function renderMissing(box, match, missing) {
 
-    const card = document.createElement('div');
-    card.className = 'pre-card pre-missing';
-    card.innerHTML = '<div class="pre-title">EKSİK VE CEZALILAR</div>';
-    [match.home, match.away].forEach((team, i) => {
-        const list = (missing || [])[i] || [];
+    const benches = box.querySelector('.benches');
+    const wrap = document.createElement('div');
+    wrap.className = 'benches';
+    [match.home, match.away].forEach((team, side) => {
+        const list = (missing || [])[side] || [];
+        const bench = document.createElement('div');
+        bench.className = 'bench' + (side ? ' away' : '');
         const head = document.createElement('div');
-        head.className = 'pre-team pre-missing-team';
-        const name = document.createElement('span');
-        name.textContent = team.mid || team.name;
-        head.append(teamMark(team), name);
-        card.appendChild(head);
-        if (!list.length) {
-            const none = document.createElement('div');
-            none.className = 'pre-info';
-            none.textContent = '–';
-            card.appendChild(none);
-        }
-        list.forEach(([player, kind, reason]) => {
+        head.className = 'bench-head';
+        const code = document.createElement('span');
+        code.textContent = team.short;
+        head.append(code, document.createTextNode('Eksik ve cezalı'));
+        bench.appendChild(head);
+        const rows = document.createElement('div');
+        rows.className = 'bench-list';
+        (list.length ? list : [['–']]).forEach(([player, kind, reason]) => {
             const row = document.createElement('div');
-            row.className = 'pre-info';
-            row.innerHTML = '<span></span><span class="pre-label"></span>';
-            row.children[0].textContent = player;
-            row.children[1].textContent = missingReason(reason) + (kind === 's' ? ' · şüpheli' : '');
-            card.appendChild(row);
+            row.className = 'lineup-player';
+            row.innerHTML = '<div class="lineup-line"><span></span><small></small></div>';
+            row.querySelector('span').textContent = player;
+            row.querySelector('small').textContent = kind ? (kind === 's' ? 'Şüpheli' : missingReason(reason)) : '';
+            rows.appendChild(row);
         });
+        bench.appendChild(rows);
+        wrap.appendChild(bench);
     });
-    box.insertBefore(card, box.querySelector('.benches'));
+    box.insertBefore(wrap, benches);
 }
 
 function renderLineupBody(match, box) {
