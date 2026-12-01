@@ -1769,7 +1769,7 @@ button {
 }
 
 /*
- * DENEME GÖRÜNÜMLERİ (maç satırı; site her açılışta rastgele birini seçer, liste altında numarası yazar):
+ * DENEME GÖRÜNÜMLERİ (maç satırı; açılışta 1, liste altındaki düğmelerle değişir):
  *   1 logolar dışta + skor zeminli, 2 logolar içte + skor zeminli, 3 logolar dışta, 4 logolar içte.
  * body.rows-in: logolar skorun yanında (ad logonun dış yanında, kart yeri en dışta). body.score-bg: skorun arkası açık mavi kutu (çerçevesiz).
  */
@@ -10131,32 +10131,23 @@ document.querySelectorAll('.sport-btn').forEach(button => {
     });
 });
 
-/*
- * Deneme görünümü (maç satırı): Canlı Skor listesinin altındaki 1–4 düğmesiyle seçilir, telefonda hatırlanır;
- * hiç seçilmediyse açılışta rastgele
- */
-const TRIAL_KEY = 'canliDenemeGorunum';
+/* Deneme görünümü (maç satırı): açılışta 1; Canlı Skor listesinin altındaki 1–4 düğmesiyle değişir */
 function setTrialView(view) {
     document.body.classList.toggle('rows-in', view === 2 || view === 4);
     document.body.classList.toggle('score-bg', view <= 2);
     document.querySelectorAll('#trialView button').forEach(b => b.classList.toggle('on', Number(b.dataset.view) === view));
 }
 (() => {
-    let saved = null;
-    try { saved = Number(localStorage.getItem(TRIAL_KEY)) || null; } catch (e) {}
     const box = document.getElementById('trialView');
     [[1, 'Dışta, zeminli'], [2, 'İçte, zeminli'], [3, 'Dışta, zeminsiz'], [4, 'İçte, zeminsiz']].forEach(([view, text]) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.dataset.view = view;
         b.textContent = view + ' · ' + text;
-        b.addEventListener('click', () => {
-            try { localStorage.setItem(TRIAL_KEY, view); } catch (e) {}
-            setTrialView(view);
-        });
+        b.addEventListener('click', () => setTrialView(view));
         box.appendChild(b);
     });
-    setTrialView(saved >= 1 && saved <= 4 ? saved : 1 + Math.floor(Math.random() * 4));
+    setTrialView(1);
 })();
 
 function renderLive() {
