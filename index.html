@@ -1767,6 +1767,31 @@ button {
     color: #d93025;
 }
 
+/*
+ * DENEME GÖRÜNÜMLERİ (maç satırı; site her açılışta rastgele birini seçer, liste altında numarası yazar):
+ *   1 logolar dışta + skor zeminli, 2 logolar içte + skor zeminli, 3 logolar dışta, 4 logolar içte.
+ * body.rows-in: logolar skorun yanında (ad logonun dış yanında, kart yeri en dışta). body.score-bg: skorun arkası açık mavi kutu (çerçevesiz).
+ */
+body.rows-in .score-team.home > .red-slot { order: 0; }
+body.rows-in .score-team.home > span:not(.tlogo) { order: 1; }
+body.rows-in .score-team.home > .tlogo { order: 2; }
+body.rows-in .score-team.away > .tlogo { order: 0; }
+body.rows-in .score-team.away > span:not(.tlogo) { order: 1; }
+body.rows-in .score-team.away > .red-slot { order: 2; }
+
+.trial-view {
+    margin: .5em 0 0;
+    text-align: center;
+    font-size: .625rem;
+    color: #9aa0ab;
+}
+
+body.score-bg .score-mid {
+    border-radius: .4rem;
+    background: #e8f0fe;
+}
+
+
 /* Menü düğmesi: Canlı Skor'un araç satırında, aramanın sağında; satırı uzatmaz */
 #menuBtn {
     flex: none;
@@ -6593,6 +6618,7 @@ body:has(#oddsSheet.open) #homeBanner::before {
                 </div>
 
                 <div id="liveList"></div>
+                <p id="trialView" class="trial-view"></p>
             </div>
             <!-- Maçlarım: Kayıtlı Maçlarım (Kayıtlı Oranlarım alttan açılan pencerede) -->
             <div class="home-page" data-page="saved">
@@ -10076,6 +10102,13 @@ document.querySelectorAll('.sport-btn').forEach(button => {
         anSportChanged();
     });
 });
+
+/* Deneme görünümü (maç satırı): açılışta rastgele 1–4; numarası Canlı Skor listesinin altında */
+const TRIAL_VIEW = 1 + Math.floor(Math.random() * 4);
+document.body.classList.toggle('rows-in', TRIAL_VIEW === 2 || TRIAL_VIEW === 4);
+document.body.classList.toggle('score-bg', TRIAL_VIEW <= 2);
+document.getElementById('trialView').textContent = 'Deneme görünümü ' + TRIAL_VIEW + ': logolar ' +
+    (TRIAL_VIEW === 2 || TRIAL_VIEW === 4 ? 'içte' : 'dışta') + ', skor ' + (TRIAL_VIEW <= 2 ? 'zeminli' : 'zeminsiz');
 
 function renderLive() {
     rowsBegin('live');
