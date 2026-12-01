@@ -3298,8 +3298,26 @@ body.has-layer .ac-kapa svg {
     font-size: .8125rem;
 }
 
-.pre-h2h-card {
+.pre-h2h-card,
+.pre-missing {
     margin: .75em .5em;
+}
+
+.pre-missing .pre-info {
+    grid-template-columns: 1fr auto;
+}
+
+.pre-missing-team {
+    margin: .45em 0 .2em;
+    font-weight: 750;
+}
+
+/* Muhtemel 11'in üstündeki açıklama */
+.pre-guess {
+    margin: .5em .75em 0;
+    text-align: center;
+    font-size: .6875rem;
+    color: #6b7385;
 }
 
 .pre-title {
@@ -6535,7 +6553,7 @@ body:has(#oddsSheet.open) #homeBanner::before {
      R2 takim             : takım adları (telefonda saklanır; sürüm gün odasından)
      R2 lig               : liglerin kadro / istatistik verip vermediği ve güncel sezonu
      R2 takim/{takım}-{s} : takımın sezonu (başlamamış maçın İstatistik sekmesi, maç öncesi; 1 saat bellekte)
-     R2 bilgi/{gün}       : başlamamış maçların stat, şehir, hakem ve aralarındaki son 5 maçı (Özet ve İstatistik sekmesi;
+     R2 bilgi/{gün}       : başlamamış maçların stat, şehir, hakem, aralarındaki son 5 maçı, muhtemel 11'i ve eksikleri (Özet, İstatistik, Kadro;
                             bugün ve sonraki günler, Özet'ten / listeden sonra arkada; telefonda 12 saat)
      Mesaj odası mac/{no} : maç sayfasında yorumlar; hesap işlemleri (rumuz, engel...) HESAP_ADRES
 ================================================= */
@@ -15291,7 +15309,76 @@ function renderLineup(match) {
         page.scrollTop = scroll;
 }
 
-function renderLineupContent(match, box) {
+/*
+ * Başlamamış maç: resmi kadro yoksa muhtemel 11 (günün maç bilgisi dosyası, 5. alan: [ev, dep] ya da kupada [ev, dep, 1];
+ * takım: [diziliş, [[forma, ad, mevki, yer], ...]]), altında eksik oyuncular (6. alan). Maç başlayınca her zamanki kadro.
+ * Muhtemel 11 gösterilirken maç kopyası { ...maç, lineup: tahmin, base: asıl maç } çizilir.
+ */
+function renderLineupContent(shown, box) {
+
+    const match = shown.base || shown;
+    let info = null;
+    if (match.status === 'upcoming') {
+        const pre = preInfo(match);
+        needPreFiles([pre.path], match, 'lineup');
+        info = pre.info;
+        const guess = info && info[4];
+        if (!shown.base && (!match.lineup || !match.lineup.some(Boolean)) && guess)
+            shown = Object.assign({}, match, { lineup: [0, 1].map(i => guess[i] ? [guess[i][0], '', guess[i][1], []] : null), base: match });
+        if (shown.base) {
+            const note = document.createElement('p');
+            note.className = 'pre-guess';
+            note.textContent = 'Muhtemel 11 (tahmini): takımların son lig maçındaki ilk 11, oynamayacak eksikler çıkarılarak.' +
+                (guess && guess[2] ? ' Kupa maçı: rotasyon olabilir.' : '');
+            box.appendChild(note);
+        }
+    }
+
+    renderLineupBody(shown, box);
+    renderMissing(box, match, info && info[5]);
+}
+
+/* Eksik oyuncular (başlamamış maç): [ev, dep], oyuncu [ad, "e" oynamayacak | "s" şüpheli, neden (API'nin, İngilizce)] */
+const MISSING_REASONS = { 'Red Card': 'Kırmızı kart cezası', 'Yellow Cards': 'Sarı kart cezası', 'Suspended': 'Cezalı', 'Illness': 'Hastalık',
+    'Personal Reasons': 'Kişisel nedenler', 'Coach\'s decision': 'Teknik karar', 'Inactive': 'Kadroda değil', 'Knock': 'Darbe',
+    'International duty': 'Millî takım görevi', 'Lack of match fitness': 'Maç eksikliği' };
+
+function missingReason(reason) {
+    return MISSING_REASONS[reason] || (/injur|strain|fracture|broken|muscle|ligament|tear|sprain/i.test(reason) ? 'Sakatlık'
+        : /suspen|card/i.test(reason) ? 'Cezalı' : 'Diğer');
+}
+
+function renderMissing(box, match, missing) {
+
+    if (!missing || !missing.some(list => list && list.length))
+        return;
+
+    const card = document.createElement('div');
+    card.className = 'pre-card pre-missing';
+    card.innerHTML = '<div class="pre-title">EKSİK OYUNCULAR</div>';
+    [match.home, match.away].forEach((team, i) => {
+        const list = missing[i] || [];
+        if (!list.length)
+            return;
+        const head = document.createElement('div');
+        head.className = 'pre-team pre-missing-team';
+        const name = document.createElement('span');
+        name.textContent = team.mid || team.name;
+        head.append(teamMark(team), name);
+        card.appendChild(head);
+        list.forEach(([player, kind, reason]) => {
+            const row = document.createElement('div');
+            row.className = 'pre-info';
+            row.innerHTML = '<span></span><span class="pre-label"></span>';
+            row.children[0].textContent = player;
+            row.children[1].textContent = missingReason(reason) + (kind === 's' ? ' · şüpheli' : '');
+            card.appendChild(row);
+        });
+    });
+    box.appendChild(card);
+}
+
+function renderLineupBody(match, box) {
 
     if (!match.lineup || !match.lineup.some(Boolean)) {
         box.appendChild(leagueHasDetail(match.league.id)

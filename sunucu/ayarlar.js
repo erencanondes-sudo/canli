@@ -135,6 +135,11 @@ module.exports = {
     H2H_TUR_ISTEK: 5,               /* aralarındaki maçlar (karsilasma.js): turda en fazla bu kadar API isteği */
     H2H_TUR_OKUMA: 20,              /* ve bu kadar R2 dosya okuması (dosyası olan ikili için istek atılmaz) */
     H2H_YENILE: 30 * 24 * 3600000,  /* dosyası bundan eskiyse yeniden çekilir */
+    EKSIK_BUGUN: 3 * 3600000,       /* muhtemel 11 (muhtemel.js): bugünün maçlarının eksik oyuncuları bu aralıkla */
+    EKSIK_DIGER: 12 * 3600000,      /* sonraki günlerin maçlarınınki bu aralıkla */
+    EKSIK_TUR_ISTEK: 3,             /* eksik oyuncular için turda en fazla bu kadar istek (istek başına 20 maç) */
+    MUHTEMEL_TUR_OKUMA: 20,         /* tahmin için turda en fazla bu kadar R2 okuması (takım dosyası, maç içeriği) */
+    TAHMIN_YENILE: 3600000,         /* maçın tahmini bu aralıkla yeniden hesaplanır */
     FIKSTUR_BUGUN: 30 * 60000,      /* bugünün fikstürü: 30 dk */
     FIKSTUR_YARIN: 2 * 3600000,     /* yarının fikstürü: 2 saat */
     FIKSTUR_DIGER: 60 * 60000,      /* dünün fikstürü: 1 saat */
