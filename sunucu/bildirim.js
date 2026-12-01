@@ -122,7 +122,7 @@ function hizliSkor(no, deger, gonder) {
 
     const d = durumlar.get(no);
     const m = /^(\d+)-(\d+)$/.exec(deger || '');
-    if (!d || !m || !CANLI.has(d.durum)) return;
+    if (!d || !m || !CANLI.has(d.durum) || penaltilarda(no, d.durum)) return;
 
     const skor = [Number(m[1]), Number(m[2])];
     const duyurulan = bildirilen.get(no) || d.skor;
@@ -275,6 +275,12 @@ function hizliKontrol(sil) {
 
 /* Hızlı kaynağın maç için son skoru ("2-1"), yoksa undefined */
 const hizliSkoru = no => hizliKayit.get(no);
+
+/* Penaltı atışları (API'de P ya da hızlı kaynakta PENB / PEN): hızlı kaynağın skoru atışları da sayıyor, kullanılmaz */
+function penaltilarda(no, apiDurum) {
+    const hizli = hizliDurumKayit.get(no);
+    return apiDurum === 'P' || !!hizli && (hizli[0] === 'PEN' || hizli[0] === 'PENB');
+}
 /* Hızlı kaynağın durumu ["2Y", an] / kırmızı kartı "0-1", yoksa undefined */
 const hizliDurumu = no => hizliDurumKayit.get(no);
 const hizliKirmizisi = no => hizliKirmiziKayit.get(no);
@@ -366,4 +372,4 @@ async function eskiZilSil() {
     }
 }
 
-module.exports = { kontrol, hizliAl, hizliDurumAl, hizliKirmiziAl, hizliKontrol, hizliSkoru, hizliDurumu, hizliKirmizisi, HIZLI_API, abone, tokenlaraGonder, eskiZilSil };
+module.exports = { kontrol, penaltilarda, hizliAl, hizliDurumAl, hizliKirmiziAl, hizliKontrol, hizliSkoru, hizliDurumu, hizliKirmizisi, HIZLI_API, abone, tokenlaraGonder, eskiZilSil };

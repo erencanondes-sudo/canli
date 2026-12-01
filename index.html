@@ -8047,9 +8047,9 @@ function applyFast(match) {
     if (fastIsNewer(source.red, match.reds.join('-')) && reds)
         match.reds = reds.split('-').map(Number);
 
-    /* Skor */
+    /* Skor (penaltı atışlarında hızlı kaynağın skoru alınmaz: atışları da gol sayıyor; skor API'nin, uzatmalar dahil) */
     const fast = fastScores.get(match.id);
-    if (fastIsNewer(source, match.score ? match.score.join('-') : null) && fast)
+    if (match.code !== 'P' && fastIsNewer(source, match.score ? match.score.join('-') : null) && fast)
         match.score = fast.split('-').map(Number);
 
     const shown = match.score ? match.score.join('-') : '';

@@ -74,6 +74,7 @@ Sunucu dün, bugün ve 7 gün ilerinin listesini yazar (fikstür: bugün 30 dk, 
 - Canlı maçta iki kaynaktan (API, hızlı) en son değişen skor, durum ve kırmızı kart gösterilir (üçü ayrı ayrı). Açılışta farklıysa hızlı kaynağınki.
 - Hızlı durum API'ninkinden farklıysa (örneğin hızlı 2. yarı, API devre arası) dakika, durumun hızlı kaynakta değiştiği andan sayılır. Hızlı "MS" gelince maç biten sayılır. Görünüm aynıdır: İY, UA, PEN, MS, DUR, YRD, ERT, İPT.
 - Biten maçta (API'de canlı değil) hızlı kaynağa bakılmaz.
+- Penaltı atışlarında (API'de `P` ya da hızlı kaynakta `PENB` / `PEN`) hızlı kaynağın skoru kullanılmaz (site, R2 gün dosyası, gol bildirimi): hızlı kaynak atışları da gole sayıyor. Skor API'nin (uzatmalar dahil, atışlar hariç).
 - Canlı maçta hızlı skor API'ninkinden 2 dk farklı kalırsa sunucu o maçın hızlı skorunu ve uyarısını (`h`, `u`) gün odasından siler; durum ya da kırmızı kart 2 dk farklı kalırsa yalnızca o alanı (`hd` ya da `hk`).
 - Telefon bildirimi (sunucu) golü ve iptali hangi kaynak önce görürse ondan gönderir, aynı skor için bir kez. Kırmızı kart, devre arası ve maç sonu da öyle (hızlı kaynaktan gelen kırmızı kart bildiriminde oyuncu adı yok).
 - Uyarı (`u`) varken (yalnızca top oyundayken) satır hafif kırmızı olur; `"2-2"`de beklenen takımın yanında kırmızı nokta. Uyarı geldikten sonra skor değişirse (hangi kaynaktan olursa) kırmızı kalkar.

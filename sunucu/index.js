@@ -542,7 +542,7 @@ function gunYaz(gun) {
 
         /* R2 dosyasında canlı maçta hızlı kaynağın skoru, durumu ve kırmızı kartı (varsa) */
         const canli = CANLI.has(durumu(k)) && !elle.has(no);
-        const hizli = canli && /^(\d+)-(\d+)$/.exec(bildirim.hizliSkoru(no) || '');
+        const hizli = canli && !bildirim.penaltilarda(no, durumu(k)) && /^(\d+)-(\d+)$/.exec(bildirim.hizliSkoru(no) || '');
         const hizliKirmizi = canli && /^(\d+)-(\d+)$/.exec(bildirim.hizliKirmizisi(no) || '');
         const hizliDevre = canli && hizliDevreMetni(k, bildirim.hizliDurumu(no), devre);
         duz[no] = hizli || hizliKirmizi || hizliDevre
