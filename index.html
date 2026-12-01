@@ -848,10 +848,12 @@ button {
     background: #f4f6fa;
 }
 
-/* kart yeri | logo | ad (skora yaslı) | durum ve skor | ad | logo | kart yeri */
+/* kart yeri | logo | ad (skora yaslı) | durum ve skor | ad | logo | kart yeri.
+   Ad sütunu en fazla 11 harf genişliğinde, skor kutusu sabit genişlikte; artan yer kartın iki kenarına (logolar her satırda aynı yerde) */
 .lc-main {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto minmax(0, 1fr) auto auto;
+    grid-template-columns: auto auto minmax(0, 5rem) auto minmax(0, 5rem) auto auto;
+    justify-content: center;
     align-items: center;
     column-gap: .0625rem;
     padding: .45em .45em .15em;
@@ -897,8 +899,8 @@ button {
 }
 
 .lc-score {
-    min-width: 3em;
-    padding: .05em .4em;
+    width: 4.2em;
+    padding: .05em 0;
     border-radius: .45rem;
     background: #1d2340;
     color: white;
