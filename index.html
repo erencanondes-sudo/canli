@@ -3967,49 +3967,240 @@ body.has-layer .ac-kapa svg {
 .stat-bars .h { background: linear-gradient(180deg, #4a8dff, #1f6ff2); }
 .stat-bars .a { background: linear-gradient(180deg, #ffb53d, #f59e0b); }
 
-/* Maç öncesi: değerlerin altında küçük "Genel" (o turnuvadaki bütün maçlar) */
-.stat-all {
+/*
+ * MAÇ ÖNCESİ İSTATİSTİK (başlamamış maç): üstte Genel | İç / Dış ve hangi maçlar, altında 8 kart.
+ * Ev sahibi mavi, deplasman turuncu; G yeşil, B gri, M kırmızı.
+ */
+.ps-top {
+    padding: .4em .6em .3em;
+}
+
+.ps-seg {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    margin: -.15em 0 .35em;
-    font-size: .625rem;
-    font-weight: 600;
-    color: #8a8f9c;
-}
-
-.stat-all span:nth-child(2) {
-    text-align: right;
-}
-
-.pre-note {
-    margin: 0;
-    padding: 0 .9em .45em;
-    text-align: center;
-    font-size: .6875rem;
-    color: #6b7385;
-}
-
-/* Son 5 maç kutucukları */
-.pre-form {
-    display: inline-flex;
     gap: .2em;
+    padding: .15em;
+    border-radius: .55rem;
+    background: #dfe4ec;
 }
 
-.pre-form i {
-    display: grid;
-    place-items: center;
-    width: 1.35em;
-    height: 1.35em;
-    border-radius: .25em;
-    font-size: .6875rem;
-    font-style: normal;
+.ps-seg button {
+    padding: .35em .25em;
+    border: 0;
+    border-radius: .45rem;
+    background: transparent;
+    color: #475569;
+    font: inherit;
+    font-size: .71875rem;
     font-weight: 800;
+    cursor: pointer;
+}
+
+.ps-seg button.on {
+    background: #1d2340;
     color: white;
 }
 
-.pre-form .pf-G { background: #16a34a; }
-.pre-form .pf-B { background: #9aa0ab; }
-.pre-form .pf-M { background: #e53935; }
+.ps-legend {
+    display: flex;
+    justify-content: space-between;
+    padding: .3em .15em 0;
+    font-size: .625rem;
+    font-weight: 800;
+}
+
+.ps-legend .h { color: #1f6ff2; }
+.ps-legend .a { color: #d97706; }
+
+.ps-list {
+    display: flex;
+    flex-direction: column;
+    gap: .4em;
+    padding: .2em .6em 1em;
+}
+
+.ps-card {
+    padding: .4em .55em .45em;
+    border: 1px solid #e2e8f0;
+    border-radius: .6rem;
+    background: white;
+}
+
+.ps-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .4em;
+    margin-bottom: .25em;
+    padding-bottom: .15em;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: .65625rem;
+    font-weight: 800;
+    color: #1d2340;
+}
+
+.ps-pill {
+    flex: none;
+    padding: .05em .45em;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #15803d;
+    font-size: .59375rem;
+    font-weight: 800;
+}
+
+.ps-sides {
+    display: flex;
+    align-items: center;
+    gap: .6em;
+}
+
+.ps-sides > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.ps-sides > i {
+    align-self: stretch;
+    width: 1px;
+    background: #e2e8f0;
+}
+
+.ps-wdl,
+.ps-bin {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: .2em;
+    font-size: .625rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.ps-wdl small,
+.ps-bin small {
+    font-weight: 600;
+    opacity: .8;
+}
+
+.ps-wdl .w, .ps-bin .w { color: #15803d; }
+.ps-wdl .d { color: #64748b; }
+.ps-wdl .l { color: #dc2626; }
+
+.ps-bin span:last-child {
+    color: #64748b;
+    font-weight: 600;
+}
+
+.ps-bin small {
+    color: #64748b;
+}
+
+/* Çubuk: parçalar soldan (end: sağdan) */
+.ps-bar {
+    display: flex;
+    gap: 1px;
+    height: .375rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #e2e8f0;
+}
+
+.ps-bar.end {
+    justify-content: flex-end;
+}
+
+.ps-bar i { display: block; }
+.ps-bar .w { background: #16a34a; }
+.ps-bar .d { background: #94a3b8; }
+.ps-bar .l { background: #dc2626; }
+.ps-bar .h { background: #1f6ff2; border-radius: 999px; }
+.ps-bar .a { background: #f59e0b; border-radius: 999px; }
+
+.ps-note {
+    margin-top: .2em;
+    font-size: .55rem;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.ps-total {
+    margin-bottom: .2em;
+    text-align: center;
+    font-size: .5625rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.ps-margins {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: .2em;
+    text-align: center;
+}
+
+.ps-margins div {
+    padding: .2em .1em;
+    border: 1px solid #e2e8f0;
+    border-radius: .4rem;
+    background: #f8fafc;
+}
+
+.ps-margins small {
+    display: block;
+    font-size: .53125rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.ps-margins b {
+    font-size: .6875rem;
+    font-weight: 900;
+    color: #94a3b8;
+}
+
+.ps-margins.h .on { background: #eff6ff; }
+.ps-margins.h .on b { color: #1f6ff2; }
+.ps-margins.a .on { background: #fff7ed; }
+.ps-margins.a .on b { color: #d97706; }
+
+/* Ortalama satırı: değer | çubuk (sağa yaslı) | ad | çubuk | değer */
+.ps-row {
+    display: grid;
+    grid-template-columns: 1.75em 1fr 6.2em 1fr 1.75em;
+    align-items: center;
+    gap: .25em;
+    margin-top: .15em;
+    font-size: .625rem;
+}
+
+.ps-row .ps-bar {
+    height: .3125rem;
+    gap: 0;
+}
+
+.ps-row span {
+    white-space: nowrap;
+    text-align: center;
+    font-size: .575rem;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.ps-row b {
+    font-weight: 700;
+}
+
+.ps-row b.h { color: #1f6ff2; }
+.ps-row b.a { color: #d97706; text-align: right; }
+
+.ps-row.bold span {
+    font-weight: 800;
+    color: #1d2340;
+}
+
+.ps-row.bold b {
+    font-weight: 850;
+}
 
 /*
  * Maç sayfası sekmeleri ve Oranlar'dan açılan sayfa: Özet gibi açık gri zemin (ana sayfa zemini),
@@ -15241,104 +15432,182 @@ function teamFileSeason(match) {
     return info.sezon === 0 ? match.day.slice(0, 4) : String(info.sezon);
 }
 
-/* Maçların özeti (takımın gözünden satırlar). Ortalamalar yalnızca o bilgisi olan maçlardan */
+/* Maçların özeti (takımın gözünden satırlar). Ortalamalar yalnızca o bilgisi olan maçlardan (hiç yoksa null) */
 function preSummary(rows) {
     const n = rows.length;
     const count = test => rows.filter(test).length;
-    const win = count(r => r.s[0] > r.s[1]);
-    const draw = count(r => r.s[0] === r.s[1]);
     const average = pick => {
         const values = rows.map(pick).filter(value => value !== null && value !== undefined);
         return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
     };
-    /* İstatistik: i = [[biz], [rakip]], sıra VERITABANI.md → "İstatistik sırası" */
+    /* İstatistik: i = [[biz], [rakip]], sıra VERITABANI.md → "İstatistik sırası"; kart = sarı + kırmızı */
     const stat = (side, index) => average(r => r.i && r.i[side] ? r.i[side][index] : null);
     const cards = side => average(r => {
         const list = r.i && r.i[side];
-        return list && (list[10] !== null && list[10] !== undefined || list[11] !== null && list[11] !== undefined)
-            ? (list[10] || 0) + (list[11] || 0) : null;
+        return list && (list[10] != null || list[11] != null) ? (list[10] || 0) + (list[11] || 0) : null;
     });
+    const half = rows.filter(r => r.iy);
     return {
         n: n,
-        won: win, drawn: draw, lost: n - win - draw,
-        points: n ? (win * 3 + draw) / n : null,
-        halfAhead: count(r => r.iy && r.iy[0] > r.iy[1]),
-        halfLevel: count(r => r.iy && r.iy[0] === r.iy[1]),
-        halfBehind: count(r => r.iy && r.iy[0] < r.iy[1]),
-        halfPoints: average(r => r.iy ? (r.iy[0] > r.iy[1] ? 3 : r.iy[0] === r.iy[1] ? 1 : 0) : null),
-        halfFor: average(r => r.iy ? r.iy[0] : null),
-        halfAgainst: average(r => r.iy ? r.iy[1] : null),
-        goalsFor: average(r => r.s[0]),
-        goalsAgainst: average(r => r.s[1]),
-        bothScored: n ? count(r => r.s[0] > 0 && r.s[1] > 0) / n * 100 : null,
-        over: n ? count(r => r.s[0] + r.s[1] > 2.5) / n * 100 : null,
-        shots: stat(0, 2), onTarget: stat(0, 0),
-        corners: stat(0, 7), cornersAgainst: stat(1, 7),
-        offsides: stat(0, 8), offsidesAgainst: stat(1, 8),
-        cards: cards(0), cardsAgainst: cards(1)
+        ms: [count(r => r.s[0] > r.s[1]), count(r => r.s[0] === r.s[1]), count(r => r.s[0] < r.s[1])],
+        iy: [half.filter(r => r.iy[0] > r.iy[1]).length, half.filter(r => r.iy[0] === r.iy[1]).length, half.filter(r => r.iy[0] < r.iy[1]).length],
+        iyN: half.length,
+        kg: count(r => r.s[0] > 0 && r.s[1] > 0),
+        over: count(r => r.s[0] + r.s[1] > 2.5),
+        goals: [average(r => r.s[0]), average(r => r.s[1])],
+        margin: [1, 2, 3].map(d => count(r => d < 3 ? r.s[0] - r.s[1] === d : r.s[0] - r.s[1] >= 3)),
+        corners: [stat(0, 7), stat(1, 7)],
+        cards: [cards(0), cards(1)],
+        offsides: [stat(0, 8), stat(1, 8)]
     };
 }
 
-/* Takımın bu ligdeki maçları (eskiden yeniye): iç / dış saha (venue: 0 iç, 1 dış), genel ve son 5 */
+/* Takımın bu turnuvadaki maçları: iç / dış saha (venue: 0 iç, 1 dış) ve genel */
 function preTeam(rows, leagueId, venue) {
-    const list = Object.values(rows).filter(r => r.l === leagueId && r.s)
-        .sort((a, b) => (a.g + a.z).localeCompare(b.g + b.z));
-    return {
-        venue: preSummary(list.filter(r => r.y === venue)),
-        all: preSummary(list),
-        form: list.slice(-5).map(r => r.s[0] > r.s[1] ? 'G' : r.s[0] === r.s[1] ? 'B' : 'M')
-    };
+    const list = Object.values(rows).filter(r => r.l === leagueId && r.s);
+    return { venue: preSummary(list.filter(r => r.y === venue)), all: preSummary(list) };
 }
 
-const preNumber = (value, digits) => value === null ? '—' : value.toFixed(digits).replace('.', ',');
-const prePercent = value => value === null ? '—' : '%' + Math.round(value);
+/* Görünüm: 'all' Genel (iki takımın bütün maçları), 'venue' İç / Dış (ev sahibinin iç saha, deplasmanın dış saha maçları) */
+let preMode = 'all';
 
-/* Satır: üstte değerler ve ad, altında küçük "Genel", en altta çubuk (bars: false ise yok) */
-function preLine(box, label, home, away, homeAll, awayAll, homeValue, awayValue) {
-    const line = document.createElement('div');
-    line.className = 'stat-line';
-    line.innerHTML = '<div class="stat-top"><span></span><span></span><span></span></div>';
-    const spans = line.querySelectorAll('.stat-top span');
-    [home, label, away].forEach((value, i) => {
-        if (value instanceof Node)
-            spans[i].appendChild(value);
-        else
-            spans[i].textContent = value;
-    });
-    if (homeAll !== null) {
-        const all = document.createElement('div');
-        all.className = 'stat-all';
-        all.innerHTML = '<span></span><span></span>';
-        all.children[0].textContent = 'Genel ' + homeAll;
-        all.children[1].textContent = 'Genel ' + awayAll;
-        line.appendChild(all);
+const preDecimal = (value, digits) => value === null ? '–' : value.toFixed(digits).replace('.', ',');
+const prePct = (part, total) => total > 0 ? Math.round(part / total * 100) : 0;
+
+/* Kart: başlık (sağda isteğe bağlı yeşil hap) ve gövde */
+function preCard(box, title, pill) {
+    const card = document.createElement('div');
+    card.className = 'ps-card';
+    const head = document.createElement('div');
+    head.className = 'ps-head';
+    head.innerHTML = '<span></span>';
+    head.firstChild.textContent = title;
+    if (pill) {
+        const tag = document.createElement('b');
+        tag.className = 'ps-pill';
+        tag.textContent = pill;
+        head.appendChild(tag);
     }
-    if (homeValue !== undefined) {
-        const [hv, av] = [homeValue || 0, awayValue || 0];
-        const total = hv + av;
-        const bars = document.createElement('div');
-        bars.className = 'stat-bars';
-        bars.innerHTML = '<div class="h"></div><div class="a"></div>';
-        bars.children[0].style.flex = total ? String(Math.max(hv, 0.001) / total) : '1';
-        bars.children[1].style.flex = total ? String(Math.max(av, 0.001) / total) : '1';
-        line.appendChild(bars);
-    }
-    box.appendChild(line);
+    card.appendChild(head);
+    box.appendChild(card);
+    return card;
 }
 
-/* Son 5 maç: G yeşil, B gri, M kırmızı kutucuk (en yenisi sağda) */
-function preForm(results) {
-    const wrap = document.createElement('span');
-    wrap.className = 'pre-form';
-    if (!results.length)
-        wrap.textContent = '—';
-    results.forEach(result => {
-        const box = document.createElement('i');
-        box.className = 'pf-' + result;
-        box.textContent = result;
-        wrap.appendChild(box);
+/* İki takımın gövdesi yan yana, arada ince çizgi */
+function preSides(card, build) {
+    const body = document.createElement('div');
+    body.className = 'ps-sides';
+    body.append(build(0), document.createElement('i'), build(1));
+    card.appendChild(body);
+}
+
+/* Çubuk: [genişlik %, renk sınıfı] parçaları */
+function preBar(parts) {
+    const bar = document.createElement('div');
+    bar.className = 'ps-bar';
+    parts.forEach(([width, cls]) => {
+        const seg = document.createElement('i');
+        seg.className = cls;
+        seg.style.width = width + '%';
+        bar.appendChild(seg);
     });
-    return wrap;
+    return bar;
+}
+
+/* 1, 2: G / B / M */
+function preResults(box, title, sums, key, totalKey) {
+    const card = preCard(box, title);
+    preSides(card, side => {
+        const sum = sums[side];
+        const total = sum[totalKey];
+        const [g, b, m] = sum[key];
+        const gp = prePct(g, total), bp = prePct(b, total), mp = total ? 100 - gp - bp : 0;
+        const el = document.createElement('div');
+        const line = document.createElement('div');
+        line.className = 'ps-wdl';
+        [[g, 'G', gp, 'w'], [b, 'B', bp, 'd'], [m, 'M', mp, 'l']].forEach(([n, letter, pct, cls]) => {
+            const span = document.createElement('span');
+            span.className = cls;
+            span.innerHTML = '<small></small>';
+            span.prepend(n + letter + ' ');
+            span.firstElementChild.textContent = '%' + pct;
+            line.appendChild(span);
+        });
+        el.append(line, preBar([[gp, 'w'], [bp, 'd'], [mp, 'l']]));
+        return el;
+    });
+}
+
+/* 3, 4: Var / Yok, Üst / Alt */
+function preBinary(box, title, pill, sums, key, yes, no, extra) {
+    const card = preCard(box, title, pill);
+    preSides(card, side => {
+        const sum = sums[side];
+        const p = prePct(sum[key], sum.n);
+        const el = document.createElement('div');
+        const line = document.createElement('div');
+        line.className = 'ps-bin';
+        line.innerHTML = '<span class="w"><small></small></span><span></span>';
+        line.firstChild.prepend(yes + ' %' + p + ' ');
+        line.firstChild.firstElementChild.textContent = '(' + sum[key] + '/' + sum.n + ')';
+        line.lastChild.textContent = no + ' %' + (sum.n ? 100 - p : 0);
+        el.append(line, preBar([[p, 'w']]));
+        if (extra) {
+            const note = document.createElement('div');
+            note.className = 'ps-note';
+            note.textContent = extra(sum);
+            el.appendChild(note);
+        }
+        return el;
+    });
+}
+
+/* 5: Kazanma farkı */
+function preMargins(box, sums) {
+    const card = preCard(box, '5. Kazanma Farkı (1 · 2 · 3+ Gol)');
+    preSides(card, side => {
+        const sum = sums[side];
+        const el = document.createElement('div');
+        const total = document.createElement('div');
+        total.className = 'ps-total';
+        total.textContent = 'Toplam ' + sum.ms[0] + ' Galibiyet';
+        const boxes = document.createElement('div');
+        boxes.className = 'ps-margins ' + (side ? 'a' : 'h');
+        ['1 Fark', '2 Fark', '3+ Fark'].forEach((label, i) => {
+            const cell = document.createElement('div');
+            cell.className = sum.margin[i] ? 'on' : '';
+            cell.innerHTML = '<small></small><b></b>';
+            cell.firstChild.textContent = label;
+            cell.lastChild.textContent = sum.margin[i];
+            boxes.appendChild(cell);
+        });
+        el.append(total, boxes);
+        return el;
+    });
+}
+
+/* 6, 7, 8: yaptığı, rakibinki, toplam (ortalama); bilgisi hiç yoksa kart yok */
+function preTriple(box, title, labels, sums, key) {
+    const [h, a] = sums.map(sum => sum[key]);
+    if ([...h, ...a].every(value => value === null))
+        return;
+    const total = pair => pair[0] === null && pair[1] === null ? null : (pair[0] || 0) + (pair[1] || 0);
+    const [ht, at] = [total(h), total(a)];
+    const both = [ht, at].filter(value => value !== null);
+    const card = preCard(box, title, 'Maç Ort: ' + preDecimal(both.reduce((x, y) => x + y, 0) / both.length, 1));
+    [[labels[0], h[0], a[0]], [labels[1], h[1], a[1]], ['Toplam Ort.', ht, at, true]].forEach(([label, hv, av, bold]) => {
+        const row = document.createElement('div');
+        row.className = 'ps-row' + (bold ? ' bold' : '');
+        const sum = (hv || 0) + (av || 0);
+        const hp = sum ? Math.round((hv || 0) / sum * 100) : 50;
+        row.innerHTML = '<b class="h"></b><div class="ps-bar end"><i class="h"></i></div><span></span><div class="ps-bar"><i class="a"></i></div><b class="a"></b>';
+        row.children[0].textContent = preDecimal(hv, 1);
+        row.children[1].firstChild.style.width = hp + '%';
+        row.children[2].textContent = label;
+        row.children[3].firstChild.style.width = (100 - hp) + '%';
+        row.children[4].textContent = preDecimal(av, 1);
+        card.appendChild(row);
+    });
 }
 
 /* Başlamamış maçın İstatistik sekmesi: maç öncesi istatistikler, en altta aralarındaki son 5 maç (günün maç bilgisi dosyasından) */
@@ -15379,57 +15648,53 @@ function renderPreStats(match, box) {
         return;
     }
 
-    const head = document.createElement('div');
-    head.className = 'stat-head';
-    head.textContent = 'MAÇ ÖNCESİ';
-    box.appendChild(head);
+    const sums = preMode === 'venue' ? [home.venue, away.venue] : [home.all, away.all];
 
-    const note = document.createElement('p');
-    note.className = 'pre-note';
-    note.textContent = 'Bu sezon, yalnızca ' + match.league.name + ' maçları';
-    box.appendChild(note);
-
-    const [h, a, hAll, aAll] = [home.venue, away.venue, home.all, away.all];
-
-    preLine(box, 'Maç', 'İç saha ' + h.n, 'Dış saha ' + a.n, hAll.n, aAll.n);
-    preLine(box, 'Son 5 maç', preForm(home.form), preForm(away.form), null);
-
-    const record = sum => sum.n ? sum.won + 'G ' + sum.drawn + 'B ' + sum.lost + 'M' : '—';
-    preLine(box, 'Performans', record(h), record(a), record(hAll), record(aAll), h.points, a.points);
-    preLine(box, 'Maç başı puan', preNumber(h.points, 2), preNumber(a.points, 2),
-        preNumber(hAll.points, 2), preNumber(aAll.points, 2), h.points, a.points);
-
-    const half = sum => sum.n ? sum.halfAhead + ' / ' + sum.halfLevel + ' / ' + sum.halfBehind : '—';
-    preLine(box, 'İlk yarı önde / ber. / geride', half(h), half(a), half(hAll), half(aAll), h.halfPoints, a.halfPoints);
-
-    /* Ortalama satırları: [ad, alan, kaç basamak | 'yüzde'] */
-    [
-        ['İlk yarı attığı gol', 'halfFor', 1],
-        ['İlk yarı yediği gol', 'halfAgainst', 1],
-        ['Attığı gol', 'goalsFor', 1],
-        ['Yediği gol', 'goalsAgainst', 1],
-        ['KG Var', 'bothScored', 'yüzde'],
-        ['2,5 Üst', 'over', 'yüzde'],
-        ['Şut', 'shots', 1],
-        ['İsabetli şut', 'onTarget', 1],
-        ['Korner', 'corners', 1],
-        ['Rakibin korneri', 'cornersAgainst', 1],
-        ['Ofsayt', 'offsides', 1],
-        ['Rakibin ofsaytı', 'offsidesAgainst', 1],
-        ['Kart', 'cards', 1],
-        ['Rakibin kartı', 'cardsAgainst', 1]
-    ].forEach(([label, field, digits]) => {
-        /* Bilgisi hiç olmayan satır (ör. istatistik vermeyen ligde şut, korner) gösterilmez */
-        if ([h, a, hAll, aAll].every(sum => sum[field] === null))
-            return;
-        const text = value => digits === 'yüzde' ? prePercent(value) : preNumber(value, digits);
-        preLine(box, label, text(h[field]), text(a[field]), text(hAll[field]), text(aAll[field]), h[field], a[field]);
+    /* Üstte Genel | İç / Dış ve hangi maçlar olduğu */
+    const top = document.createElement('div');
+    top.className = 'ps-top';
+    const seg = document.createElement('div');
+    seg.className = 'ps-seg';
+    [['all', 'Genel'], ['venue', 'İç / Dış']].forEach(([key, text]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = text;
+        b.classList.toggle('on', preMode === key);
+        b.addEventListener('click', () => {
+            preMode = key;
+            renderDetailTab('stats', findMatch(match.id) || match);
+        });
+        seg.appendChild(b);
     });
+    const legend = document.createElement('div');
+    legend.className = 'ps-legend';
+    legend.innerHTML = '<span class="h"></span><span class="a"></span>';
+    legend.children[0].textContent = '● ' + match.home.short + ' (' + (preMode === 'venue' ? 'İç Saha' : 'Genel') + ' · ' + sums[0].n + 'M)';
+    legend.children[1].textContent = '(' + (preMode === 'venue' ? 'Dış Saha' : 'Genel') + ' · ' + sums[1].n + 'M) ' + match.away.short + ' ●';
+    top.append(seg, legend);
+    box.appendChild(top);
 
-    const foot = document.createElement('p');
-    foot.className = 'pre-note';
-    foot.textContent = 'Solda ev sahibinin iç saha, sağda deplasmanın dış saha maçları; Genel: o turnuvadaki bütün maçları. Şut, korner, ofsayt, kart maç başı ortalama.';
-    box.appendChild(foot);
+    const list = document.createElement('div');
+    list.className = 'ps-list';
+    box.appendChild(list);
+
+    preResults(list, '1. MS Taraf İstatistikleri (G / B / M)', sums, 'ms', 'n');
+    preResults(list, '2. İY Taraf İstatistikleri (G / B / M)', sums, 'iy', 'iyN');
+
+    const avgPct = key => Math.round((prePct(sums[0][key], sums[0].n) + prePct(sums[1][key], sums[1].n)) / 2);
+    preBinary(list, '3. Karşılıklı Gol (KG Var / Yok)', 'Ortak Var: %' + avgPct('kg'), sums, 'kg', 'Var', 'Yok');
+
+    const goalTotal = sum => sum.goals[0] === null ? null : sum.goals[0] + sum.goals[1];
+    const totals = sums.map(goalTotal).filter(value => value !== null);
+    preBinary(list, '4. 2,5 Üst / Alt ve Gol Ortalaması',
+        '%' + avgPct('over') + ' Üst · Ort ' + preDecimal(totals.length ? totals.reduce((x, y) => x + y, 0) / totals.length : null, 2) + ' Gol',
+        sums, 'over', 'Üst', 'Alt',
+        sum => 'Atılan ' + preDecimal(sum.goals[0], 2) + ' · Yenilen ' + preDecimal(sum.goals[1], 2) + ' · Top ' + preDecimal(goalTotal(sum), 2));
+
+    preMargins(list, sums);
+    preTriple(list, '6. Korner İstatistikleri', ['Kullandığı', 'Verdiği'], sums, 'corners');
+    preTriple(list, '7. Kart İstatistikleri', ['Gördüğü', 'Rakip Kart'], sums, 'cards');
+    preTriple(list, '8. Ofsayt İstatistikleri', ['Yaptığı', 'Rakip Ofsayt'], sums, 'offsides');
 }
 
 function renderStats(match) {
