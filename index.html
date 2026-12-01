@@ -834,7 +834,7 @@ button {
 }
 
 .lc-match + .lc-match {
-    border-top: 1px solid #dfe3ea;
+    border-top: .1875rem solid #e3e7ee;
 }
 
 .lc-match.warn .lc-main { background: #fdecec; }
@@ -851,7 +851,7 @@ button {
     grid-template-columns: auto auto minmax(0, 1fr) auto minmax(0, 1fr) auto auto;
     align-items: center;
     gap: .4em;
-    padding: .3em .45em;
+    padding: .15em .45em;
 }
 
 .lc-logo {
@@ -884,46 +884,35 @@ button {
     font-weight: 850;
 }
 
-/* Durum hapı skor kutusunun üst kenarına biner */
+/* Skor kutusu: üstte küçük durum (dakika), altında skor; canlıda kırmızı */
 .lc-mid {
     display: flex;
     flex-direction: column;
     align-items: center;
+    min-width: 3.6em;
+    padding: .15em .5em .2em;
+    border-radius: .55rem;
+    background: #1d2340;
+    color: white;
+}
+
+.lc-mid.live {
+    background: #d93025;
 }
 
 .lc-status {
-    position: relative;
-    z-index: 1;
-    margin-bottom: -.45em;
-    padding: .1em .6em;
-    border-radius: 999px;
-    background: #e9ecf2;
-    color: #555a66;
-    font-size: .625rem;
-    font-weight: 850;
+    font-size: .5625rem;
+    font-weight: 800;
+    line-height: 1.2;
+    opacity: .9;
     white-space: nowrap;
-}
-
-.lc-status.live {
-    background: white;
-    color: #d93025;
-    box-shadow: 0 0 0 1px #d93025;
 }
 
 .lc-score {
-    min-width: 3.4em;
-    padding: .3em .5em .15em;
-    border-radius: .6rem;
-    background: #1d2340;
-    color: white;
-    text-align: center;
-    font-size: 1.375rem;
+    font-size: 1.125rem;
     font-weight: 850;
+    line-height: 1.15;
     white-space: nowrap;
-}
-
-.lc-score.live {
-    background: #d93025;
 }
 
 /* İstatistik şeridi: topla oynama | şut | isabetli | korner | sarı kart | ofsayt */
@@ -9447,10 +9436,11 @@ function liveCard(match, withDate) {
     };
 
     const live = match.status === 'live';
+    /* Skor kutusu: üstte durum (dakika), altında skor */
     const mid = document.createElement('div');
     mid.className = 'lc-mid';
     const status = document.createElement('span');
-    status.className = 'lc-status' + (live ? ' live' : '');
+    status.className = 'lc-status';
     /* Canlıda yalnızca dakika (İY, UA...); başlamamışta saat (Maçlarım'da başka günse tarihle) */
     status.textContent = live ? statusText(match).replace(/^CANLI\s*/, '') || 'CANLI'
         : withDate && match.status === 'upcoming' && match.day !== TODAY ? dayLabel(match.day) + ' ' + formatTime(match.date)
@@ -9460,8 +9450,9 @@ function liveCard(match, withDate) {
         status.appendChild(minuteWait());
     }
     const score = document.createElement('span');
-    score.className = 'lc-score' + (live ? ' live' : '');
+    score.className = 'lc-score';
     score.textContent = match.score ? match.score[0] + ' - ' + match.score[1] : '-';
+    mid.classList.toggle('live', live);
     mid.append(status, score);
 
     main.append(...team('home', 0), mid, ...team('away', 1));
