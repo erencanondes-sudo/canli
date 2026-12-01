@@ -1779,11 +1779,30 @@ body.rows-in .score-team.away > .tlogo { order: 0; }
 body.rows-in .score-team.away > span:not(.tlogo) { order: 1; }
 body.rows-in .score-team.away > .red-slot { order: 2; }
 
+/* Deneme görünümü düğmeleri (listenin altında) */
 .trial-view {
-    margin: .5em 0 0;
-    text-align: center;
-    font-size: .625rem;
-    color: #9aa0ab;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .35em;
+    margin: .6em 0 0;
+}
+
+.trial-view button {
+    padding: .45em .3em;
+    border: 1px solid #d5dae3;
+    border-radius: .5rem;
+    background: white;
+    color: #555a66;
+    font: inherit;
+    font-size: .6875rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.trial-view button.on {
+    border-color: #1d2340;
+    background: #1d2340;
+    color: white;
 }
 
 body.score-bg .score-mid {
@@ -6618,7 +6637,7 @@ body:has(#oddsSheet.open) #homeBanner::before {
                 </div>
 
                 <div id="liveList"></div>
-                <p id="trialView" class="trial-view"></p>
+                <div id="trialView" class="trial-view"></div>
             </div>
             <!-- Maçlarım: Kayıtlı Maçlarım (Kayıtlı Oranlarım alttan açılan pencerede) -->
             <div class="home-page" data-page="saved">
@@ -10103,12 +10122,33 @@ document.querySelectorAll('.sport-btn').forEach(button => {
     });
 });
 
-/* Deneme görünümü (maç satırı): açılışta rastgele 1–4; numarası Canlı Skor listesinin altında */
-const TRIAL_VIEW = 1 + Math.floor(Math.random() * 4);
-document.body.classList.toggle('rows-in', TRIAL_VIEW === 2 || TRIAL_VIEW === 4);
-document.body.classList.toggle('score-bg', TRIAL_VIEW <= 2);
-document.getElementById('trialView').textContent = 'Deneme görünümü ' + TRIAL_VIEW + ': logolar ' +
-    (TRIAL_VIEW === 2 || TRIAL_VIEW === 4 ? 'içte' : 'dışta') + ', skor ' + (TRIAL_VIEW <= 2 ? 'zeminli' : 'zeminsiz');
+/*
+ * Deneme görünümü (maç satırı): Canlı Skor listesinin altındaki 1–4 düğmesiyle seçilir, telefonda hatırlanır;
+ * hiç seçilmediyse açılışta rastgele
+ */
+const TRIAL_KEY = 'canliDenemeGorunum';
+function setTrialView(view) {
+    document.body.classList.toggle('rows-in', view === 2 || view === 4);
+    document.body.classList.toggle('score-bg', view <= 2);
+    document.querySelectorAll('#trialView button').forEach(b => b.classList.toggle('on', Number(b.dataset.view) === view));
+}
+(() => {
+    let saved = null;
+    try { saved = Number(localStorage.getItem(TRIAL_KEY)) || null; } catch (e) {}
+    const box = document.getElementById('trialView');
+    [[1, 'Dışta, zeminli'], [2, 'İçte, zeminli'], [3, 'Dışta, zeminsiz'], [4, 'İçte, zeminsiz']].forEach(([view, text]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.view = view;
+        b.textContent = view + ' · ' + text;
+        b.addEventListener('click', () => {
+            try { localStorage.setItem(TRIAL_KEY, view); } catch (e) {}
+            setTrialView(view);
+        });
+        box.appendChild(b);
+    });
+    setTrialView(saved >= 1 && saved <= 4 ? saved : 1 + Math.floor(Math.random() * 4));
+})();
 
 function renderLive() {
     rowsBegin('live');
