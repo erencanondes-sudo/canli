@@ -851,7 +851,7 @@ button {
     grid-template-columns: auto auto minmax(0, 1fr) auto minmax(0, 1fr) auto auto;
     align-items: center;
     column-gap: .4em;
-    padding: .3em .45em .15em;
+    padding: .45em .45em .15em;
 }
 
 .lc-logo {
@@ -884,12 +884,10 @@ button {
     font-weight: 850;
 }
 
-/* Skor kutusu (canlıda kırmızı) logolar ve adlarla ortadan hizalı; küçük durum (dakika; canlıda kırmızı) üst satırda; adlar kutudan biraz uzakta */
-.lc-main > * {
-    grid-row: 2;
-}
-
+/* Skor kutusu (canlıda kırmızı) logolar ve adlarla ortadan hizalı; küçük durum (dakika; canlıda kırmızı) kutunun hemen üstünde
+   (yer kaplamaz, logoların üst yanına biner); adlar kutudan biraz uzakta */
 .lc-mid {
+    position: relative;
     display: flex;
     justify-content: center;
     margin: 0 .25em;
@@ -912,11 +910,12 @@ button {
     background: #d93025;
 }
 
-.lc-main > .lc-status {
-    grid-row: 1;
-    grid-column: 4;
-    justify-self: center;
-    margin-bottom: .1em;
+.lc-status {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-bottom: .05em;
     font-size: .625rem;
     font-weight: 800;
     line-height: 1.2;
@@ -9459,7 +9458,7 @@ function liveCard(match, withDate) {
     };
 
     const live = match.status === 'live';
-    /* Skor kutusu (logolar ve adlarla ortadan hizalı); durum (dakika) bir üst satırda, kutunun üstünde */
+    /* Skor kutusu (logolar ve adlarla ortadan hizalı); durum (dakika) kutunun hemen üstünde, satırı büyütmeden */
     const mid = document.createElement('div');
     mid.className = 'lc-mid';
     const status = document.createElement('span');
@@ -9477,9 +9476,9 @@ function liveCard(match, withDate) {
     score.textContent = match.score ? match.score[0] + ' - ' + match.score[1] : '-';
     mid.classList.toggle('live', live);
     status.classList.toggle('live', live);
-    mid.append(score);
+    mid.append(status, score);
 
-    main.append(...team('home', 0), mid, ...team('away', 1), status);
+    main.append(...team('home', 0), mid, ...team('away', 1));
     card.appendChild(main);
 
     /* Bilinmeyen değer 0; hiçbiri bilinmiyorsa şerit yok */
