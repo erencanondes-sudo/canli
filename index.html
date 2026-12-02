@@ -6241,19 +6241,20 @@ body.has-layer .ac-kapa svg {
     transform: rotate(-40deg);
 }
 
+/* İçindeki sayı (2, 3...) 1 birim küçük; kartın boyu önceki gibi (yazı 1 birim küçüldüğü için ölçülere eklenir) */
 .score-team .score-red,
 .lc-main .score-red {
     flex: none;
-    min-width: .6em;
-    height: .82em;
-    padding: 0 .12em;
+    min-width: calc(.6em + .0375rem);
+    height: calc(.82em + .05125rem);
+    padding: 0 calc(.12em + .0075rem);
     border-radius: .12em;
     background: #d93025;
     color: #fff;
     font-style: normal;
-    font-size: .8em;
+    font-size: calc(.8em - .0625rem);
     font-weight: 700;
-    line-height: .82em;
+    line-height: calc(.82em + .05125rem);
     text-align: center;
 }
 
