@@ -780,6 +780,18 @@ button {
     font-weight: 600;
 }
 
+/* Ana sayfanın lig satırında lig adının yanındaki logo (lacivert zeminde koyu logolar da görünsün diye beyaz yuvarlak içinde) */
+.league-logo {
+    flex: none;
+    box-sizing: border-box;
+    width: 1.45em;
+    height: 1.45em;
+    padding: .12em;
+    border-radius: 50%;
+    background: white;
+    object-fit: contain;
+}
+
 /* Ülke bayrağı (kodla çizilmiş) */
 .flag {
     flex: none;
@@ -3521,13 +3533,14 @@ body.has-layer .ac-kapa svg {
     align-items: center;
     justify-content: center;
     gap: .5em;
-    font-size: .8125rem;
+    margin-top: .625rem;
+    font-size: .9375rem;
     font-weight: 700;
 }
 
 .wt-logo {
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 2.375rem;
+    height: 2.375rem;
     object-fit: contain;
 }
 
@@ -10430,6 +10443,15 @@ function renderLiveRows() {
         head.innerHTML = league.flag + '<span></span>';
         head.querySelector('span').textContent = league.country + ' · ';
         head.appendChild(document.createTextNode(league.name));
+        const logo = logoUrl('l', league.id, 64);
+        if (logo) {
+            const img = document.createElement('img');
+            img.className = 'league-logo';
+            img.alt = '';
+            img.decoding = 'async';
+            img.src = logo;
+            head.appendChild(img);
+        }
 
         head.appendChild(leagueBell(block, list));
         /* Başlığa basınca (zil dışında) lig sayfası */
