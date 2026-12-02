@@ -9602,10 +9602,9 @@ function selectDay(key, keepScroll) {
     searchInput.value = '';
 
     /* Bugünden başka bir güne geçince "Canlı" kapanır */
-    if (key !== TODAY) {
+    if (key !== TODAY)
         liveState.liveOnly = false;
-        syncLiveLayer();
-    }
+    syncLiveLayer();
 
     watchDay(key);
     renderDays(keepScroll);
@@ -10013,15 +10012,21 @@ const TIME_ICON = '<svg class="time-arrow" viewBox="0 0 10 16" aria-hidden="true
 let openLeagueMenu = null;
 
 /*
- * Ana sayfada "Canlı" açıkken geri tuşu onu kapatır (geçmişte bir katman): açılınca katman eklenir, kapanınca kalkar.
- * liveOnlyOff: geri tuşuyla kapatma (ana sayfanın araç çubuğu kurulunca)
+ * Ana sayfada geri tuşu: "Canlı" ya da "Zaman" açıksa onu kapatır, başka gündeyse bugüne döner (her biri geçmişte bir katman:
+ * açılınca eklenir, kapanınca kalkar). homeToolOff(alan): geri tuşuyla kapatma (ana sayfanın araç çubuğu kurulunca)
  */
-let liveOnlyOff = null;
+let homeToolOff = null;
 function syncLiveLayer() {
-    if (liveState.liveOnly)
-        layerOpened('liveOnly');
+    ['liveOnly', 'timeOrder'].forEach(key => {
+        if (liveState[key])
+            layerOpened(key);
+        else
+            layerClosed(key);
+    });
+    if (selectedDay !== TODAY)
+        layerOpened('otherDay');
     else
-        layerClosed('liveOnly');
+        layerClosed('otherDay');
 }
 
 function buildTools(row, state, options) {
@@ -10044,8 +10049,8 @@ function buildTools(row, state, options) {
             syncLiveLayer();
     };
     if (state === liveState)
-        liveOnlyOff = () => {
-            state.liveOnly = false;
+        homeToolOff = key => {
+            state[key] = false;
             tools.refresh();
             options.render();
         };
@@ -14371,7 +14376,9 @@ let waitingLayers = [];
 
 const LAYER_HIDERS = {
     empty: () => setTab('home'),
-    liveOnly: () => liveOnlyOff && liveOnlyOff(),
+    liveOnly: () => homeToolOff && homeToolOff('liveOnly'),
+    timeOrder: () => homeToolOff && homeToolOff('timeOrder'),
+    otherDay: () => selectDay(TODAY),
     leagueMenu: hideLeagueMenu,
     homeMode: () => setHomeModeView('live'),
     homeMenu: () => homeMenu.classList.remove('open'),
