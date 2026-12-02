@@ -6258,6 +6258,17 @@ body.has-layer .ac-kapa svg {
     text-align: center;
 }
 
+/* Kırmızı kart 1 birim dışa (logodan uzak); kaydırma yerleşimi değiştirmez, logo ve ad yerinde kalır */
+.score-team.home .score-red,
+.lc-main > .red-slot:first-child .score-red {
+    transform: translateX(-.0625rem);
+}
+
+.score-team.away .score-red,
+.lc-main > .red-slot:last-child .score-red {
+    transform: translateX(.0625rem);
+}
+
 /* Takım logosu (ya da logo yoksa küçük arma): satırın yazısı kadar, adın hemen dış yanında */
 .tlogo {
     flex: none;
