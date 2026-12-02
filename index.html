@@ -3370,6 +3370,17 @@ body.has-layer .ac-kapa svg {
     color: #1d2340;
 }
 
+/* Gol açık yeşil zeminli (ana sayfadaki skor zemininin tonunda), iptal edilen gol açık kırmızı */
+.event-label.goal {
+    border-color: #d3eedb;
+    background: #f3fbf5;
+}
+
+.event-label.goal-off {
+    border-color: #f5d6d6;
+    background: #fff6f6;
+}
+
 /* VAR ile iptal edilen gol: soluk ve üstü çizili, yanında kırmızı "VAR iptal" */
 .event-label.goal-cancelled {
     color: #8a8f9c;
@@ -15565,6 +15576,7 @@ function renderSummary(match) {
 
         /* Oyuncu adı varsa ad, yoksa olayın adı yazar */
         if (event.type === 'goal') {
+            label.classList.add(event.cancelled ? 'goal-off' : 'goal');
             label.textContent = '⚽ ' + (event.player || 'Gol') +
                 (event.detail === 'p' ? ' (P)' : event.detail === 'kk' ? ' (KK)' : '');
             /* Asist: oyuncu değişikliğindeki gibi altta gri (iptal edilen golde yazılmaz) */
@@ -15639,6 +15651,14 @@ function renderSummary(match) {
         kick.className = 'half-line kickoff';
         kick.textContent = 'İkinci yarı başladı';
         list.appendChild(kick);
+    }
+
+    /* Oyun sürerken en altta (devre arasında ve maç bitince yok) */
+    if (match.status === 'live' && match.code !== 'HT' && match.code !== 'BT') {
+        const going = document.createElement('div');
+        going.className = 'half-line kickoff';
+        going.textContent = 'Maç devam ediyor';
+        list.appendChild(going);
     }
 
     if (match.status === 'done' && match.score) {
