@@ -940,7 +940,7 @@ button {
     background: white;
 }
 
-/* Dikey ayraçlar kısa: hücrenin ortasında yarı boy */
+/* Dikey ayraçlar kısa ve ince: hücrenin ortasında %40 boy */
 .lc-strip > div + div {
     position: relative;
 }
@@ -949,9 +949,9 @@ button {
     content: '';
     position: absolute;
     left: 0;
-    top: 25%;
-    bottom: 25%;
-    width: 1px;
+    top: 30%;
+    bottom: 30%;
+    width: .03125rem;
     background: #e6e9f0;
 }
 
@@ -1817,6 +1817,11 @@ body.rows-in .score-team.away > .tlogo { margin-left: .2rem; }
 body.score-bg .score-mid {
     border-radius: .4rem;
     background: #f6f9ff;
+}
+
+/* Canlı maçta aynı tonda kırmızı */
+body.score-bg .score-mid.live {
+    background: #fff6f6;
 }
 
 
@@ -9525,8 +9530,10 @@ function selectDay(key, keepScroll) {
     searchInput.value = '';
 
     /* Bugünden başka bir güne geçince "Canlı" kapanır */
-    if (key !== TODAY)
+    if (key !== TODAY) {
         liveState.liveOnly = false;
+        syncLiveLayer();
+    }
 
     watchDay(key);
     renderDays(keepScroll);
@@ -9933,6 +9940,18 @@ const TIME_ICON = '<svg class="time-arrow" viewBox="0 0 10 16" aria-hidden="true
 /* Açık olan Ligler menüsü (aynı anda tek menü açık olur) */
 let openLeagueMenu = null;
 
+/*
+ * Ana sayfada "Canlı" açıkken geri tuşu onu kapatır (geçmişte bir katman): açılınca katman eklenir, kapanınca kalkar.
+ * liveOnlyOff: geri tuşuyla kapatma (ana sayfanın araç çubuğu kurulunca)
+ */
+let liveOnlyOff = null;
+function syncLiveLayer() {
+    if (liveState.liveOnly)
+        layerOpened('liveOnly');
+    else
+        layerClosed('liveOnly');
+}
+
 function buildTools(row, state, options) {
 
     const tools = { state: state };
@@ -9949,7 +9968,15 @@ function buildTools(row, state, options) {
     const changed = () => {
         tools.refresh();
         options.render();
+        if (state === liveState)
+            syncLiveLayer();
     };
+    if (state === liveState)
+        liveOnlyOff = () => {
+            state.liveOnly = false;
+            tools.refresh();
+            options.render();
+        };
 
     if (options.popular) {
         tools.popularBtn = pill('tb-popular', 'Popüler', () => {
@@ -14176,6 +14203,7 @@ let waitingLayers = [];
 
 const LAYER_HIDERS = {
     empty: () => setTab('home'),
+    liveOnly: () => liveOnlyOff && liveOnlyOff(),
     leagueMenu: hideLeagueMenu,
     homeMode: () => setHomeModeView('live'),
     homeMenu: () => homeMenu.classList.remove('open'),
