@@ -5311,6 +5311,77 @@ body.has-layer .ac-kapa svg {
     color: #1d2340;
 }
 
+/* Takım başlığı (tasarım 9): --c1 ana renk, --c2 ikinci renk, --tx yazı rengi */
+#teamBox.has-hero #teamHead {
+    display: none;
+}
+
+.team-hero {
+    position: relative;
+    height: 6.25rem;
+    margin: .75rem 0 .6rem;
+    border-radius: .75rem;
+    overflow: hidden;
+    background: var(--c1);
+    color: var(--tx);
+}
+
+/* Sağda eğik, gittikçe incelen ve soluklaşan şeritler */
+.th-bars {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    gap: .375rem;
+    padding-right: 1.1rem;
+    transform: skewX(-14deg);
+    transform-origin: bottom right;
+}
+
+.th-bars i { background: var(--c2); }
+.th-bars i:nth-child(1) { width: 2.5rem; }
+.th-bars i:nth-child(2) { width: 1.5rem; opacity: .7; }
+.th-bars i:nth-child(3) { width: .875rem; opacity: .45; }
+.th-bars i:nth-child(4) { width: .5rem; opacity: .25; }
+
+.th-main {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    height: 100%;
+    padding-left: 1rem;
+    padding-right: 6rem;
+}
+
+.th-logo {
+    flex: none;
+    width: 3.5rem;
+    height: 3.5rem;
+    object-fit: contain;
+}
+
+.th-main .tlogo.mini.th-logo {
+    width: 3rem;
+    height: 3.4rem;
+    font-size: 2rem;
+}
+
+.th-bar {
+    flex: none;
+    width: .1875rem;
+    height: 2.5rem;
+    background: var(--c2);
+}
+
+.th-main b {
+    min-width: 0;
+    font-size: 1.375rem;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
 #karneHead, #teamHead, #playerHead {
     position: sticky;
     top: 0;
@@ -6842,6 +6913,7 @@ body:has(#oddsSheet.open) #homeBanner::before {
 <div id="teamBox" role="dialog" aria-modal="true">
     <div id="teamSheet">
         <div id="teamHead"><b id="teamName"></b></div>
+        <div id="teamHero"></div>
         <div id="teamBody"></div>
     </div>
 </div>
@@ -11358,6 +11430,100 @@ const EURO_CUPS = new Set([2, 3, 848]);
 const leagueGroup = id => EURO_CUPS.has(id) ? 1 : /Kupa|Cup|Pokal|Shield/.test(leagueInfo(id).name) ? 2 : 0;
 
 /* Takım sayfası: sezon menüsünde takımın kaydedilmiş sezonları; seçilen sezonun bütün turnuvaları */
+/*
+ * TAKIM BAŞLIĞI (takım sayfasının üstü): takımın ana renginde zemin, sağda eğik, gittikçe incelen ikinci renk şeritleri;
+ * solda logo, ince çizgi ve ad. Renkler şimdilik logodan (128 paketindeki logonun en çok kullanılan iki rengi, telefonda);
+ * logo yoksa lacivert ve beyaz. İleride takım dosyasındaki elle girilmiş renkler.
+ */
+const teamColors = new Map();   /* takım no → [ana, ikinci] (#rrggbb) */
+
+/* Logodan iki renk: 24x24 küçültülür, renkler 32'lik adımlarla gruplanır; saydam ve beyaza çok yakınlar sayılmaz.
+   İkinci renk ana renkten yeterince farklı olan en sık renk (yoksa beyaz) */
+function logoColors(url) {
+    return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const size = 24;
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                ctx.drawImage(img, 0, 0, size, size);
+                const data = ctx.getImageData(0, 0, size, size).data;
+                const counts = new Map();
+                for (let i = 0; i < data.length; i += 4) {
+                    const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
+                    if (a < 200 || r > 235 && g > 235 && b > 235)
+                        continue;
+                    const key = (r >> 5) + ',' + (g >> 5) + ',' + (b >> 5);
+                    const c = counts.get(key) || { n: 0, r: 0, g: 0, b: 0 };
+                    c.n++; c.r += r; c.g += g; c.b += b;
+                    counts.set(key, c);
+                }
+                const list = [...counts.values()].sort((x, y) => y.n - x.n)
+                    .map(c => [Math.round(c.r / c.n), Math.round(c.g / c.n), Math.round(c.b / c.n)]);
+                if (!list.length)
+                    return resolve(null);
+                const far = (x, y) => Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) + Math.abs(x[2] - y[2]) > 150;
+                const main = list[0];
+                const second = list.find(c => far(c, main)) || [255, 255, 255];
+                const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+                resolve([hex(main), hex(second)]);
+            } catch (e) {
+                resolve(null);
+            }
+        };
+        img.onerror = () => resolve(null);
+        img.src = url;
+    });
+}
+
+/* Rengin açıklığı (0 koyu – 1 açık): yazı beyaz mı koyu mu */
+function colorLight(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255;
+}
+
+function renderTeamHero(team) {
+    const hero = document.getElementById('teamHero');
+    teamBox.classList.toggle('has-hero', !!team);
+    hero.textContent = '';
+    if (!team)
+        return;
+
+    const box = document.createElement('div');
+    box.className = 'team-hero';
+    box.innerHTML = '<div class="th-bars"><i></i><i></i><i></i><i></i></div><div class="th-main"><span class="th-bar"></span><b></b></div>';
+    const url = team.id ? logoUrl('t', team.id, 128) : null;
+    let mark;
+    if (url) {
+        mark = document.createElement('img');
+        mark.alt = '';
+        mark.src = url;
+    } else {
+        mark = teamMark(team);
+    }
+    mark.classList.add('th-logo');
+    box.querySelector('.th-main').prepend(mark);
+    box.querySelector('b').textContent = team.name;
+    hero.appendChild(box);
+
+    const paint = colors => {
+        const [main, second] = colors || ['#1d2340', '#ffffff'];
+        box.style.setProperty('--c1', main);
+        box.style.setProperty('--c2', second);
+        box.style.setProperty('--tx', colorLight(main) > .6 ? '#1d2340' : '#ffffff');
+    };
+    paint(teamColors.get(team.id));
+    if (url && !teamColors.has(team.id))
+        logoColors(url).then(colors => {
+            if (!colors)
+                return;
+            teamColors.set(team.id, colors);
+            paint(colors);
+        });
+}
+
 function drawTeam(team) {
     const open = openSeasonBox(team.name);
     if (!teamIndex)
@@ -11534,6 +11700,8 @@ function instant(el, fn) {
 function drawPage(entry) {
     if (entry.kind === 'match')
         return showDetail(entry.id, entry.tab);
+
+    renderTeamHero(entry.kind === 'team' ? entry.team : null);
 
     const sheet = document.getElementById('teamSheet');
     const body = document.getElementById('teamBody');
