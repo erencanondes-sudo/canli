@@ -32,7 +32,10 @@ const GUN = 864e5;
 const gunAdi = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: A.SAAT_DILIMI });
 const macGunu = ts => gunAdi(ts * 1000 - A.GUN_KAYMA * 3600000);
 
-/* sezonlar.txt: "lig sezon açıklama" ("203 2026-2027 Süper Lig"); # ile başlayan satır açıklama */
+/*
+ * sezonlar.txt: "lig sezon açıklama" ("203 2026-2027 Süper Lig"); # ile başlayan satır açıklama.
+ * Sezon yerine "güncel": ligin API'deki güncel sezonu (index.js her gün öğrenir; sezon değişince yenisi de eklenir)
+ */
 function dosyaOku() {
     const liste = [];
     let metin = '';
@@ -42,8 +45,14 @@ function dosyaOku() {
         return liste;
     }
     for (const satir of metin.split('\n')) {
+        if (satir.trim().startsWith('#')) continue;
+        const g = /^\s*(\d+)\s+güncel\s*(.*)$/i.exec(satir);
+        if (g) {
+            liste.push({ lig: Number(g[1]), guncel: true, ad: g[2].trim() });
+            continue;
+        }
         const m = /^\s*(\d+)\s+(\d{4})(?:-(\d{4}))?\s*(.*)$/.exec(satir);
-        if (!m || satir.trim().startsWith('#')) continue;
+        if (!m) continue;
         liste.push({ lig: Number(m[1]), yil: Number(m[2]), sezon: m[2] + (m[3] ? '-' + m[3] : ''), ad: m[4].trim() });
     }
     return liste;
@@ -54,19 +63,28 @@ const takimlar = new Map();   /* takım no → ad (sezon listelerinde görülen)
 let durum = null;             /* R2 sezon/durum.json */
 let dizin = null;             /* R2 sezon/takimlar.json */
 let hazir = null;
+let guncelListe = [];         /* "güncel" satırları: { lig, ad } (sezonu bilinince sezonlar'a eklenir) */
+
+/* Sezonu takip listesine ekler (zaten varsa dokunmaz) */
+function sezonEkle(s) {
+    const anahtar = s.lig + '-' + s.yil;
+    if (sezonlar.has(anahtar)) return false;
+    sezonlar.set(anahtar, { ...s, satirlar: null, yazilan: null, liste: 0 });
+    const d = durum.sezonlar[anahtar] || {};
+    durum.sezonlar[anahtar] = { lig: s.lig, sezon: s.sezon, ad: s.ad, durum: d.durum || 'bekliyor', mac: d.mac || 0,
+        biten: d.biten || 0, icerik_yazilan: d.icerik_yazilan || 0, icerigi_eksik: d.icerigi_eksik || 0,
+        son_liste: d.son_liste || null, hata: null };
+    return true;
+}
 
 async function hazirla() {
     durum = await depo.oku('sezon/durum.json') || { sezonlar: {} };
     dizin = await depo.oku('sezon/takimlar.json') || {};
-    for (const s of dosyaOku()) {
-        const anahtar = s.lig + '-' + s.yil;
-        sezonlar.set(anahtar, { ...s, satirlar: null, yazilan: null, liste: 0 });
-        const d = durum.sezonlar[anahtar] || {};
-        durum.sezonlar[anahtar] = { lig: s.lig, sezon: s.sezon, ad: s.ad, durum: d.durum || 'bekliyor', mac: d.mac || 0,
-            biten: d.biten || 0, icerik_yazilan: d.icerik_yazilan || 0, icerigi_eksik: d.icerigi_eksik || 0,
-            son_liste: d.son_liste || null, hata: null };
-    }
-    console.log('Sezonlar: ' + ([...sezonlar.values()].map(s => s.lig + ' ' + s.sezon).join(', ') || 'yok'));
+    const liste = dosyaOku();
+    liste.filter(s => !s.guncel).forEach(sezonEkle);
+    guncelListe = liste.filter(s => s.guncel);
+    console.log('Sezonlar: ' + ([...sezonlar.values()].map(s => s.lig + ' ' + s.sezon).join(', ') || 'yok') +
+        (guncelListe.length ? '; güncel: ' + guncelListe.map(s => s.lig).join(', ') : ''));
 }
 
 function durumYaz() {
@@ -158,14 +176,26 @@ async function sezonAdim(s) {
     return false;
 }
 
-/* Her turda çağrılır (index.js): en fazla SEZON_TUR_ISTEK iş */
-async function adim() {
+/*
+ * Her turda çağrılır (index.js): en fazla SEZON_TUR_ISTEK iş. guncelSezon(lig): ligin güncel sezonu { yil, sezon }
+ * ("2026-2027" ya da takvim yılıyla oynayan ligde "2026"; bilinmiyorsa null)
+ */
+async function adim(guncelSezon) {
     if (!hazir) hazir = hazirla().catch(e => { hazir = null; throw e; });
     await hazir;
-    if (!sezonlar.size || api.yedekte()) return;
+
+    let degisti = false;
+    for (const g of guncelListe) {
+        const sezon = guncelSezon(g.lig);
+        if (sezon && sezonEkle({ lig: g.lig, yil: sezon.yil, sezon: sezon.sezon, ad: g.ad })) degisti = true;
+    }
+
+    if (!sezonlar.size || api.yedekte()) {
+        if (degisti) durumYaz();
+        return;
+    }
 
     let yapilan = 0;
-    let degisti = false;
     for (const s of sezonlar.values()) {
         while (yapilan < A.SEZON_TUR_ISTEK) {
             try {

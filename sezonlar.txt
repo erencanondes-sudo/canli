@@ -1,5 +1,6 @@
 # SEZONLAR: maçları ve maç içerikleri R2'ye kaydedilecek lig sezonları (sunucu/sezon.js, sunucu/VERITABANI.md → "Sezonlar").
 # Her satır: lig no, sezon, açıklama. İki yıllık sezon "2026-2027", tek yıllık (Brezilya, MLS...) "2026".
+# Sezon yerine "güncel": ligin API'deki güncel sezonu (sunucu her gün öğrenir; yeni sezon başlayınca o da eklenir, eskisi kalır).
 # Lig numaraları: sunucu/ayarlar.js → LIGLER.
 # Satır ekleyince sunucuda:  cd /opt/canli && sudo git pull && sudo systemctl restart canli
 # İlerleme: https://deneme.co.uk/veri/sezon/durum.json
@@ -48,3 +49,85 @@
 140 2026-2027 La Liga
 141 2026-2027 Segunda División
 204 2026-2027 1. Lig
+
+# Bizdeki bütün lig ve kupaların güncel sezonu (hazırlık maçları hariç)
+1 güncel Dünya Kupası (Millî)
+4 güncel Avrupa Şampiyonası (Millî)
+5 güncel Uluslar Ligi (Millî)
+32 güncel DK Elemeleri - Avrupa (Millî)
+960 güncel Avrupa Şampiyonası Elemeleri (Millî)
+6 güncel Afrika Uluslar Kupası (Millî)
+7 güncel Asya Kupası (Millî)
+9 güncel Copa América (Millî)
+22 güncel Gold Cup (Millî)
+29 güncel DK Elemeleri - Afrika (Millî)
+30 güncel DK Elemeleri - Asya (Millî)
+31 güncel DK Elemeleri - CONCACAF (Millî)
+33 güncel DK Elemeleri - Okyanusya (Millî)
+34 güncel DK Elemeleri - Güney Amerika (Millî)
+37 güncel DK Elemeleri - Play-off (Millî)
+88 güncel Eredivisie (Hollanda)
+144 güncel Pro League (Belçika)
+197 güncel Super League (Yunanistan)
+179 güncel Premiership (İskoçya)
+207 güncel Super League (İsviçre)
+119 güncel Superliga (Danimarka)
+103 güncel Eliteserien (Norveç)
+113 güncel Allsvenskan (İsveç)
+283 güncel Liga I (Romanya)
+218 güncel Bundesliga (Avusturya)
+244 güncel Veikkausliiga (Finlandiya)
+71 güncel Série A (Brezilya)
+128 güncel Liga Profesional (Arjantin)
+253 güncel MLS (ABD)
+307 güncel Saudi Pro League (Suudi Arabistan)
+305 güncel Stars League (Katar)
+106 güncel Ekstraklasa (Polonya)
+286 güncel Super Liga (Sırbistan)
+333 güncel Premier League (Ukrayna)
+345 güncel Czech Liga (Çekya)
+188 güncel A-League (Avustralya)
+332 güncel Super Liga (Slovakya)
+169 güncel Super League (Çin)
+419 güncel Premyer Liqa (Azerbaycan)
+89 güncel Eerste Divisie (Hollanda)
+145 güncel Challenger Pro League (Belçika)
+494 güncel Super League 2 (Yunanistan)
+180 güncel Championship (İskoçya)
+208 güncel Challenge League (İsviçre)
+120 güncel 1. Division (Danimarka)
+104 güncel OBOS-ligaen (Norveç)
+114 güncel Superettan (İsveç)
+435 güncel Primera RFEF 1 (İspanya)
+436 güncel Primera RFEF 2 (İspanya)
+205 güncel 2. Lig (Türkiye)
+41 güncel League One (İngiltere)
+42 güncel League Two (İngiltere)
+63 güncel National (Fransa)
+138 güncel Serie C - A (İtalya)
+942 güncel Serie C - B (İtalya)
+943 güncel Serie C - C (İtalya)
+80 güncel 3. Liga (Almanya)
+143 güncel Kral Kupası (İspanya)
+556 güncel İspanya Süper Kupası
+551 güncel Türkiye Süper Kupası
+45 güncel FA Cup (İngiltere)
+48 güncel EFL Cup (İngiltere)
+528 güncel Community Shield (İngiltere)
+66 güncel Fransa Kupası
+526 güncel Fransa Süper Kupası
+137 güncel İtalya Kupası
+547 güncel İtalya Süper Kupası
+81 güncel DFB Pokal (Almanya)
+529 güncel Almanya Süper Kupası
+90 güncel Hollanda Kupası
+543 güncel Hollanda Süper Kupası
+147 güncel Belçika Kupası
+519 güncel Belçika Süper Kupası
+199 güncel Yunanistan Kupası
+181 güncel İskoçya Kupası
+185 güncel İskoçya Lig Kupası
+209 güncel İsviçre Kupası
+121 güncel Danimarka Kupası
+105 güncel Norveç Kupası
+115 güncel İsveç Kupası

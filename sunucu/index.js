@@ -46,6 +46,7 @@ const LIG_SIRA = new Map(LIG_NO.map((no, i) => [no, i]));
 const detayli = new Map(LIG_NO.map(no => [no, true]));   /* lig → kadro / istatistik veriyor mu */
 const kupa = new Set();      /* türü kupa olan ligler (API'nin lig bilgisinden; puan sekmesinde eşleşmeler) */
 const ligSezon = new Map();  /* lig → API'nin güncel sezonu (takım dosyasının adındaki sezon; site maç öncesi istatistikte) */
+const ligSezonAdi = new Map(); /* lig → güncel sezonun adı: "2026-2027" ya da takvim yılıyla oynayan ligde "2026" (sezonlar.txt'deki "güncel") */
 
 /*
  * Takip edilen maçlar: no → { f, gun, gun2 (sabah maçının kendi takvim günü), devre { kod, bas }, olaylar, apiOlaylar, bitis, sonHal,
@@ -249,7 +250,11 @@ async function kapsamCek() {
         const r = await api.istek('/leagues?id=' + no + '&current=true');
         const kapsam = r[0] && r[0].seasons[0] && r[0].seasons[0].coverage.fixtures;
         if (kapsam) detayli.set(no, !!(kapsam.lineups || kapsam.statistics_fixtures));
-        if (r[0] && r[0].seasons[0]) ligSezon.set(no, r[0].seasons[0].year);
+        if (r[0] && r[0].seasons[0]) {
+            const s = r[0].seasons[0];
+            ligSezon.set(no, s.year);
+            ligSezonAdi.set(no, String(s.start).slice(0, 4) !== String(s.end).slice(0, 4) ? s.year + '-' + (s.year + 1) : String(s.year));
+        }
         if (r[0] && r[0].league.type === 'Cup') kupa.add(no);
         /* Lig numarasının doğruluğunu kontrol için API'deki adı */
         console.log('Lig ' + no + ': ' + (r[0] ? r[0].league.name + ' (' + r[0].country.name + ')' : 'BULUNAMADI') +
@@ -769,7 +774,7 @@ async function tur() {
         if (ileri.every(gun => hazir.includes(gun)))
             oran.kontrol(maclar, ileri, bugun);
 
-        await sezon.adim();
+        await sezon.adim(lig => ligSezon.has(lig) ? { yil: ligSezon.get(lig), sezon: ligSezonAdi.get(lig) } : null);
         takim.doldur(sezon.devamEdenler());
         if (takimHali) logo.adim(Object.keys(takimHali.t));
         await puan.adim(new Map([...maclar.values()].map(k => [k.f.league.id, { sezon: k.f.league.season, kupa: kupa.has(k.f.league.id) }])));

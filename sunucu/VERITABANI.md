@@ -117,7 +117,7 @@ Kod: `sunucu/puan.js`. `ayarlar.js` → `LIGLER`'deki bütün ligler. Her çeki�
 
 ## Sezonlar
 
-Depodaki `sezonlar.txt`'de yazan lig sezonlarının bütün maçları ve oynanmış maçların içeriği R2'ye kaydedilir (`sunucu/sezon.js`). Satır biçimi: `203 2026-2027 Süper Lig` (lig no, sezon, açıklama; tek yıllık sezon `2026`). Sunucu dosyayı yalnızca açılırken okur: satır ekleyince `cd /opt/canli && sudo git pull && sudo systemctl restart canli`. Satır silinince kaydedilmiş dosyalar silinmez.
+Depodaki `sezonlar.txt`'de yazan lig sezonlarının bütün maçları ve oynanmış maçların içeriği R2'ye kaydedilir (`sunucu/sezon.js`). Satır biçimi: `203 2026-2027 Süper Lig` (lig no, sezon, açıklama; tek yıllık sezon `2026`) ya da sezon yerine `güncel` (`88 güncel Eredivisie`): ligin API'deki güncel sezonu (sunucu ligleri günde bir kontrol ederken öğrenir; adı başlangıç ve bitiş yılı farklıysa `2026-2027`, değilse `2026`); yeni sezon başlayınca o da eklenir, eskisi takipte kalır (bitince `tamam`). Sunucu dosyayı yalnızca açılırken okur: satır ekleyince `cd /opt/canli && sudo git pull && sudo systemctl restart canli`. Satır silinince kaydedilmiş dosyalar silinmez.
 
 - Sunucu her turda en fazla `SEZON_TUR_ISTEK` (ayarlar.js) API isteğiyle çalışır; API hakkı azalınca durur. Önce sezonun maç listesi (1 istek), sonra oynanmış maçların içeriği 20'şerli gruplar halinde (`mac/{no}.json`, canlı maçlarla aynı biçim).
 - Sezonlar dosyadaki sırayla işlenir; yeni satırlar sona eklenir. Bitmiş sezon (ve bitiş yılı geçmişte kalan sezon, ör. 2000-2001) bir kez doldurulur (`tamam`), bir daha dokunulmaz. Devam eden sezonun listesi günde bir yenilenir, yeni biten maçların içeriği çekilir; canlı takip edilen maç bitince satırı sezon dosyasında hemen güncellenir.
