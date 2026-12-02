@@ -6241,12 +6241,12 @@ body.has-layer .ac-kapa svg {
     transform: rotate(-40deg);
 }
 
-/* İçindeki sayı (2, 3...) 2 birim küçük; kartın boyu önceki gibi (yazı 2 birim küçüldüğü için ölçülere eklenir) */
+/* Kart ilk hâlinden 1 birim büyük, içindeki sayı (2, 3...) 2 birim küçük. Kart yeri (.red-slot) aynı genişlikte: logolar kaymaz */
 .score-team .score-red,
 .lc-main .score-red {
     flex: none;
-    min-width: calc(.6em + .075rem);
-    height: calc(.82em + .1025rem);
+    min-width: calc(.6em + .1375rem);
+    height: calc(.82em + .165rem);
     padding: 0 calc(.12em + .015rem);
     border-radius: .12em;
     background: #d93025;
@@ -6254,7 +6254,7 @@ body.has-layer .ac-kapa svg {
     font-style: normal;
     font-size: calc(.8em - .125rem);
     font-weight: 700;
-    line-height: calc(.82em + .1025rem);
+    line-height: calc(.82em + .165rem);
     text-align: center;
 }
 
