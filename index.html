@@ -6258,15 +6258,16 @@ body.has-layer .ac-kapa svg {
     text-align: center;
 }
 
-/* Kırmızı kart 1 birim dışa (logodan uzak); kaydırma yerleşimi değiştirmez, logo ve ad yerinde kalır */
-.score-team.home .score-red,
-.lc-main > .red-slot:first-child .score-red {
-    transform: translateX(-.0625rem);
+/* Kart yerindekiler (kırmızı kart, kırmızı nokta, gol topu) aynı yerde, 2 birim dışa (logodan uzak);
+   kaydırma yerleşimi değiştirmez, logo ve ad yerinde kalır */
+.score-team.home > .red-slot,
+.lc-main > .red-slot:first-child {
+    transform: translateX(-.125rem);
 }
 
-.score-team.away .score-red,
-.lc-main > .red-slot:last-child .score-red {
-    transform: translateX(.0625rem);
+.score-team.away > .red-slot,
+.lc-main > .red-slot:last-child {
+    transform: translateX(.125rem);
 }
 
 /* Takım logosu (ya da logo yoksa küçük arma): satırın yazısı kadar, adın hemen dış yanında */
