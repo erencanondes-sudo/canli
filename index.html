@@ -10324,8 +10324,11 @@ document.querySelectorAll('.sport-btn').forEach(button => {
     });
 });
 
-/* Deneme görünümü (maç satırı): açılışta 1; Canlı Skor listesinin altındaki 1–6 düğmesiyle değişir */
+/* Deneme görünümü (maç satırı): son seçilen (ilk açılışta 1); Canlı Skor listesinin altındaki 1–6 düğmesiyle değişir */
+const TRIAL_VIEW_KEY = 'canliGorunum';
+
 function setTrialView(view) {
+    writeJSON(TRIAL_VIEW_KEY, view);
     document.body.classList.toggle('rows-in', view === 2 || view === 4);
     document.body.classList.toggle('score-bg', view <= 2 || view === 5);
     document.body.classList.toggle('no-logo', view >= 5);
@@ -10341,7 +10344,8 @@ function setTrialView(view) {
         b.addEventListener('click', () => setTrialView(view));
         box.appendChild(b);
     });
-    setTrialView(1);
+    const saved = readJSON(TRIAL_VIEW_KEY, 1);
+    setTrialView(saved >= 1 && saved <= 6 ? saved : 1);
 })();
 
 function renderLive() {
