@@ -1770,9 +1770,12 @@ button {
 
 /*
  * DENEME GÖRÜNÜMLERİ (maç satırı; açılışta 1, liste altındaki düğmelerle değişir):
- *   1 logolar dışta + skor zeminli, 2 logolar içte + skor zeminli, 3 logolar dışta, 4 logolar içte.
+ *   1 logolar dışta + skor zeminli, 2 logolar içte + skor zeminli, 3 logolar dışta, 4 logolar içte,
+ *   5 logosuz + skor zeminli, 6 logosuz. body.no-logo: maç satırında takım logosu yok.
  * body.rows-in: logolar skorun yanında (ad logonun dış yanında, kart yeri en dışta). body.score-bg: skorun arkası açık mavi kutu (çerçevesiz).
  */
+body.no-logo .score-team > .tlogo { display: none; }
+
 body.rows-in .score-team.home > .red-slot { order: 0; }
 body.rows-in .score-team.home > span:not(.tlogo) { order: 1; }
 body.rows-in .score-team.home > .tlogo { order: 2; }
@@ -10321,15 +10324,16 @@ document.querySelectorAll('.sport-btn').forEach(button => {
     });
 });
 
-/* Deneme görünümü (maç satırı): açılışta 1; Canlı Skor listesinin altındaki 1–4 düğmesiyle değişir */
+/* Deneme görünümü (maç satırı): açılışta 1; Canlı Skor listesinin altındaki 1–6 düğmesiyle değişir */
 function setTrialView(view) {
     document.body.classList.toggle('rows-in', view === 2 || view === 4);
-    document.body.classList.toggle('score-bg', view <= 2);
+    document.body.classList.toggle('score-bg', view <= 2 || view === 5);
+    document.body.classList.toggle('no-logo', view >= 5);
     document.querySelectorAll('#trialView button').forEach(b => b.classList.toggle('on', Number(b.dataset.view) === view));
 }
 (() => {
     const box = document.getElementById('trialView');
-    [[1, 'Dışta, zeminli'], [2, 'İçte, zeminli'], [3, 'Dışta, zeminsiz'], [4, 'İçte, zeminsiz']].forEach(([view, text]) => {
+    [[1, 'Dışta, zeminli'], [2, 'İçte, zeminli'], [3, 'Dışta, zeminsiz'], [4, 'İçte, zeminsiz'], [5, 'Logosuz, zeminli'], [6, 'Logosuz, zeminsiz']].forEach(([view, text]) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.dataset.view = view;
