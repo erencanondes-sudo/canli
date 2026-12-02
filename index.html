@@ -3511,73 +3511,159 @@ body.has-layer .ac-kapa svg {
     color: #1d2340;
 }
 
-/* Maç başlamadı: panelin ortasında geri sayım, başlık, açıklama, maç bilgisi */
+/* Maç başlamadı: üstte lig logosu ve adı, kabartmalı geri sayım kartı, altında simgeli maç bilgisi kutuları */
 .sum-panel.sum-wait {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    padding-top: 1.5rem;
-    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
-    text-align: center;
     color: #1d2340;
 }
 
-.cd-label {
-    font-size: .6875rem;
+.wt-league {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5em;
+    font-size: .8125rem;
+    font-weight: 700;
+}
+
+.wt-logo {
+    width: 1.75rem;
+    height: 1.75rem;
+    object-fit: contain;
+}
+
+.wt-card,
+.wt-tile {
+    background: #f4f5f7;
+    box-shadow: .25rem .25rem .625rem #d8dce4, -.25rem -.25rem .625rem white;
+}
+
+.wt-card {
+    margin-top: .625rem;
+    padding: .75rem .625rem .625rem;
+    border-radius: 1rem;
+    text-align: center;
+}
+
+.sum-wait svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.wt-head {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .375em;
+    font-size: .75rem;
     font-weight: 800;
-    letter-spacing: .08em;
-    color: #6b7386;
+    letter-spacing: .06em;
+}
+
+.wt-head svg {
+    width: 1.4em;
+    height: 1.4em;
 }
 
 .cd {
     display: flex;
-    gap: .5rem;
-    margin-top: .5rem;
+    align-items: center;
+    justify-content: center;
+    gap: .375rem;
+    margin-top: .625rem;
+}
+
+.cd div,
+.wt-icon {
+    background: linear-gradient(180deg, #26305a, #1d2340);
+    color: white;
 }
 
 .cd div {
-    width: 4.1rem;
-    padding: .55rem 0;
+    width: 4.4rem;
+    padding: .45rem 0;
     border-radius: .75rem;
-    background: linear-gradient(180deg, #26305a, #1d2340);
-    box-shadow: 0 .25rem .75rem rgba(29, 35, 64, .25);
-    color: white;
+    box-shadow: 0 .25rem .625rem rgba(29, 35, 64, .25);
 }
 
 .cd b {
     display: block;
-    font-size: 1.5625rem;
-    font-weight: 850;
+    font-size: 1.625rem;
+    font-weight: 800;
+    line-height: 1.1;
 }
 
 .cd small {
     font-size: .625rem;
     font-weight: 700;
-    letter-spacing: .03em;
+    letter-spacing: .04em;
     color: #aab4d6;
 }
 
-.sum-wait h3 {
-    margin: 1.4rem 0 0;
-    font-size: 1.1875rem;
-    font-weight: 800;
+/* Kutular arası iki nokta (alttaki gölge) */
+.cd i {
+    width: .25rem;
+    height: .25rem;
+    border-radius: 50%;
+    background: #1d2340;
+    box-shadow: 0 .5rem #1d2340;
+    transform: translateY(-.25rem);
 }
 
-.sum-wait hr {
-    width: 60%;
-    height: .125rem;
-    margin: .5rem auto .75rem;
-    border: 0;
-    background: linear-gradient(90deg, transparent, #2f6cf0, transparent);
-}
-
-.sum-wait p {
-    max-width: 20em;
-    margin: 0;
-    font-size: .8125rem;
-    line-height: 1.5;
+.wt-when {
+    margin-top: .5rem;
+    font-size: .6875rem;
     color: #6b7386;
+}
+
+.wt-tiles {
+    display: grid;
+    gap: .5rem;
+    margin-top: .75rem;
+}
+
+.wt-tile {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: .875rem;
+    text-align: center;
+}
+
+.wt-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.5rem;
+}
+
+.wt-icon svg {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.wt-label {
+    margin: .45rem .75rem 0;
+    padding-bottom: .35rem;
+    border-bottom: .0625rem solid #e1e5ec;
+    font-size: .625rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    color: #6b7386;
+}
+
+.wt-value {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: .45rem .3rem .6rem;
+    font-size: .75rem;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
 }
 
 /* Maç öncesi özet: geri sayımın altında beyaz kartlar */
@@ -3610,18 +3696,6 @@ body.has-layer .ac-kapa svg {
     font-weight: 800;
     letter-spacing: .06em;
     color: #6b7386;
-}
-
-.pre-info {
-    display: grid;
-    grid-template-columns: 4.5em 1fr;
-    gap: .5em;
-    padding: .3em 0;
-    border-top: 1px solid #eef0f4;
-}
-
-.pre-label {
-    color: #8a8f9c;
 }
 
 .pre-st {
@@ -15386,14 +15460,27 @@ function renderTies(box, data, match) {
 /* Maç başlamadı ekranındaki geri sayım (her yeniden çizimde eskisi durur) */
 let countdownTimer = null;
 
+/* Maç bilgisi ve geri sayım simgeleri (takvim, stat, konum, düdük) */
+const WAIT_ICONS = {
+    when: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>',
+    stat: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="10" rx="8.5" ry="3.2"/><path d="M3.5 10v5.5c0 1.8 3.8 3.2 8.5 3.2s8.5-1.4 8.5-3.2V10M8 18.2v-3.6M16 18.2v-3.6M12 18.7v-3.7M7 6.4V2.8l2.2.9L7 4.6M17 6.4V2.8l2.2.9-2.2.9"/></svg>',
+    city: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.8-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></svg>',
+    ref: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5a4.5 4.5 0 1 0 9 0h9v-4H9.5"/><path d="M9.5 8.5h-2A4.5 4.5 0 0 0 3 12.5"/><circle cx="7.5" cy="12.5" r="1.3"/><path d="M14 8.5v-2h3M15 3.5l1-1.5M18.5 4l1.5-1M12 3.3l-.4-1.6"/></svg>'
+};
+
 function renderWait(box, match) {
 
+    const league = match.league;
+    const logo = logoUrl('l', league.id, 64);
     box.className = 'sum-panel sum-wait';
-    box.innerHTML = '<div class="cd-label">MAÇIN BAŞLAMASINA</div>' +
-        '<div class="cd"><div><b></b><small>GÜN</small></div><div><b></b><small>SAAT</small></div><div><b></b><small>DAKİKA</small></div></div>' +
-        '<h3>Maç henüz başlamadı.</h3><hr><p></p>';
-    box.querySelector('p').textContent =
-        'Başlama saati ' + formatDate(match.date) + ' ' + formatTime(match.date) + '. Gol, kart ve değişiklikler maç başlayınca burada görünecek.';
+    box.innerHTML = '<div class="wt-league">' + (logo ? '<img class="wt-logo" alt="" decoding="async">' : league.flag) + '<span></span></div>' +
+        '<div class="wt-card"><div class="wt-head">' + WAIT_ICONS.when + 'MAÇIN BAŞLAMASINA</div>' +
+        '<div class="cd"><div><b></b><small>GÜN</small></div><i></i><div><b></b><small>SAAT</small></div><i></i><div><b></b><small>DAKİKA</small></div></div>' +
+        '<div class="wt-when"></div></div>';
+    if (logo)
+        box.querySelector('.wt-logo').src = logo;
+    box.querySelector('.wt-league span').textContent = league.country + ' · ' + league.name;
+    box.querySelector('.wt-when').textContent = formatDate(match.date) + ' · ' + formatTime(match.date);
 
     const digits = box.querySelectorAll('.cd b');
     const tick = () => {
@@ -15409,7 +15496,7 @@ function renderWait(box, match) {
 
 /*
  * MAÇ ÖNCESİ ÖZET (başlamamış maçta geri sayımın altında): maç bilgisi, R2 bilgi/{gün}.json'dan
- * ({ maç no: [stat, şehir, hakem, aralarındaki maçlar] }; sunucu/VERITABANI.md → "Maç bilgisi"). Bilgi yoksa gösterilmez.
+ * ({ maç no: [stat, şehir, hakem, aralarındaki maçlar] }; sunucu/VERITABANI.md → "Maç bilgisi"). Bilgisi olmayan kutu gösterilmez.
  */
 function preInfo(match) {
     const path = 'bilgi/' + match.day;
@@ -15421,22 +15508,21 @@ function renderPreSummary(box, match) {
     const { path, info } = preInfo(match);
     needPreFiles([path], match, 'summary');
 
-    const rows = info && [['Stat', info[0]], ['Şehir', info[1]], ['Hakem', info[2]]].filter(([, value]) => value);
-    if (!rows || !rows.length)
+    const tiles = info && [['stat', 'STAT', info[0]], ['city', 'ŞEHİR', info[1]], ['ref', 'HAKEM', info[2]]].filter(t => t[2]);
+    if (!tiles || !tiles.length)
         return;
 
-    const card = document.createElement('div');
-    card.className = 'pre-card';
-    card.innerHTML = '<div class="pre-title">MAÇ BİLGİSİ</div>';
-    rows.forEach(([label, value]) => {
-        const row = document.createElement('div');
-        row.className = 'pre-info';
-        row.innerHTML = '<span class="pre-label"></span><span></span>';
-        row.children[0].textContent = label;
-        row.children[1].textContent = value;
-        card.appendChild(row);
+    const grid = document.createElement('div');
+    grid.className = 'wt-tiles';
+    grid.style.gridTemplateColumns = 'repeat(' + tiles.length + ', minmax(0, 1fr))';
+    tiles.forEach(([icon, label, value]) => {
+        const tile = document.createElement('div');
+        tile.className = 'wt-tile';
+        tile.innerHTML = '<div class="wt-icon">' + WAIT_ICONS[icon] + '</div><div class="wt-label">' + label + '</div><div class="wt-value"></div>';
+        tile.lastChild.textContent = value;
+        grid.appendChild(tile);
     });
-    box.appendChild(card);
+    box.appendChild(grid);
 }
 
 /* Aralarındaki son 5 maç (İstatistik'in en altında): [başlama (sn), lig no, lig adı, ev, dep, ev gol, dep gol, durum?] */
