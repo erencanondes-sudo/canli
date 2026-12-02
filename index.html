@@ -1822,6 +1822,11 @@ body.score-bg .score-mid {
     background: #f7f8fa;
 }
 
+/* Zemin rengi düğmesi "Mavi": aynı açıklıkta mavi */
+body.score-bg.bg-blue .score-mid {
+    background: #f6f9ff;
+}
+
 /* Canlı maçta aynı tonda kırmızı */
 body.score-bg .score-mid.live {
     background: #fff6f6;
@@ -10327,12 +10332,21 @@ document.querySelectorAll('.sport-btn').forEach(button => {
 /* Deneme görünümü (maç satırı): son seçilen (ilk açılışta 1); Canlı Skor listesinin altındaki 1–6 düğmesiyle değişir */
 const TRIAL_VIEW_KEY = 'canliGorunum';
 
+const TRIAL_BG_KEY = 'canliZemin';
+
+/* Skor zemini rengi (zeminli görünümlerde): 'gri' ya da 'mavi' */
+function setTrialBg(bg) {
+    writeJSON(TRIAL_BG_KEY, bg);
+    document.body.classList.toggle('bg-blue', bg === 'mavi');
+    document.querySelectorAll('#trialView button[data-bg]').forEach(b => b.classList.toggle('on', b.dataset.bg === bg));
+}
+
 function setTrialView(view) {
     writeJSON(TRIAL_VIEW_KEY, view);
     document.body.classList.toggle('rows-in', view === 2 || view === 4);
     document.body.classList.toggle('score-bg', view <= 2 || view === 5);
     document.body.classList.toggle('no-logo', view >= 5);
-    document.querySelectorAll('#trialView button').forEach(b => b.classList.toggle('on', Number(b.dataset.view) === view));
+    document.querySelectorAll('#trialView button[data-view]').forEach(b => b.classList.toggle('on', Number(b.dataset.view) === view));
 }
 (() => {
     const box = document.getElementById('trialView');
@@ -10344,6 +10358,15 @@ function setTrialView(view) {
         b.addEventListener('click', () => setTrialView(view));
         box.appendChild(b);
     });
+    [['gri', 'Zemin gri'], ['mavi', 'Zemin mavi']].forEach(([bg, text]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.bg = bg;
+        b.textContent = text;
+        b.addEventListener('click', () => setTrialBg(bg));
+        box.appendChild(b);
+    });
+    setTrialBg(readJSON(TRIAL_BG_KEY, 'gri') === 'mavi' ? 'mavi' : 'gri');
     const saved = readJSON(TRIAL_VIEW_KEY, 1);
     setTrialView(saved >= 1 && saved <= 6 ? saved : 1);
 })();
