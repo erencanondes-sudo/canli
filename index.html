@@ -4118,7 +4118,7 @@ body.has-layer .ac-kapa svg {
  * Ev sahibi mavi, deplasman turuncu; G yeşil, B gri, M kırmızı.
  */
 .ps-top {
-    padding: .4em .6em .3em;
+    padding: .4em .6em 0;
 }
 
 .ps-seg {
@@ -4150,7 +4150,7 @@ body.has-layer .ac-kapa svg {
 .ps-legend {
     display: flex;
     justify-content: space-between;
-    padding: .3em .15em 0;
+    padding: .46875rem .15em 0;
     font-size: .625rem;
     font-weight: 800;
 }
@@ -4162,7 +4162,7 @@ body.has-layer .ac-kapa svg {
     display: flex;
     flex-direction: column;
     gap: .4em;
-    padding: .2em .6em 1em;
+    padding: .1875rem .6em 1em;
 }
 
 .ps-card {
@@ -16121,7 +16121,7 @@ function renderPreStats(match, box) {
     preResults(list, 'İY Taraf İstatistikleri', sums, 'iy', 'iyN');
 
     const avgPct = key => Math.round((prePct(sums[0][key], sums[0].n) + prePct(sums[1][key], sums[1].n)) / 2);
-    preBinary(list, 'Karşılıklı Gol (KG Var / Yok)', 'Ortak Var: %' + avgPct('kg'), sums, 'kg', 'Var', 'Yok');
+    preBinary(list, 'Karşılıklı Gol', 'Ortak Var: %' + avgPct('kg'), sums, 'kg', 'Var', 'Yok');
 
     const goalTotal = sum => sum.goals[0] === null ? null : sum.goals[0] + sum.goals[1];
     const totals = sums.map(goalTotal).filter(value => value !== null);
