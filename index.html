@@ -4166,7 +4166,7 @@ body.has-layer .ac-kapa svg {
 }
 
 .ps-card {
-    padding: .7em .6em .75em;
+    padding: .40625rem .6em .75em;
     border: 1px solid #e2e8f0;
     border-radius: .6rem;
     background: white;
@@ -4177,7 +4177,7 @@ body.has-layer .ac-kapa svg {
     justify-content: space-between;
     align-items: center;
     gap: .4em;
-    margin-bottom: .45em;
+    margin-bottom: .6rem;
     padding-bottom: .3em;
     border-bottom: 1px solid #f1f5f9;
     font-size: .78125rem;
@@ -4185,7 +4185,7 @@ body.has-layer .ac-kapa svg {
     color: #1d2340;
 }
 
-/* G / B / M, KG, 2,5 Üst / Alt kartlarında başlık altı ve ortadaki çizgi yok */
+/* G / B / M, kazanma farkı, KG, 2,5 Üst / Alt kartlarında başlık altı ve ortadaki çizgi yok */
 .ps-card.plain .ps-head {
     border-bottom: 0;
     padding-bottom: 0;
@@ -16002,7 +16002,7 @@ function preBinary(box, title, pill, sums, key, yes, no, extra) {
 
 /* Kazanma farkı */
 function preMargins(box, sums) {
-    const card = preCard(box, 'Kazanma Farkı (1 · 2 · 3+ Gol)');
+    const card = preCard(box, 'Kazanma Farkı (1 · 2 · 3+ Gol)', null, true);
     preSides(card, side => {
         const sum = sums[side];
         const el = document.createElement('div');
