@@ -3762,8 +3762,8 @@ body.has-layer .ac-kapa svg {
 .pre-h2h-meta {
     display: block;
     margin-bottom: .2em;
-    font-size: .6875rem;
-    color: #8a8f9c;
+    font-size: .5625rem;
+    color: #1d2340;
 }
 
 .pre-h2h-line {
@@ -4235,6 +4235,17 @@ body.has-layer .ac-kapa svg {
 .ps-bin small {
     font-weight: 600;
     opacity: .8;
+}
+
+/* G / B / M yazıları çubuktaki parçalarının ortasında (genişlikleri parçalarınki kadar) */
+.ps-wdl {
+    justify-content: flex-start;
+}
+
+.ps-wdl span {
+    flex: none;
+    display: flex;
+    justify-content: center;
 }
 
 .ps-wdl .w, .ps-bin .w { color: #15803d; }
@@ -15953,9 +15964,10 @@ function preResults(box, title, sums, key, totalKey) {
         const el = document.createElement('div');
         const line = document.createElement('div');
         line.className = 'ps-wdl';
-        [[g, 'G', 'w'], [b, 'B', 'd'], [m, 'M', 'l']].forEach(([n, letter, cls]) => {
+        [[g, 'G', gp, 'w'], [b, 'B', bp, 'd'], [m, 'M', mp, 'l']].forEach(([n, letter, pct, cls]) => {
             const span = document.createElement('span');
             span.className = cls;
+            span.style.width = pct + '%';
             span.textContent = n ? n + letter : '';
             line.appendChild(span);
         });
