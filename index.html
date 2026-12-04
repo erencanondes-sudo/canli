@@ -15810,7 +15810,8 @@ function renderHeadToHead(box, list) {
 
 /*
  * Momentum grafiği (maç içeriği momentum: [[dakika, uzatma, ev − dep puanı], ...]; sunucu/VERITABANI.md → "Maç içeriği").
- * Her parçaya bir öncekinin yarısı eklenir (baskı yavaş söner), en büyüğü tam boy. Uzatma dakikaları devre sonunda gri alan;
+ * Her parçaya bir öncekinin yarısı eklenir (baskı yavaş söner), en büyüğü tam boy. Uzatma dakikaları devre sonunda gri alan,
+ * iki yarı arasında küçük boşluk (GAP dakika);
  * goller (iptal olmayan) çubukların üstünde / altında top. En az 2 parça yoksa çizilmez.
  */
 function momentumChart(match) {
@@ -15823,9 +15824,10 @@ function momentumChart(match) {
     const h1 = Math.max(extraOf(45), ...goals.filter(g => g.minute === 45).map(g => g.extra || 0));
     const h2 = Math.max(extraOf(90), ...goals.filter(g => g.minute === 90).map(g => g.extra || 0));
     const end = Math.max(90, ...parts.map(p => p[0])) > 90 ? 120 : 90;
+    const GAP = 2;
     const pos = (minute, extra) => minute <= 45 ? minute + (minute === 45 ? Math.min(extra || 0, h1) : 0) :
-        minute <= 90 ? minute + h1 + (minute === 90 ? Math.min(extra || 0, h2) : 0) : minute + h1 + h2;
-    const total = end + h1 + h2;
+        minute <= 90 ? minute + h1 + GAP + (minute === 90 ? Math.min(extra || 0, h2) : 0) : minute + h1 + h2 + GAP;
+    const total = end + h1 + h2 + GAP;
 
     const W = 300, TOP = 6, MID = 36, H = 28;
     const x = v => 14 + v / total * (W - 18);
@@ -15835,10 +15837,9 @@ function momentumChart(match) {
 
     let svg = '';
     /* Uzatma alanları ve dakika çizgileri */
-    [[45, h1], [90 + h1, h2]].forEach(([at, width]) => {
+    [[45, h1], [90 + h1 + GAP, h2]].forEach(([at, width]) => {
         if (width)
-            svg += '<rect x="' + x(at) + '" y="' + TOP + '" width="' + (x(at + width) - x(at)) + '" height="' + H * 2 + '" fill="#f1f2f5"/>' +
-                '<text x="' + x(at + width) + '" y="' + (TOP + H * 2 + 9) + '" text-anchor="middle" font-size="7" fill="#9aa0b3">+' + width + '</text>';
+            svg += '<rect x="' + x(at) + '" y="' + TOP + '" width="' + (x(at + width) - x(at)) + '" height="' + H * 2 + '" fill="#f1f2f5"/>';
     });
     [15, 30, 45, 60, 75, 90].concat(end > 90 ? [105, 120] : []).forEach(m => {
         const at = x(pos(m, 0));
@@ -15851,6 +15852,9 @@ function momentumChart(match) {
     let from = Math.max(0, pos(parts[0][0], parts[0][1]) - 2);
     parts.forEach((p, i) => {
         const to = pos(p[0], p[1]);
+        /* İkinci yarının ilk parçası yarının başından (boşluğun üstüne çizilmez) */
+        if (p[0] > 45 && from < 45 + h1 + GAP)
+            from = Math.max(45 + h1 + GAP, to - 2);
         const v = values[i];
         const h = Math.abs(v) / max * (H - 2);
         const x1 = x(from) + .3;

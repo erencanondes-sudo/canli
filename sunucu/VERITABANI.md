@@ -330,7 +330,7 @@ Kadro ve istatistik veren liglerde maç öncesi ve canlıyken maçın gün odas�
 | `oyuncu` | Oyuncu istatistikleri `[{ "oyuncu adı": [değerler] }, { … }]` (ev sahibi, deplasman; yalnızca oynayan oyuncular; maç sırasında da değişir). Değerlerin sırası aşağıda "Oyuncu istatistiği sırası"; boş değer 0, sondaki 0'lar yazılmaz. API vermiyorsa `null`. Site: kadroda oyuncuya basınca açılan kart |
 | `olaylar` | Yalnızca maç bitince: maçın bütün olayları (Özet'teki biçimde) |
 | `oran` | Maçın oranları (aşağıda "Oranlar"); yoksa alan yok |
-| `momentum` | Canlı izlenen maçta `[[dakika, uzatma dakikası, ev − dep baskı puanı], ...]`, her API ayrıntısında (2 dk) bir parça; istatistik artışından hesaplanır (`sunucu/index.js` → `momentumAdim`). Yoksa alan yok. Site: Özet'in en üstünde grafik |
+| `momentum` | Canlı izlenen maçta `[[dakika, uzatma dakikası, ev − dep baskı puanı], ...]`, her API ayrıntısında (2 dk) bir parça; istatistik artışından hesaplanır (`sunucu/index.js` → `momentumAdim`: şut, korner, ofsayt, isabetli pas, Opta sayıları; topla oynama çok az). Yoksa alan yok. Site: Özet'in en üstünde grafik |
 
 ### İstatistik sırası
 

@@ -239,11 +239,12 @@ function icerik(k, f, bitti) {
 /*
  * MOMENTUM (maç içeriği momentum: [[dakika, uzatma dakikası, ev − dep puanı], ...]): canlı maçta her API ayrıntısında
  * (DETAY_ARALIK, 2 dk) istatistiğin bir öncekine göre artışından. Puan: isabetli şut 3, ceza sahası içi şut +1, isabetsiz şut 1,5,
- * engellenen şut 1, korner 1, ofsayt 0,3, topla oynama (oran − 50) ÷ 10; Opta liglerinde ceza sahasında topla buluşma 0,2,
+ * engellenen şut 1, korner 1, ofsayt 0,3, isabetli pas 0,02, topla oynama (oran − 50) ÷ 100 (çok az; oran maçın toplamı);
+ * Opta liglerinde ceza sahasında topla buluşma 0,2,
  * kaçırılan büyük şans 2, direkten dönen 1. Devre arasında, penaltılarda eklenmez. Yalnızca sunucunun belleğinde birikir
  * (sunucu yeniden açılırsa o maçınki baştan başlar); maç içeriğiyle yazılır. Site çizer (yumuşatma, ölçek).
  */
-const MOMENTUM = [[0, 3], [4, 1], [1, 1.5], [3, 1], [7, 1], [8, .3], [19, .2], [20, 2], [21, 1]];
+const MOMENTUM = [[0, 3], [4, 1], [1, 1.5], [3, 1], [7, 1], [8, .3], [14, .02], [19, .2], [20, 2], [21, 1]];
 
 function momentumAdim(k, f) {
     const ist = k.istatistik;
@@ -257,7 +258,7 @@ function momentumAdim(k, f) {
     const son = k.momentum && k.momentum[k.momentum.length - 1];
     if (son && son[0] * 100 + son[1] >= s.elapsed * 100 + ek) return;
     const puan = t => MOMENTUM.reduce((p, [i, w]) => p + Math.max(0, (ist[t][i] || 0) - (once[t][i] || 0)) * w, 0) +
-        (ist[t][9] != null ? (ist[t][9] - 50) / 10 : 0);
+        (ist[t][9] != null ? (ist[t][9] - 50) / 100 : 0);
     (k.momentum || (k.momentum = [])).push([s.elapsed, ek, Math.round((puan(0) - puan(1)) * 10) / 10]);
 }
 
