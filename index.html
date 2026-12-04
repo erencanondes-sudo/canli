@@ -15449,10 +15449,10 @@ function standingsTeam(id, text) {
 }
 
 /*
- * Grubun satırları (canlı hesaplı). Eklenen maçlar: oynananlar ve dosya yazıldığında henüz bitmemiş olanlar
- * (başlamasından 2 saat sonra dosya yazılmışsa sonuç dosyadadır).
+ * Grubun satırları (canlı hesaplı). Eklenen maçlar: sunucunun puan durumuna henüz geçmemiş dediği biten maçlar (missing),
+ * oynananlar ve dosya yazıldığında henüz bitmemiş olanlar (başlamasından 2 saat sonra dosya yazılmışsa ve eksik değilse sonuç dosyadadır).
  */
-function standingsRows(rows, league, written, mode, son5) {
+function standingsRows(rows, league, written, mode, son5, missing) {
 
     /*
      * Form: son 5 maç (sunucunun son5'i: [rakip, iç saha 1 / deplasman 0, attığı, yediği, başlama (sn)], en yeni sonda),
@@ -15483,22 +15483,38 @@ function standingsRows(rows, league, written, mode, son5) {
     });
     const byId = new Map(list.map(t => [t.id, t]));
     let changed = false;
+    const add = (t, f, g, live) => {
+        t.p++;
+        t.gf += f;
+        t.ga += g;
+        if (f > g) { t.w++; t.pts += 3; } else if (f === g) { t.d++; t.pts++; } else t.l++;
+        t.live = t.live || live;
+        changed = true;
+    };
+
+    /* Bitmiş ama API'nin puan durumuna henüz geçmemiş maçlar (sunucunun eksik'i: { takım: [[maç no, iç saha, attığı, yediği]] }) */
+    const counted = new Set();
+    Object.entries(missing || {}).forEach(([id, games]) => {
+        const t = byId.get(Number(id));
+        if (t)
+            games.forEach(([no, home, f, g]) => {
+                counted.add(String(no));
+                if (mode === 'all' || (mode === 'home') === !!home)
+                    add(t, f, g, false);
+            });
+    });
+
     MATCHES.forEach(m => {
-        if (m.league.id !== league || !m.score || !(m.status === 'live' || (m.status === 'done' && written < m.date.getTime() + 2 * 3600000)))
+        if (m.league.id !== league || !m.score || counted.has(String(m.id)) ||
+            !(m.status === 'live' || (m.status === 'done' && written < m.date.getTime() + 2 * 3600000)))
             return;
         const h = byId.get(m.home.id);
         const a = byId.get(m.away.id);
         if (!h || !a)
             return;
         /* İç saha tablosunda yalnızca ev sahibine, deplasman tablosunda yalnızca deplasmana eklenir */
-        [[h, m.score[0], m.score[1], 'home'], [a, m.score[1], m.score[0], 'away']].filter(x => mode === 'all' || x[3] === mode).forEach(([t, f, g]) => {
-            t.p++;
-            t.gf += f;
-            t.ga += g;
-            if (f > g) { t.w++; t.pts += 3; } else if (f === g) { t.d++; t.pts++; } else t.l++;
-            t.live = t.live || m.status === 'live';
-        });
-        changed = true;
+        [[h, m.score[0], m.score[1], 'home'], [a, m.score[1], m.score[0], 'away']].filter(x => mode === 'all' || x[3] === mode)
+            .forEach(([t, f, g]) => add(t, f, g, m.status === 'live'));
     });
     const sorted = changed || mode !== 'all';
     if (sorted)
@@ -15703,7 +15719,7 @@ function renderStandings(match) {
         }
 
         line(['#', 'Takım', 'O', 'G', 'B', 'M', 'A:Y', 'AV', 'P'], 'st-cols');
-        standingsRows(rows, match.league.id, data.g || 0, standingsMode).forEach(t => {
+        standingsRows(rows, match.league.id, data.g || 0, standingsMode, null, data.eksik).forEach(t => {
             const team = teamInfo(t.id);
             const name = standingsTeam(t.id, team.mid || team.name);
             if (t.live) {

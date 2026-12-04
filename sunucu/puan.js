@@ -5,9 +5,12 @@
  *   Dosya: { g: yazma anı (ms), sezon, cevap: API'nin puan durumu cevabı olduğu gibi (kullanılmayan alanlar da durur; kupada boş olabilir),
  *            eslesme?: [[maç no, tur kodu, başlama (sn), ev, dep, ev gol, dep gol, durum, ev penaltı, dep penaltı], ...],
  *            t?: { takım no: ad } (eşleşmelerdeki takımlar),
- *            son5: { takım no: [[rakip, iç saha 1 / deplasman 0, attığı, yediği, başlama (sn), maç no], ...] } (bitmiş son 5 maç, en yeni sonda) }
+ *            son5: { takım no: [[rakip, iç saha 1 / deplasman 0, attığı, yediği, başlama (sn), maç no], ...] } (bitmiş son 5 maç, en yeni sonda),
+ *            eksik?: { takım no: [[maç no, iç saha 1 / deplasman 0, attığı, yediği], ...] } (bitmiş ama API'nin puan durumuna henüz
+ *              geçmemiş lig maçları; site tabloya ekler) }
  *   Sezonun maç listesi (1 istek) her çekişte: son 5 maç; kupada ayrıca lig / grup aşaması dışındaki turlar (eşleşmeler).
- *   Ne zaman çekilir: ligde bir maç bitince PUAN_BEKLE sonra (art arda bitenler tek istek), ayrıca günde bir.
+ *   Ne zaman çekilir: ligde bir maç bitince PUAN_BEKLE sonra (art arda bitenler tek istek), ayrıca günde bir. API'nin puan durumu
+ *     biten maçı saatlerce geç alabilir: eksik maç varsa PUAN_EKSIK sonra yeniden (eksik kalmayana kadar).
  *     Sunucu açılınca dosyanın yazma anına bakılır (günlük çekiş yeniden başlamasın diye).
  *   Puan durumu ve eşleşmesi olmayan turnuvada dosya yazılmaz, günde bir yeniden denenir.
  *   Her turda en fazla PUAN_TUR_ISTEK istek; API hakkı azaldıysa hiç.
@@ -49,6 +52,29 @@ function sonBes(maclar) {
         });
     for (const no of Object.keys(son5)) son5[no] = son5[no].slice(-5);
     return son5;
+}
+
+/*
+ * Puan durumuna geçmemiş biten maçlar: tek tablolu ligde takımın bitmiş lig maçı (tur "Regular Season") sayısı puan durumundaki
+ * oynadığından fazlaysa en yeni fazlası (en fazla 3; fazlası sayım hatası sayılır). Yoksa null.
+ */
+function eksikler(cevap, maclar) {
+    const tablolar = ((cevap[0] || {}).league || {}).standings || [];
+    if (tablolar.length !== 1) return null;
+    const takimMaclari = {};
+    maclar.filter(f => BITTI.has(f.fixture.status.short) && f.goals.home !== null && /Regular Season/i.test(f.league.round || ''))
+        .sort((a, b) => a.fixture.timestamp - b.fixture.timestamp)
+        .forEach(f => {
+            (takimMaclari[f.teams.home.id] = takimMaclari[f.teams.home.id] || []).push([f.fixture.id, 1, f.goals.home, f.goals.away]);
+            (takimMaclari[f.teams.away.id] = takimMaclari[f.teams.away.id] || []).push([f.fixture.id, 0, f.goals.away, f.goals.home]);
+        });
+    const eksik = {};
+    for (const r of tablolar[0]) {
+        const liste = takimMaclari[r.team.id] || [];
+        const fark = liste.length - ((r.all || {}).played || 0);
+        if (fark > 0 && fark <= 3) eksik[r.team.id] = liste.slice(-fark);
+    }
+    return Object.keys(eksik).length ? eksik : null;
 }
 
 function eslesmeler(maclar) {
@@ -103,6 +129,11 @@ async function adim(gorulen) {
             const dosya = { g: simdi, sezon: l.sezon, cevap: await api.istek('/standings?league=' + lig + '&season=' + l.sezon) || [] };
             const maclar = await api.istek('/fixtures?league=' + lig + '&season=' + l.sezon + '&timezone=' + A.SAAT_DILIMI) || [];
             dosya.son5 = sonBes(maclar);
+            const eksik = eksikler(dosya.cevap, maclar);
+            if (eksik) {
+                dosya.eksik = eksik;
+                l.zaman = simdi + A.PUAN_EKSIK;
+            }
             if (l.kupa) Object.assign(dosya, eslesmeler(maclar));
             if (dosya.cevap.length || (dosya.eslesme && dosya.eslesme.length))
                 depo.yaz('puan/' + lig + '.json', JSON.stringify(dosya));
