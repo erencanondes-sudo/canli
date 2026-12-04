@@ -4312,9 +4312,10 @@ body.has-layer .ac-kapa svg {
     text-align: center;
 }
 
-/* Kutular yaklaşık %20 kısa (yalnızca iç boşluk azaldı, yazı aynı) */
+/* Kutular yaklaşık %20 kısa (yalnızca iç boşluk azaldı, yazı aynı); iki satır birbirine yakın */
 .ps-margins div {
     padding: .1rem .1em;
+    line-height: 1.05;
     border: 1px solid #e2e8f0;
     border-radius: .4rem;
     background: #f8fafc;
@@ -15962,8 +15963,8 @@ function preBar(parts) {
     return bar;
 }
 
-/* MS, İY: G / B / M (0 olan yazılmaz, yeri boş kalır); count: çubuğun altında toplam maç */
-function preResults(box, title, sums, key, totalKey, count) {
+/* MS, İY: G / B / M (0 olan yazılmaz, yeri boş kalır); çubuğun altında toplam maç */
+function preResults(box, title, sums, key, totalKey) {
     const card = preCard(box, title, null, true);
     preSides(card, side => {
         const sum = sums[side];
@@ -15981,12 +15982,10 @@ function preResults(box, title, sums, key, totalKey, count) {
             line.appendChild(span);
         });
         el.append(line, preBar([[gp, 'w'], [bp, 'd'], [mp, 'l']]));
-        if (count) {
-            const note = document.createElement('div');
-            note.className = 'ps-count';
-            note.textContent = '(Toplam ' + total + ' Maç)';
-            el.appendChild(note);
-        }
+        const note = document.createElement('div');
+        note.className = 'ps-count';
+        note.textContent = '(Toplam ' + total + ' Maç)';
+        el.appendChild(note);
         return el;
     });
 }
@@ -16131,7 +16130,7 @@ function renderPreStats(match, box) {
     list.className = 'ps-list';
     box.appendChild(list);
 
-    preResults(list, 'MS Taraf İstatistikleri', sums, 'ms', 'n', true);
+    preResults(list, 'MS Taraf İstatistikleri', sums, 'ms', 'n');
     preMargins(list, sums);
     preResults(list, 'İY Taraf İstatistikleri', sums, 'iy', 'iyN');
 
