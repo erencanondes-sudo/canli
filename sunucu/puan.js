@@ -89,7 +89,9 @@ async function adim(gorulen) {
             try {
                 const eski = await depo.oku('puan/' + lig + '.json');
                 /* Son 5 maçı olmayan (eski biçimdeki) dosya hemen yeniden çekilir */
-                if (eski && eski.sezon === l.sezon && eski.son5) l.son = eski.g || 0;
+                /* GEÇİCİ (son5'e maç no eklendi): maç nosu olmayan eski dosya hemen yenilensin. Bütün dosyalar yenilenince kaldırılacak. */
+                const macNolu = eski && eski.son5 && Object.values(eski.son5).some(maclar => maclar.length && maclar[0].length > 5);
+                if (eski && eski.sezon === l.sezon && macNolu) l.son = eski.g || 0;
             } catch (e) {}
         }
 
