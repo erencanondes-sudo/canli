@@ -5905,7 +5905,8 @@ body.has-layer .ac-kapa svg {
 #kpTypeBtn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #kpLeagueMenu label { white-space: normal; }
 /* Menünün en üstünde Tamam: liste kayarken yerinde kalır */
-#kpLeagueMenu .kp-menu-done {
+#kpLeagueMenu .kp-menu-done,
+#kpTypeMenu .kp-menu-done {
     position: sticky;
     top: -.3em;
     z-index: 1;
@@ -5923,7 +5924,8 @@ body.has-layer .ac-kapa svg {
     color: #0c7a58;
     text-align: center;
 }
-#kpLeagueMenu .kp-menu-done span { padding: .3em 1.4em; border-radius: .6em; background: #e3f5ed; }
+#kpLeagueMenu .kp-menu-done span,
+#kpTypeMenu .kp-menu-done span { padding: .3em 1.4em; border-radius: .6em; background: #e3f5ed; }
 #kpLeagueMenu p { margin: 0; padding: .65em .9em; font-size: .875rem; font-weight: 600; color: #8a8f9c; }
 .kp-min { flex: 1.3 1 0; min-width: 0; justify-content: space-between; }
 /* Oran türü menüsü de satırda: "EN DÜŞÜK ORAN" en fazla iki satır */
@@ -13027,7 +13029,7 @@ const KP_RECENT_KEY = 'aiKuponSonMaclar';
 const KP_SLIDER_MAX = 50;
 
 let kpShown = false;
-const kp = { sports: ['futbol'], days: [], selected: [], leagues: new Set(), type: '', minOdd: 0, count: 3, target: 5, waiting: false, coupon: [], toast: '', generated: false };
+const kp = { sports: ['futbol'], days: [], selected: [], leagues: new Set(), types: new Set(), minOdd: 0, count: 3, target: 5, waiting: false, coupon: [], toast: '', generated: false };
 
 /* Türkiye saatiyle takvim günü ve saat */
 function kpClock() {
@@ -13111,7 +13113,7 @@ function kpActive() {
     counts[0].textContent = live.filter(m => !m.nba).length;
     counts[1].textContent = live.filter(m => m.nba).length;
     const pool = live.filter(m => kp.sports.includes(m.sport) && (m.nba || !kp.leagues.size || kp.leagues.has(m.league)))
-        .map(m => kp.minOdd || kp.type ? { ...m, opts: m.opts.filter(o => o.odd >= kp.minOdd && (!kp.type || kpType(m, o) === kp.type)) } : m)
+        .map(m => kp.minOdd || kp.types.size ? { ...m, opts: m.opts.filter(o => o.odd >= kp.minOdd && (!kp.types.size || kp.types.has(kpType(m, o)))) } : m)
         .filter(m => m.opts.length);
     document.getElementById('kpStatus').textContent = !all ? 'Maçlar yükleniyor…' :
         clock.hm + ' itibarıyla başlamamış maç sayısı ' + pool.length;
@@ -13121,7 +13123,7 @@ function kpActive() {
 const kpKey = m => m.sport + ':' + m.home + '-' + m.away + ':' + m.date_iso;
 
 /*
- * ORAN TÜRÜ (Lig ile En Düşük Oran arasındaki menü): tercihin türü, tercih ve kategori yazısından ("MS 1", "İY X", "2.5 Üst",
+ * ORAN TÜRÜ (Lig ile En Düşük Oran arasındaki menü, birden fazla seçilir): tercihin türü, tercih ve kategori yazısından ("MS 1", "İY X", "2.5 Üst",
  * "KG Var", "9.5 Korner Üst" gibi; X ve 0 beraberlik). NBA maçının bütün tercihleri "Basketbol". Tanınmayan tercih yalnızca "Tümü"de.
  */
 const KP_TYPES = [['', 'Tümü'], ['ms1', 'MS 1'], ['ms2', 'MS 2'], ['ms0', 'MS 0'], ['iy1', 'İY 1'], ['iy2', 'İY 2'], ['iy0', 'İY 0'],
@@ -13569,7 +13571,9 @@ const kpLeagueMenu = document.getElementById('kpLeagueMenu');
 const kpLeagueBtn = document.getElementById('kpLeagueBtn');
 const kpTypeMenu = document.getElementById('kpTypeMenu');
 const kpTypeBtn = document.getElementById('kpTypeBtn');
-const kpTypeName = () => (KP_TYPES.find(t => t[0] === kp.type) || KP_TYPES[0])[1];
+/* Seçili türler: hiçbiri "Tümü", biri adı, birden çoğu "n Tür" */
+const kpTypeName = () => !kp.types.size ? 'Tümü' : kp.types.size > 1 ? kp.types.size + ' Tür' :
+    KP_TYPES.find(t => kp.types.has(t[0]))[1];
 
 /* Seçili günlerdeki başlamamış futbol maçlarının ligleri ve maç sayıları (havuz okunmadıysa null) */
 function kpLeagueCounts() {
@@ -13598,40 +13602,54 @@ function kpSyncFilter() {
     kpLeagueBtn.disabled = !kp.sports.includes('futbol');
     const total = Array.from(kp.leagues).reduce((n, name) => n + ((counts && counts.get(name)) || 0), 0);
     document.getElementById('kpFilterLbl').textContent = (kp.leagues.size ? kp.leagues.size + ' lig (' + total + ' maç)' : 'Tüm ligler') +
-        (kp.type ? ' · ' + kpTypeName() : '') + (kp.minOdd ? ' · en az ' + kp.minOdd.toFixed(2) : '');
+        (kp.types.size ? ' · ' + kpTypeName() : '') + (kp.minOdd ? ' · en az ' + kp.minOdd.toFixed(2) : '');
     kpTypeBtn.firstChild.textContent = kpTypeName() + ' ';
-    kpTypeBtn.classList.toggle('active', !!kp.type);
+    kpTypeBtn.classList.toggle('active', kp.types.size > 0);
 }
 
 
-/* Oran türü menüsü: tek seçim; her türün yanında o türde tercihi olan maç sayısı (seçili gün ve liglerde). Basketbol NBA'i,
-   futbol türü Futbol'u seçer */
+/*
+ * Oran türü menüsü: birden fazla seçilir ("Tümü" seçimi temizler); her türün yanında o türde tercihi olan maç sayısı (seçili gün
+ * ve liglerde). Seçilen türlere göre Futbol / NBA düğmeleri (Basketbol NBA'i, futbol türü Futbol'u). Üstte Tamam.
+ */
 function kpBuildTypeMenu() {
     const clock = kpClock();
     const all = kpAllMatches(clock);
     const live = (all || []).filter(m => kpUpcoming(m, clock) && kpInDays(m, clock) && (m.nba || !kp.leagues.size || kp.leagues.has(m.league)));
     kpTypeMenu.textContent = '';
+    const done = document.createElement('button');
+    done.type = 'button';
+    done.className = 'kp-menu-done';
+    done.innerHTML = '<span>Tamam</span>';
+    done.addEventListener('click', closeLeagueMenu);
+    kpTypeMenu.appendChild(done);
+    const inputs = [];
     KP_TYPES.forEach(([key, name]) => {
         const label = document.createElement('label');
         const input = document.createElement('input');
         const text = document.createElement('span');
         const count = document.createElement('small');
-        input.type = 'radio';
-        input.name = 'kpType';
-        input.checked = kp.type === key;
+        input.type = 'checkbox';
+        input.checked = key ? kp.types.has(key) : !kp.types.size;
         text.textContent = name;
         count.textContent = all ? live.filter(m => m.opts.some(o => o.odd >= kp.minOdd && (!key || kpType(m, o) === key))).length : '';
         input.addEventListener('change', () => {
-            kp.type = key;
-            if (key) {
-                kp.sports = [key === 'nba' ? 'nba' : 'futbol'];
+            if (!key)
+                kp.types.clear();
+            else if (input.checked)
+                kp.types.add(key);
+            else
+                kp.types.delete(key);
+            inputs.forEach(([k, el]) => { el.checked = k ? kp.types.has(k) : !kp.types.size; });
+            if (kp.types.size) {
+                kp.sports = (kp.types.has('nba') ? ['nba'] : []).concat(Array.from(kp.types).some(k => k !== 'nba') ? ['futbol'] : []);
                 document.querySelectorAll('#kpPools button').forEach(b => b.classList.toggle('active', kp.sports.includes(b.dataset.pool)));
                 kpSyncDays();
             }
             kpSyncFilter();
             kpActive();
-            closeLeagueMenu();
         });
+        inputs.push([key, input]);
         label.append(input, text, count);
         kpTypeMenu.appendChild(label);
     });
@@ -13723,7 +13741,7 @@ function kpReset() {
     document.querySelectorAll('#kpPools button').forEach(b => b.classList.toggle('active', b.dataset.pool === 'futbol'));
     kpInitDays(false);
     kp.leagues.clear();
-    kp.type = '';
+    kp.types.clear();
     kpSyncFilter();
     kp.minOdd = 0;
     document.getElementById('kpMin').value = '';
@@ -13755,7 +13773,7 @@ function kpShowBar(ready) {
     const clock = kpClock();
     const parts = [kp.days.filter(d => kp.selected.includes(d)).map(d => kpDayLabel(d, clock)).join(', ')]
         .concat(kp.leagues.size && kp.sports.includes('futbol') ? [kp.leagues.size + ' Lig'] : [])
-        .concat(kp.type ? [kpTypeName()] : [])
+        .concat(kp.types.size ? [kpTypeName()] : [])
         .concat(kp.minOdd ? ['En az ' + kp.minOdd.toFixed(2)] : [])
         .concat([kp.count + ' Maç', kpOddText(kp.target) + ' Oran']);
     document.getElementById('kpBarText').innerHTML = parts.map(t => '<b>' + escapeHTML(t) + '</b>').join('');
