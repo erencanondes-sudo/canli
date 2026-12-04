@@ -3524,6 +3524,27 @@ body.has-layer .ac-kapa svg {
     color: #1d2340;
 }
 
+/* Özet'in en üstünde momentum grafiği (yukarı ev sahibi yeşil, aşağı deplasman turuncu) */
+.momentum {
+    margin: 0 0 .75rem;
+    padding-bottom: .5rem;
+    border-bottom: .0625rem solid #eef0f4;
+}
+
+.momentum-head {
+    margin-bottom: .3rem;
+    font-size: .8125rem;
+    font-weight: 800;
+    color: #1d2340;
+}
+
+.momentum svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
 /* Maç başlamadı: üstte lig logosu ve adı, kabartmalı geri sayım kartı, altında simgeli maç bilgisi kutuları */
 .sum-panel.sum-wait {
     color: #1d2340;
@@ -15776,6 +15797,76 @@ function renderHeadToHead(box, list) {
     box.appendChild(card);
 }
 
+/*
+ * Momentum grafiği (maç içeriği momentum: [[dakika, uzatma, ev − dep puanı], ...]; sunucu/VERITABANI.md → "Maç içeriği").
+ * Her parçaya bir öncekinin yarısı eklenir (baskı yavaş söner), en büyüğü tam boy. Uzatma dakikaları devre sonunda gri alan;
+ * goller (iptal olmayan) çubukların üstünde / altında top. En az 2 parça yoksa çizilmez.
+ */
+function momentumChart(match) {
+    const parts = (matchDetails.get(match.id) || {}).momentum;
+    if (!parts || parts.length < 2)
+        return null;
+
+    const extraOf = minute => Math.max(0, ...parts.filter(p => p[0] === minute).map(p => p[1]));
+    const goals = (match.events || []).filter(e => e.type === 'goal' && !e.cancelled && e.minute != null);
+    const h1 = Math.max(extraOf(45), ...goals.filter(g => g.minute === 45).map(g => g.extra || 0));
+    const h2 = Math.max(extraOf(90), ...goals.filter(g => g.minute === 90).map(g => g.extra || 0));
+    const end = Math.max(90, ...parts.map(p => p[0])) > 90 ? 120 : 90;
+    const pos = (minute, extra) => minute <= 45 ? minute + (minute === 45 ? Math.min(extra || 0, h1) : 0) :
+        minute <= 90 ? minute + h1 + (minute === 90 ? Math.min(extra || 0, h2) : 0) : minute + h1 + h2;
+    const total = end + h1 + h2;
+
+    const W = 300, TOP = 6, MID = 36, H = 28;
+    const x = v => 14 + v / total * (W - 18);
+    let smooth = 0;
+    const values = parts.map(p => (smooth = p[2] + smooth / 2));
+    const max = Math.max(1, ...values.map(Math.abs));
+
+    let svg = '';
+    /* Uzatma alanları ve dakika çizgileri */
+    [[45, h1], [90 + h1, h2]].forEach(([at, width]) => {
+        if (width)
+            svg += '<rect x="' + x(at) + '" y="' + TOP + '" width="' + (x(at + width) - x(at)) + '" height="' + H * 2 + '" fill="#f1f2f5"/>' +
+                '<text x="' + x(at + width) + '" y="' + (TOP + H * 2 + 9) + '" text-anchor="middle" font-size="7" fill="#9aa0b3">+' + width + '</text>';
+    });
+    [15, 30, 45, 60, 75, 90].concat(end > 90 ? [105, 120] : []).forEach(m => {
+        const at = x(pos(m, 0));
+        svg += '<line x1="' + at + '" x2="' + at + '" y1="' + TOP + '" y2="' + (TOP + H * 2) + '" stroke="#e6e8ef" stroke-width=".5"/>' +
+            '<text x="' + at + '" y="' + (TOP + H * 2 + 9) + '" text-anchor="middle" font-size="7" fill="#9aa0b3">' + m + "'</text>";
+    });
+    svg += '<line x1="' + x(0) + '" x2="' + x(total) + '" y1="' + MID + '" y2="' + MID + '" stroke="#d5d9e2" stroke-width=".6"/>';
+
+    /* Çubuklar: parça bir önceki parçanın bittiği dakikadan bu parçanın dakikasına */
+    let from = Math.max(0, pos(parts[0][0], parts[0][1]) - 2);
+    parts.forEach((p, i) => {
+        const to = pos(p[0], p[1]);
+        const v = values[i];
+        const h = Math.abs(v) / max * (H - 2);
+        const x1 = x(from) + .3;
+        const w = Math.max(.6, x(to) - x(from) - .6);
+        if (h >= .3)
+            svg += '<rect x="' + x1 + '" y="' + (v > 0 ? MID - h : MID) + '" width="' + w + '" height="' + h + '" fill="' + (v > 0 ? '#22a35a' : '#f0743a') + '"/>';
+        from = to;
+    });
+
+    goals.forEach(g => {
+        const at = x(pos(g.minute, g.extra));
+        const home = g.side === 'home';
+        svg += '<circle cx="' + at + '" cy="' + (home ? TOP + 1 : TOP + H * 2 - 1) + '" r="3" fill="white" stroke="#1d2340" stroke-width=".9"/>' +
+            '<circle cx="' + at + '" cy="' + (home ? TOP + 1 : TOP + H * 2 - 1) + '" r="1.1" fill="#1d2340"/>';
+    });
+
+    const box = document.createElement('div');
+    box.className = 'momentum';
+    box.innerHTML = '<div class="momentum-head">Momentum</div><svg viewBox="0 0 ' + W + ' ' + (TOP + H * 2 + 12) + '" aria-hidden="true">' + svg +
+        '<text x="0" y="' + (TOP + 7) + '" font-size="7" font-weight="700" fill="#22a35a"></text>' +
+        '<text x="0" y="' + (TOP + H * 2 - 2) + '" font-size="7" font-weight="700" fill="#f0743a"></text></svg>';
+    const labels = box.querySelectorAll('svg > text:nth-last-of-type(-n+2)');
+    labels[0].textContent = (match.home.name || '').slice(0, 3).toLocaleUpperCase('tr');
+    labels[1].textContent = (match.away.name || '').slice(0, 3).toLocaleUpperCase('tr');
+    return box;
+}
+
 function renderSummary(match) {
 
     const box = document.getElementById('summaryBox');
@@ -15831,6 +15922,10 @@ function renderSummary(match) {
         box.appendChild(list);
     } else
         box.appendChild(emptyHero('list', 'Henüz önemli bir olay yok.', 'Maça ait kart, gol, değişiklik veya kritik bir gelişme bulunmuyor.'));
+
+    const chart = momentumChart(match);
+    if (chart)
+        box.prepend(chart);
 
     if (events.some(e => e.minute <= 45) || (!events.length && match.status === 'live')) {
         const first = document.createElement('div');

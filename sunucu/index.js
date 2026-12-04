@@ -232,7 +232,33 @@ function icerik(k, f, bitti) {
     dokuman.durum = durumu(k);
     dokuman.istatistik = opta.icerigeEkle(k.f.fixture.id, espn.istatistik(k, dokuman.istatistik));
     k.istatistik = dokuman.istatistik;
+    if (k.momentum) dokuman.momentum = k.momentum;
     return dokuman;
+}
+
+/*
+ * MOMENTUM (maç içeriği momentum: [[dakika, uzatma dakikası, ev − dep puanı], ...]): canlı maçta her API ayrıntısında
+ * (DETAY_ARALIK, 2 dk) istatistiğin bir öncekine göre artışından. Puan: isabetli şut 3, ceza sahası içi şut +1, isabetsiz şut 1,5,
+ * engellenen şut 1, korner 1, ofsayt 0,3, topla oynama (oran − 50) ÷ 10; Opta liglerinde ceza sahasında topla buluşma 0,2,
+ * kaçırılan büyük şans 2, direkten dönen 1. Devre arasında, penaltılarda eklenmez. Yalnızca sunucunun belleğinde birikir
+ * (sunucu yeniden açılırsa o maçınki baştan başlar); maç içeriğiyle yazılır. Site çizer (yumuşatma, ölçek).
+ */
+const MOMENTUM = [[0, 3], [4, 1], [1, 1.5], [3, 1], [7, 1], [8, .3], [19, .2], [20, 2], [21, 1]];
+
+function momentumAdim(k, f) {
+    const ist = k.istatistik;
+    const d = durumu(k);
+    const s = f.fixture.status;
+    if (!ist || !ist[0] || !ist[1] || !CANLI.has(d) || ['HT', 'BT', 'P'].includes(d) || !s.elapsed) return;
+    const once = k.momentumOnce;
+    k.momentumOnce = ist.map(x => x.slice());
+    if (!once) return;
+    const ek = s.extra || 0;
+    const son = k.momentum && k.momentum[k.momentum.length - 1];
+    if (son && son[0] * 100 + son[1] >= s.elapsed * 100 + ek) return;
+    const puan = t => MOMENTUM.reduce((p, [i, w]) => p + Math.max(0, (ist[t][i] || 0) - (once[t][i] || 0)) * w, 0) +
+        (ist[t][9] != null ? (ist[t][9] - 50) / 10 : 0);
+    (k.momentum || (k.momentum = [])).push([s.elapsed, ek, Math.round((puan(0) - puan(1)) * 10) / 10]);
 }
 
 /*
@@ -363,6 +389,8 @@ async function detayCek(nolar) {
             if (bitti || (detayli.get(f.league.id) && (k.kadro || (f.statistics && f.statistics.length)))) {
                 try {
                     const dokuman = icerik(k, f, bitti);
+                    momentumAdim(k, f);
+                    if (k.momentum) dokuman.momentum = k.momentum;
                     macGunleri(k).forEach(gun => oda.mac(gun, f.fixture.id, dokuman));
                     if (bitti) takimDosyasiYaz(k, dokuman);
                 } catch (e) {
