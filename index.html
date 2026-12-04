@@ -3936,6 +3936,17 @@ body.has-layer .ac-kapa svg {
 
 .st-row.st-f { grid-template-columns: 2em 1fr auto 3.2em 2.4em; }
 
+/* Form: kutucuklar ve başlığı aynı ortada, biraz solda; A:Y biraz solda */
+.st-row.st-f > :nth-child(3) {
+    justify-self: center;
+    margin-right: .5em;
+}
+
+.st-row.st-f > :nth-child(4) {
+    position: relative;
+    left: -.3em;
+}
+
 .st-badges .fb { cursor: pointer; }
 
 /* Form kutucuğunun konuşma balonu (yeri JS'te hesaplanır; --x: ucun soldan yeri) */
@@ -4003,14 +4014,14 @@ body.has-layer .ac-kapa svg {
 .st-badges { display: flex; gap: .3em; }
 
 .st-badges .fb {
-    width: 1.5em;
-    height: 1.35em;
+    width: 1.7em;
+    height: 1.45em;
     border-radius: .2em;
     color: white;
     font-style: normal;
     font-size: .625rem;
     font-weight: 800;
-    line-height: 1.35em;
+    line-height: 1.45em;
     text-align: center;
 }
 
@@ -15517,8 +15528,7 @@ function renderStandings(match) {
                         reopen = [card, b, text, open];
                     if (ids.includes(t.id) && i === t.form.length - 1)
                         last.push([card, b, text, open]);
-                    /* En yeni maç solda (son5'te en yeni sonda) */
-                    badges.prepend(b);
+                    badges.appendChild(b);
                 });
                 const row = line([String(t.pos), standingsTeam(t.id, team.mid || team.name), badges, t.gf + ':' + t.ga, t.pts], 'st-f' + (ids.includes(t.id) ? ' st-mine' : ''));
                 row.firstChild.classList.add('st-pos');
