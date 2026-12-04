@@ -3996,10 +3996,10 @@ body.has-layer .ac-kapa svg {
     color: #8a90a6;
 }
 
-.st-badges { display: flex; gap: .18em; }
+.st-badges { display: flex; gap: .3em; }
 
 .st-badges .fb {
-    width: 1.35em;
+    width: 1.5em;
     height: 1.35em;
     border-radius: .2em;
     color: white;
@@ -15280,21 +15280,28 @@ let standingsMode = 'all';
 /*
  * Form kutucuğunun balonu: kutucuğun üstünde, ucu kutucuğu gösterir.
  * Aynı kutucuğa yeniden ya da başka bir yere dokununca kapanır; başka kutucukta onunki açılır.
+ * Tablo yeniden çizilince (canlı skor, dosya yenilenmesi) açık balon yeniden açılır (formTipKey: "maç-takım-sıra").
+ * Maçın Form tablosu ilk açılınca iki takımın son maçının balonu 2 sn görünür (formIntroDone).
  */
 let formTip = null;
+let formTipKey = null;
+let formIntroTips = [];
+const formIntroDone = new Set();
 
-function closeFormTip() {
-    if (formTip) {
-        formTip.remove();
-        formTip = null;
-    }
+function closeFormIntro() {
+    formIntroTips.forEach(tip => tip.remove());
+    formIntroTips = [];
 }
 
-function showFormTip(card, badge, text) {
-    const same = formTip && formTip.badge === badge;
-    closeFormTip();
-    if (same)
-        return;
+function closeFormTip() {
+    closeFormIntro();
+    if (formTip)
+        formTip.remove();
+    formTip = null;
+    formTipKey = null;
+}
+
+function makeFormTip(card, badge, text) {
     const tip = document.createElement('div');
     tip.className = 'st-tip';
     tip.textContent = text;
@@ -15306,12 +15313,20 @@ function showFormTip(card, badge, text) {
     tip.style.left = left + 'px';
     tip.style.bottom = (card.clientHeight - (r.top - c.top - card.clientTop) + 6) + 'px';
     tip.style.setProperty('--x', (center - left) + 'px');
-    tip.badge = badge;
-    formTip = tip;
+    return tip;
+}
+
+function showFormTip(card, badge, text, key) {
+    const same = formTip && formTipKey === key;
+    closeFormTip();
+    if (same)
+        return;
+    formTip = makeFormTip(card, badge, text);
+    formTipKey = key;
 }
 
 document.addEventListener('click', event => {
-    if (formTip && !event.target.closest('.st-badges .fb, .st-tip'))
+    if ((formTip || formIntroTips.length) && !event.target.closest('.st-badges .fb, .st-tip'))
         closeFormTip();
 }, true);
 
@@ -15319,6 +15334,9 @@ function renderStandings(match) {
 
     const box = document.getElementById('standingsBox');
     box.textContent = '';
+    /* Balonlar tabloyla birlikte silindi; açık olan (formTipKey) Form tablosu çizilince yeniden açılır */
+    formTip = null;
+    formIntroTips = [];
 
     const data = standingsData(match.league.id, true);
     if (data === undefined) {
@@ -15337,6 +15355,9 @@ function renderStandings(match) {
 
     const ids = [match.home.id, match.away.id];
     const mine = rows => rows.some(r => ids.includes(r.team.id)) ? 1 : 0;
+    /* Form: [kart, kutucuk, yazı, anahtar]; reopen: yeniden açılacak balon, last: iki takımın son maçı */
+    let reopen = null;
+    const last = [];
 
     if (groups.length) {
         const modes = document.createElement('div');
@@ -15347,6 +15368,7 @@ function renderStandings(match) {
             button.classList.toggle('active', standingsMode === mode);
             button.addEventListener('click', () => {
                 standingsMode = mode;
+                closeFormTip();
                 renderStandings(match);
             });
             modes.appendChild(button);
@@ -15398,12 +15420,16 @@ function renderStandings(match) {
                     b.className = 'fb fb-' + c;
                     b.textContent = c === 'W' ? 'G' : c === 'D' ? 'B' : 'M';
                     const [rival, home, gf, ga] = t.games[i];
-                    b.addEventListener('click', () => {
-                        /* Maçın kendi sırası: ev sahibi solda ("Milan 2-1 Parma") */
-                        const me = team.mid || team.name;
-                        const other = teamInfo(rival).mid || teamInfo(rival).name;
-                        showFormTip(card, b, home ? me + ' ' + gf + '-' + ga + ' ' + other : other + ' ' + ga + '-' + gf + ' ' + me);
-                    });
+                    /* Maçın kendi sırası: ev sahibi solda ("Milan 2-1 Parma") */
+                    const me = team.mid || team.name;
+                    const other = teamInfo(rival).mid || teamInfo(rival).name;
+                    const text = home ? me + ' ' + gf + '-' + ga + ' ' + other : other + ' ' + ga + '-' + gf + ' ' + me;
+                    const key = match.id + '-' + t.id + '-' + i;
+                    b.addEventListener('click', () => showFormTip(card, b, text, key));
+                    if (key === formTipKey)
+                        reopen = [card, b, text, key];
+                    if (ids.includes(t.id) && i === t.form.length - 1)
+                        last.push([card, b, text]);
                     badges.appendChild(b);
                 });
                 const row = line([String(t.pos), standingsTeam(t.id, team.mid || team.name), badges, t.gf + ':' + t.ga, t.pts], 'st-f' + (ids.includes(t.id) ? ' st-mine' : ''));
@@ -15438,6 +15464,16 @@ function renderStandings(match) {
 
         box.appendChild(card);
     });
+
+    if (reopen)
+        formTip = makeFormTip(...reopen.slice(0, 3));
+    else if (last.length && !formIntroDone.has(match.id)) {
+        /* Dokunulabildiği belli olsun: iki takımın son maçı 2 sn */
+        formIntroDone.add(match.id);
+        formIntroTips = last.map(args => makeFormTip(...args));
+        const shown = formIntroTips;
+        setTimeout(() => shown.forEach(tip => tip.remove()), 2000);
+    }
 
     if (data.eslesme)
         renderTies(box, data, match);
