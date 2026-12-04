@@ -241,9 +241,28 @@ function icerik(k, f, bitti) {
  * (DETAY_ARALIK, 2 dk) istatistiğin bir öncekine göre artışından. Puan: isabetli şut 3, ceza sahası içi şut +1, isabetsiz şut 1,5,
  * engellenen şut 1, korner 1, ofsayt 0,3, isabetli pas 0,02, topla oynama (oran − 50) ÷ 100 (çok az; oran maçın toplamı);
  * Opta liglerinde ceza sahasında topla buluşma 0,2,
- * kaçırılan büyük şans 2, direkten dönen 1. Devre arasında, penaltılarda eklenmez. Yalnızca sunucunun belleğinde birikir
- * (sunucu yeniden açılırsa o maçınki baştan başlar); maç içeriğiyle yazılır. Site çizer (yumuşatma, ölçek).
+ * kaçırılan büyük şans 2, direkten dönen 1. Devre arasında, penaltılarda eklenmez. Sunucunun belleğinde birikir, maç içeriğiyle
+ * yazılır; sunucu açılınca odadan geri okunur (momentumYukle). Site çizer (yumuşatma, ölçek).
  */
+/*
+ * Sunucu açılınca (gün başına bir kez, maçlar listelenince): odadaki maç içeriklerinden momentum belleğe alınır; içerik yeniden
+ * yazılırken silinmesin, canlı maçta kaldığı yerden sürsün (aradaki süre boş kalır)
+ */
+const momentumOkunan = new Set();
+
+async function momentumYukle(gun) {
+    try {
+        const hepsi = await oda.macHepsi(gun);
+        for (const [no, d] of Object.entries(hepsi || {})) {
+            const k = maclar.get(Number(no));
+            if (k && !k.momentum && d && Array.isArray(d.momentum)) k.momentum = d.momentum;
+        }
+        momentumOkunan.add(gun);
+    } catch (e) {
+        console.error('Momentum okunamadı (' + gun + '): ' + e.message);
+    }
+}
+
 const MOMENTUM = [[0, 3], [4, 1], [1, 1.5], [3, 1], [7, 1], [8, .3], [14, .02], [19, .2], [20, 2], [21, 1]];
 
 function momentumAdim(k, f) {
@@ -787,6 +806,8 @@ async function tur() {
             await fiksturCek(gun);
             zaman.fikstur[gun] = basla;
         }
+
+        for (const gun of [dun, bugun]) if (zaman.fikstur[gun] && !momentumOkunan.has(gun)) await momentumYukle(gun);
 
         if (canliGerekli()) {
             await canliCek();

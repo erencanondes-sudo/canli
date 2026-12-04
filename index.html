@@ -3385,8 +3385,14 @@ body.has-layer .ac-kapa svg {
 
 /* Gol açık yeşil zeminli (ana sayfadaki skor zemininin tonunda), iptal edilen gol açık kırmızı */
 .event-label.goal {
-    border-color: #bfe6cb;
-    background: #e8f7ed;
+    border-color: #c9ead3;
+    background: #edf8f0;
+}
+
+/* Kaçan penaltı: golün yeşiliyle aynı tonda kırmızı */
+.event-label.miss {
+    border-color: #f0cccc;
+    background: #fbeeee;
 }
 
 .event-label.goal-off {
@@ -16179,6 +16185,7 @@ function renderSummary(match) {
                 label.appendChild(tag);
             }
         } else if (event.type === 'miss') {
+            label.classList.add('miss');
             label.textContent = '❌ ' + (event.player ? event.player + ' · ' : '') + 'Penaltı kaçtı';
         } else if (event.type === 'var') {
             const tag = document.createElement('em');
