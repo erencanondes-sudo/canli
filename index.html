@@ -3511,6 +3511,10 @@ body.has-layer .ac-kapa svg {
     display: block;
 }
 
+.goal-score {
+    white-space: nowrap;
+}
+
 /* İLK YARI / İKİNCİ YARI / MAÇ SONU: çizginin üstünde lacivert hap */
 .half-line {
     position: relative;
@@ -16162,21 +16166,27 @@ function renderSummary(match) {
             label.classList.add(event.cancelled ? 'goal-off' : 'goal');
             if (!event.cancelled)
                 tally[event.side === 'home' ? 0 : 1]++;
-            label.textContent = '⚽ ' + (event.player || 'Gol') +
-                (event.detail === 'p' ? ' (P)' : event.detail === 'kk' ? ' (KK)' : '') +
-                (event.cancelled ? '' : ' (' + tally[0] + '-' + tally[1] + ')');
+            /* Skor bölünmez: ad uzunsa bütün olarak alt satıra iner */
+            const goal = document.createElement('span');
+            goal.textContent = '⚽ ' + (event.player || 'Gol') +
+                (event.detail === 'p' ? ' (P)' : event.detail === 'kk' ? ' (KK)' : '');
+            if (!event.cancelled) {
+                const score = document.createElement('span');
+                score.className = 'goal-score';
+                score.textContent = '(' + tally[0] + '-' + tally[1] + ')';
+                goal.append(' ', score);
+            }
+            label.appendChild(goal);
             /* Asist: oyuncu değişikliğindeki gibi altta gri (iptal edilen golde yazılmaz) */
             if (event.assist && !event.cancelled) {
-                const goal = label.textContent;
                 label.textContent = '';
                 label.classList.add('event-sub');
-                [['span', goal], ['small', 'Asist: ' + event.assist]].forEach(([tag, name]) => {
+                const assist = document.createElement('small');
+                assist.className = 'event-out';
+                assist.textContent = 'Asist: ' + event.assist;
+                [goal, assist].forEach(text => {
                     const line = document.createElement('span');
                     line.className = 'sub-line';
-                    const text = document.createElement(tag);
-                    if (tag === 'small')
-                        text.className = 'event-out';
-                    text.textContent = name;
                     line.appendChild(text);
                     label.appendChild(line);
                 });
