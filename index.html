@@ -11899,6 +11899,34 @@ function drawPage(entry) {
     teamBox.classList.add('open');
 }
 
+/*
+ * Maç sayfasının üstünde maç sayfası (ör. puan formundan): ikisi de aynı öğede olduğu için kayma sırasında
+ * eskisinin kopyası (kısa süre, kaydırma yerleriyle) altta / üstte durur; dönünce eski maç aynı sekmede,
+ * aynı kaydırma yerinde yeniden çizilir.
+ */
+function sheetScrolls() {
+    return [detailSheet, ...detailSheet.querySelectorAll('*')]
+        .filter(el => el.scrollTop || el.scrollLeft).map(el => [el, el.scrollTop, el.scrollLeft]);
+}
+
+function sheetGhost(above) {
+    const ghost = detailSheet.cloneNode(true);
+    ghost.style.pointerEvents = 'none';
+    ghost.style.zIndex = (parseInt(getComputedStyle(detailSheet).zIndex, 10) || 0) + (above ? 1 : -1);
+    /* Sonra eklenir: kimlikle aranan öğeler gerçek sayfadan bulunur */
+    detailSheet.after(ghost);
+    const from = [detailSheet, ...detailSheet.querySelectorAll('*')];
+    const to = [ghost, ...ghost.querySelectorAll('*')];
+    from.forEach((el, i) => {
+        if (el.scrollTop || el.scrollLeft) {
+            to[i].scrollTop = el.scrollTop;
+            to[i].scrollLeft = el.scrollLeft;
+        }
+    });
+    setTimeout(() => ghost.remove(), 350);
+    return ghost;
+}
+
 function pushPage(entry) {
     flushPage();
     if (!pageStack.length)
@@ -11909,6 +11937,10 @@ function pushPage(entry) {
     pageStack.push(entry);
 
     const el = pageEl(entry);
+    if (entry.kind === 'match' && under && under.kind === 'match' && detailSheet.classList.contains('open')) {
+        under.scrolls = sheetScrolls();
+        sheetGhost(false);
+    }
     (el === detailSheet ? teamBox : detailSheet).classList.remove('page-top');
     el.classList.add('page-top');
     instant(el, () => el.classList.remove('open'));
@@ -11930,6 +11962,22 @@ function popPage() {
     if (!pageStack.length)
         pageBase = null;
     const oldEl = pageEl(old);
+
+    /* Maç üstünde maç: kopyası kayarak kapanır, alttaki maç hemen yerinde */
+    if (old.kind === 'match' && top && top.kind === 'match') {
+        const ghost = sheetGhost(true);
+        instant(detailSheet, () => drawPage(top));
+        const scrolls = top.scrolls || [];
+        top.scrolls = null;
+        requestAnimationFrame(() => scrolls.forEach(([el, y, x]) => {
+            el.scrollTop = y;
+            el.scrollLeft = x;
+        }));
+        ghost.getBoundingClientRect();
+        ghost.classList.remove('open');
+        return;
+    }
+
     if (old.kind === 'match')
         flashClosedRow(old.id);
     oldEl.classList.remove('open');
