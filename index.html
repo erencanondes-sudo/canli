@@ -16118,6 +16118,9 @@ function renderSummary(match) {
         list.appendChild(kick);
     }
 
+    /* Golden sonraki skor (ev-dep), olay sırasıyla; iptal edilen gol sayılmaz (kendi kalesine golün tarafı skoru alan takım) */
+    const tally = [0, 0];
+
     events.forEach(event => {
 
         /* Dakikası bilinmeyen gol, ilk yarı bitmişse ikinci yarıya yazılır */
@@ -16146,8 +16149,11 @@ function renderSummary(match) {
         /* Oyuncu adı varsa ad, yoksa olayın adı yazar */
         if (event.type === 'goal') {
             label.classList.add(event.cancelled ? 'goal-off' : 'goal');
+            if (!event.cancelled)
+                tally[event.side === 'home' ? 0 : 1]++;
             label.textContent = '⚽ ' + (event.player || 'Gol') +
-                (event.detail === 'p' ? ' (P)' : event.detail === 'kk' ? ' (KK)' : '');
+                (event.detail === 'p' ? ' (P)' : event.detail === 'kk' ? ' (KK)' : '') +
+                (event.cancelled ? '' : ' (' + tally[0] + '-' + tally[1] + ')');
             /* Asist: oyuncu değişikliğindeki gibi altta gri (iptal edilen golde yazılmaz) */
             if (event.assist && !event.cancelled) {
                 const goal = label.textContent;
