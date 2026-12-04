@@ -5,7 +5,7 @@
  *   Dosya: { g: yazma anı (ms), sezon, cevap: API'nin puan durumu cevabı olduğu gibi (kullanılmayan alanlar da durur; kupada boş olabilir),
  *            eslesme?: [[maç no, tur kodu, başlama (sn), ev, dep, ev gol, dep gol, durum, ev penaltı, dep penaltı], ...],
  *            t?: { takım no: ad } (eşleşmelerdeki takımlar),
- *            son5: { takım no: [[rakip, iç saha 1 / deplasman 0, attığı, yediği, başlama (sn)], ...] } (bitmiş son 5 maç, en yeni sonda) }
+ *            son5: { takım no: [[rakip, iç saha 1 / deplasman 0, attığı, yediği, başlama (sn), maç no], ...] } (bitmiş son 5 maç, en yeni sonda) }
  *   Sezonun maç listesi (1 istek) her çekişte: son 5 maç; kupada ayrıca lig / grup aşaması dışındaki turlar (eşleşmeler).
  *   Ne zaman çekilir: ligde bir maç bitince PUAN_BEKLE sonra (art arda bitenler tek istek), ayrıca günde bir.
  *     Sunucu açılınca dosyanın yazma anına bakılır (günlük çekiş yeniden başlamasın diye).
@@ -44,8 +44,8 @@ function sonBes(maclar) {
         .forEach(f => {
             const ev = f.teams.home.id;
             const dep = f.teams.away.id;
-            (son5[ev] = son5[ev] || []).push([dep, 1, f.goals.home, f.goals.away, f.fixture.timestamp]);
-            (son5[dep] = son5[dep] || []).push([ev, 0, f.goals.away, f.goals.home, f.fixture.timestamp]);
+            (son5[ev] = son5[ev] || []).push([dep, 1, f.goals.home, f.goals.away, f.fixture.timestamp, f.fixture.id]);
+            (son5[dep] = son5[dep] || []).push([ev, 0, f.goals.away, f.goals.home, f.fixture.timestamp, f.fixture.id]);
         });
     for (const no of Object.keys(son5)) son5[no] = son5[no].slice(-5);
     return son5;

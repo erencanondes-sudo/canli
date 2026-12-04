@@ -3956,6 +3956,10 @@ body.has-layer .ac-kapa svg {
     white-space: nowrap;
 }
 
+.st-tip.link {
+    cursor: pointer;
+}
+
 .st-tip::after {
     content: '';
     position: absolute;
@@ -15301,10 +15305,13 @@ function closeFormTip() {
     formTipKey = null;
 }
 
-function makeFormTip(card, badge, text) {
+/* open: balona dokununca maç açılır (yoksa balon yalnızca yazı) */
+function makeFormTip(card, badge, text, open) {
     const tip = document.createElement('div');
-    tip.className = 'st-tip';
-    tip.textContent = text;
+    tip.className = 'st-tip' + (open ? ' link' : '');
+    tip.textContent = open ? text + ' ›' : text;
+    if (open)
+        tip.addEventListener('click', open);
     card.appendChild(tip);
     const c = card.getBoundingClientRect();
     const r = badge.getBoundingClientRect();
@@ -15316,13 +15323,38 @@ function makeFormTip(card, badge, text) {
     return tip;
 }
 
-function showFormTip(card, badge, text, key) {
+function showFormTip(card, badge, text, key, open) {
     const same = formTip && formTipKey === key;
     closeFormTip();
     if (same)
         return;
-    formTip = makeFormTip(card, badge, text);
+    formTip = makeFormTip(card, badge, text, open);
     formTipKey = key;
+}
+
+/*
+ * Form balonundaki maç açılır: listede varsa hemen; yoksa ligin sezon dosyasından (sezon/{lig}-{sezon});
+ * orada da yoksa maçın günü okunur, maç sayfası veri gelince dolar.
+ */
+function openFormMatch(id, league, season, start) {
+    id = String(id);
+    const open = () => pushPage({ kind: 'match', id: id });
+    if (findMatch(id))
+        return open();
+    const fromDay = () => {
+        openDay(dayKey(new Date(start * 1000 - 4 * 3600000)));
+        open();
+    };
+    if (!season)
+        return fromDay();
+    seasonList(league + '-' + season).then(list => {
+        const match = list && list.find(m => m.id === id);
+        if (!match)
+            return fromDay();
+        if (!MATCH_BY_ID.has(id) && !ODDS_MATCH_BY_ID.has(id))
+            SEASON_MATCHES.set(id, match);
+        open();
+    });
 }
 
 document.addEventListener('click', event => {
@@ -15419,17 +15451,18 @@ function renderStandings(match) {
                     const b = document.createElement('i');
                     b.className = 'fb fb-' + c;
                     b.textContent = c === 'W' ? 'G' : c === 'D' ? 'B' : 'M';
-                    const [rival, home, gf, ga] = t.games[i];
+                    const [rival, home, gf, ga, start, game] = t.games[i];
+                    const open = game ? () => openFormMatch(game, match.league.id, data.sezon, start) : null;
                     /* Maçın kendi sırası: ev sahibi solda ("Milan 2-1 Parma") */
                     const me = team.mid || team.name;
                     const other = teamInfo(rival).mid || teamInfo(rival).name;
                     const text = home ? me + ' ' + gf + '-' + ga + ' ' + other : other + ' ' + ga + '-' + gf + ' ' + me;
                     const key = match.id + '-' + t.id + '-' + i;
-                    b.addEventListener('click', () => showFormTip(card, b, text, key));
+                    b.addEventListener('click', () => showFormTip(card, b, text, key, open));
                     if (key === formTipKey)
-                        reopen = [card, b, text, key];
+                        reopen = [card, b, text, open];
                     if (ids.includes(t.id) && i === t.form.length - 1)
-                        last.push([card, b, text]);
+                        last.push([card, b, text, open]);
                     badges.appendChild(b);
                 });
                 const row = line([String(t.pos), standingsTeam(t.id, team.mid || team.name), badges, t.gf + ':' + t.ga, t.pts], 'st-f' + (ids.includes(t.id) ? ' st-mine' : ''));
@@ -15466,7 +15499,7 @@ function renderStandings(match) {
     });
 
     if (reopen)
-        formTip = makeFormTip(...reopen.slice(0, 3));
+        formTip = makeFormTip(...reopen);
     else if (last.length && !formIntroDone.has(match.id)) {
         /* Dokunulabildiği belli olsun: iki takımın son maçı 2 sn */
         formIntroDone.add(match.id);
