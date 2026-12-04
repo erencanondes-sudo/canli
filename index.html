@@ -16201,7 +16201,15 @@ function renderSummary(match) {
             }
         } else if (event.type === 'miss') {
             label.classList.add('miss');
-            label.textContent = '❌ ' + (event.player ? event.player + ' · ' : '') + 'Penaltı kaçtı';
+            /* Oyuncu üstte, "Penaltı kaçtı" altında */
+            const body = document.createElement('span');
+            body.className = 'var-body';
+            body.textContent = '❌ ' + (event.player || 'Penaltı kaçtı');
+            if (event.player) {
+                body.appendChild(document.createElement('br'));
+                body.appendChild(document.createTextNode('Penaltı kaçtı'));
+            }
+            label.appendChild(body);
         } else if (event.type === 'var') {
             const tag = document.createElement('em');
             tag.className = 'var-tag';
