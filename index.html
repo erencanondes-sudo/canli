@@ -3385,19 +3385,15 @@ body.has-layer .ac-kapa svg {
 
 /* Gol açık yeşil zeminli (ana sayfadaki skor zemininin tonunda), iptal edilen gol açık kırmızı */
 .event-label.goal {
-    border-color: #c9ead3;
-    background: #edf8f0;
+    border-color: #d3eedb;
+    background: #f3fbf5;
 }
 
-/* Kaçan penaltı: golün yeşiliyle aynı tonda kırmızı */
+/* İptal edilen gol, VAR ile gol iptali, kaçan penaltı: golün yeşiliyle aynı tonda kırmızı */
+.event-label.goal-off,
 .event-label.miss {
-    border-color: #f0cccc;
-    background: #fbeeee;
-}
-
-.event-label.goal-off {
-    border-color: #f5d6d6;
-    background: #fff6f6;
+    border-color: #eed3d3;
+    background: #fbf3f3;
 }
 
 /* VAR ile iptal edilen gol: soluk ve üstü çizili, yanında kırmızı "VAR iptal" */
@@ -16193,6 +16189,8 @@ function renderSummary(match) {
             tag.textContent = 'VAR';
             label.appendChild(tag);
             label.appendChild(document.createTextNode(' ' + varText(event.detail) + (event.player ? ' · ' + event.player : '')));
+            if (/goal (cancelled|disallowed)/i.test(String(event.detail || '')))
+                label.classList.add('goal-off');
         } else if (event.type === 'sub') {
             label.classList.add('event-sub');
             [[SUB_IN_ICON, 'span', event.player], [SUB_OUT_ICON, 'small', event.out]].forEach(([icon, tag, name]) => {
