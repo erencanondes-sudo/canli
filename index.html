@@ -6949,7 +6949,7 @@ body:has(#oddsSheet.open) #homeBanner::before {
                     <div class="kp-bar-top"><span class="kp-crit" id="kpBarText"></span><em id="kpBarState">Kupon hazır</em></div>
                     <div class="kp-actions"><button class="kp-light" id="kpEdit">Kriterleri Düzenle</button><button class="kp-light" id="kpAltBar">Alternatif Üret</button></div>
                 </div>
-                <!-- Robot paneli: spor, gün, lig ve en düşük oran, maç sayısı, oran -->
+                <!-- Robot paneli: spor, gün, oran, lig ve en düşük oran, maç sayısı -->
                 <div id="kpPanelWrap"><div id="kpPanel">
                     <div class="kp-head">
                         <span class="kp-avatar" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M3.5 14.5L7.5 10.2L11.2 12.6L16.5 6.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="10.2" r="1.5" fill="#fff"/><circle cx="11.2" cy="12.6" r="1.5" fill="#fff"/><circle cx="16.5" cy="6.2" r="2" fill="#5eead4"/></svg></span>
@@ -6962,6 +6962,17 @@ body:has(#oddsSheet.open) #homeBanner::before {
                     <div class="kp-block">
                         <div class="kp-label"><span>Tarih Seçimi</span><b id="kpDateLbl"></b></div>
                         <div class="kp-row" id="kpDays"></div>
+                    </div>
+                    <div class="kp-block" id="kpOddBlock">
+                        <div class="kp-label"><span>Oran</span><b id="kpOddLbl"></b></div>
+                        <div class="kp-odd-row">
+                            <label class="kp-odd-num kp-odd-box"><input type="number" id="kpOdd" min="1" max="1000" step="0.5" inputmode="decimal" aria-label="Oran"></label>
+                            <input type="range" id="kpSlider" min="0" max="1000" step="1">
+                        </div>
+                        <div class="kp-row kp-presets" id="kpPresets">
+                            <button data-odd="2">2</button><button data-odd="3.5">3.5</button><button data-odd="5">5</button>
+                            <button data-odd="10">10</button><button data-odd="25">25</button><button data-odd="50">50</button>
+                        </div>
                     </div>
                     <div class="kp-block">
                         <div class="kp-label"><span>Lig, Oran Türü ve En Düşük Oran</span><b id="kpFilterLbl">Tüm ligler</b></div>
@@ -6983,17 +6994,6 @@ body:has(#oddsSheet.open) #homeBanner::before {
                             <button data-cnt="1">1 Maç</button><button data-cnt="2">2 Maç</button>
                             <button data-cnt="3" class="active">3 Maç</button><button data-cnt="4">4 Maç</button>
                             <select id="kpMore" aria-label="5-10 maç"><option value="">5–10 ▾</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
-                        </div>
-                    </div>
-                    <div class="kp-block" id="kpOddBlock">
-                        <div class="kp-label"><span>Oran</span><b id="kpOddLbl"></b></div>
-                        <div class="kp-odd-row">
-                            <label class="kp-odd-num kp-odd-box"><input type="number" id="kpOdd" min="1" max="1000" step="0.5" inputmode="decimal" aria-label="Oran"></label>
-                            <input type="range" id="kpSlider" min="0" max="1000" step="1">
-                        </div>
-                        <div class="kp-row kp-presets" id="kpPresets">
-                            <button data-odd="2">2</button><button data-odd="3.5">3.5</button><button data-odd="5">5</button>
-                            <button data-odd="10">10</button><button data-odd="25">25</button><button data-odd="50">50</button>
                         </div>
                     </div>
                     <div class="kp-actions" id="kpRunRow">
