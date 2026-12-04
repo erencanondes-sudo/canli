@@ -3538,6 +3538,17 @@ body.has-layer .ac-kapa svg {
     color: #1d2340;
 }
 
+.momentum-wait {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 300 / 74;
+}
+
+.momentum-wait .load-dot {
+    margin: 0;
+}
+
 .momentum svg {
     display: block;
     width: 100%;
@@ -15867,6 +15878,21 @@ function momentumChart(match) {
     return box;
 }
 
+/*
+ * Maç içeriği gelene kadar grafiğin yeri (liste sonradan kaymasın): yalnızca momentumu olması beklenen maçta (istatistik veren
+ * lig; canlı ya da bugün bitmiş), ortada yanıp sönen kırmızı nokta
+ */
+function momentumWait(match) {
+    if (matchDetails.has(match.id) || !leagueHasDetail(match.league.id) ||
+        !(match.status === 'live' || (match.status === 'done' && match.day === TODAY)))
+        return null;
+    const box = document.createElement('div');
+    box.className = 'momentum';
+    box.innerHTML = '<div class="momentum-head">Momentum</div><div class="momentum-wait"></div>';
+    box.lastChild.appendChild(loadDot());
+    return box;
+}
+
 function renderSummary(match) {
 
     const box = document.getElementById('summaryBox');
@@ -15923,7 +15949,7 @@ function renderSummary(match) {
     } else
         box.appendChild(emptyHero('list', 'Henüz önemli bir olay yok.', 'Maça ait kart, gol, değişiklik veya kritik bir gelişme bulunmuyor.'));
 
-    const chart = momentumChart(match);
+    const chart = momentumChart(match) || momentumWait(match);
     if (chart)
         box.prepend(chart);
 
