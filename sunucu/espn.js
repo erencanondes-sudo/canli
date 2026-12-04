@@ -5,6 +5,7 @@
  *   Liste: ESPN'i gereken maçı (canlı, birazdan başlayacak, yeni bitmiş) olan ligler, lig başına 1 istek (scoreboard).
  *   Ayrıntı: eşleşen ve gereken maç başına DETAY_ARALIK'ta bir 1 istek (summary): istatistik ve olaylar.
  *   ESPN'in maçı bizim maça bağlanır: aynı lig, başlama saati en fazla 15 dk farklı, iki takım adı da benzer.
+ *   İstekler aşağıdaki ESPN istek sırasından (saniyede en fazla 1, opta.js ile ortak).
  *
  * Birleştirme (uygula): API'nin verisi her geldiğinde ve ESPN'in verisi her geldiğinde maçın gösterilen hali yeniden kurulur.
  *   Skor, kırmızı kart: iki kaynaktan büyük olan (geç gelen kaynak geri götürmez). Bir kaynak kendi verdiğini düşürürse
@@ -34,11 +35,46 @@ let sonHataZamani = 0;
 
 const ligde = k => LIG_KODU.has(k.f.league.id);
 
-async function al(yol) {
-    const cevap = await fetch(ADRES + yol, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(10000) });
-    if (!cevap.ok) throw new Error('ESPN ' + cevap.status + ' (' + yol + ')');
-    return cevap.json();
+/*
+ * ESPN İSTEK SIRASI: ESPN'e giden bütün istekler (bu dosya ve opta.js) buradan, birer birer; iki istek arası en az
+ * ESPN_ARALIK (saniyede en fazla 1). Öncelik: 0 bu dosya (canlı skor), 1 opta.js canlı / yeni biten, 2 opta.js geçmiş maçlar.
+ */
+const kuyruk = [[], [], []];
+let pompaliyor = false;
+let sonIstek = 0;
+
+function sirayla(adres, oncelik = 0) {
+    return new Promise((coz, red) => {
+        kuyruk[oncelik].push({ adres, coz, red });
+        pompala();
+    });
 }
+
+async function pompala() {
+    if (pompaliyor) return;
+    pompaliyor = true;
+    try {
+        for (;;) {
+            const sira = kuyruk.find(q => q.length);
+            if (!sira) break;
+            const is = sira.shift();
+            const bekle = sonIstek + A.ESPN_ARALIK - Date.now();
+            if (bekle > 0) await new Promise(r => setTimeout(r, bekle));
+            sonIstek = Date.now();
+            try {
+                const cevap = await fetch(is.adres, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(10000) });
+                if (!cevap.ok) throw new Error('ESPN ' + cevap.status + ' (' + is.adres.replace(/^https:\/\/[^/]+/, '') + ')');
+                is.coz(await cevap.json());
+            } catch (e) {
+                is.red(e);
+            }
+        }
+    } finally {
+        pompaliyor = false;
+    }
+}
+
+const al = yol => sirayla(ADRES + yol, 0);
 
 function hataYaz(e) {
     if (Date.now() - sonHataZamani < 60000) return;
@@ -304,4 +340,4 @@ function unut(gecerli) {
     for (const [e, no] of espnNo) if (no !== null && !gecerli(no)) espnNo.delete(e);
 }
 
-module.exports = { ligde, tur, apiAl, uygula, istatistik, unut };
+module.exports = { ligde, tur, apiAl, uygula, istatistik, unut, sirayla, benzerlik };

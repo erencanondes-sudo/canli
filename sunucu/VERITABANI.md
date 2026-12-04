@@ -112,6 +112,15 @@ Kod: `sunucu/puan.js`. `ayarlar.js` → `LIGLER`'deki bütün ligler. Her çeki�
 | Kadro | API |
 
 - Elle düzeltme kilidi olan maçta ESPN kullanılmaz.
+- **İstek sırası:** ESPN'e giden bütün istekler (bu bölüm ve aşağıdaki Opta) tek sıradan, iki istek arası en az `ESPN_ARALIK` (1 sn). Öncelik: canlı skor (espn.js), Opta canlı / yeni biten, Opta geçmiş maçlar.
+
+### Opta istatistikleri (ESPN)
+
+`ayarlar.js` → `OPTA_LIGLER`: Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Eredivisie, Championship, Şampiyonlar Ligi, Avrupa Ligi. Kod: `sunucu/opta.js`. ESPN'in takım ayrıntısından (`sports.core.api.espn.com/.../competitors/{takım}/statistics`, maç başına 2 istek): ceza sahasında topla buluşma (`touchesInOppBox`), kaçırılan büyük şans (`bigChanceMissed`), direkten dönen top (`hitWoodwork`). Maç içeriğinin istatistiğinde 19–21. sıra (iki takımın API istatistiği de varsa); takım dosyasına istatistikle (`i`) geçer. Süper Lig, İskoçya, Belçika'da ESPN bunları vermiyor.
+
+- **Canlı:** canlı maçta `OPTA_CANLI`'da (2 dk) bir; maç bitince `OPTA_SON` (10 dk) sonra son kez (sunucu açılınca bitmiş görülen dün / bugün maçında da bir kez). ESPN'in maçı, o günün ESPN listesinden (lig ve gün başına 1 istek) espn.js'teki gibi eşleştirilir. Değer değişince maç içeriği (ve bitmiş maçta takım dosyası) yeniden yazılır.
+- **Geçmiş maçlar:** sunucu her açılışta bir kez, sıra boşken: ligin bu sezon biten (dünden eski) maçlarından R2 `mac/{no}.json` içeriğinde bu sayılar olmayanlar (en yeniden eskiye); içerik ve iki takımın dosyasındaki satırın `i`'si güncellenir. Bitince yalnızca R2 okuması kalır (istek yok).
+- **Saklanan:** yalnızca maç içeriğindeki ve takım dosyasındaki 3 sayı. Eşleştirme (maç no → ESPN maç / takım no) ve son değerler yalnızca sunucunun belleğinde, dünden eski maçlar unutulur.
 
 ---
 
@@ -137,7 +146,7 @@ Depodaki `sezonlar.txt`'de yazan lig sezonlarının bütün maçları ve oynanm�
 - Başlangıç: sezon kaydı yapılan liglerin devam eden sezonlarının lig maçları R2'deki maç içeriklerinden bir kez doldurulur (API isteği yok); doldurulan sezonlar `takim/doldurulan2.json` (kadro alanı `k` eklenince baştan dolduruldu). Diğer maçlar (kupa, Avrupa, diğer ligler) 30 Kasım 2026'dan itibaren.
 - Alt liglerde API istatistik vermediği için `i` yok; kadro yoksa oyuncu dakikaları 0.
 
-**Maç öncesi (site):** başlamamış maç açılınca İstatistik sekmesinde iki takımın dosyası okunur (sezon `lig.json`'dan; millî maçlarda maçın yılı). Yalnızca maçın ligindeki (kupada o kupadaki, Avrupa kupaları da ayrı turnuva) maçlar sayılır, az olsa da. Üstte Genel (iki takımın bütün maçları) | İç / Dış (ev sahibinin iç saha, deplasmanın dış saha maçları); 8 kart: MS ve İY G / B / M, KG Var / Yok, 2,5 Üst / Alt ve gol ortalaması, kazanma farkı (1 · 2 · 3+), korner, kart (sarı + kırmızı), ofsayt (yaptığı, rakibinki, toplam ortalama; bilgisi hiç olmayan kart gösterilmez). En altta aralarındaki son maçlar. Skor uzatmalar dahil, penaltı atışları hariç (penaltıyla biten maç beraberlik). Hesap telefonda.
+**Maç öncesi (site):** başlamamış maç açılınca İstatistik sekmesinde iki takımın dosyası okunur (sezon `lig.json`'dan; millî maçlarda maçın yılı). Yalnızca maçın ligindeki (kupada o kupadaki, Avrupa kupaları da ayrı turnuva) maçlar sayılır, az olsa da. Üstte Genel (iki takımın bütün maçları) | İç / Dış (ev sahibinin iç saha, deplasmanın dış saha maçları); 8 kart: MS ve İY G / B / M, KG Var / Yok, 2,5 Üst / Alt ve gol ortalaması, kazanma farkı (1 · 2 · 3+), korner, kart (sarı + kırmızı), ofsayt (yaptığı, rakibinki, toplam ortalama; bilgisi hiç olmayan kart gösterilmez); Opta liglerinde ayrıca ceza sahasında topla buluşma, kaçırılan büyük şans, direkten dönen top (aynı biçimde). En altta aralarındaki son maçlar. Skor uzatmalar dahil, penaltı atışları hariç (penaltıyla biten maç beraberlik). Hesap telefonda.
 
 Dosya: `{ t: takım no, m: { "maç no": satır } }`. Satır takımın gözünden (biz / rakip); sondaki boş alanlar yazılmaz:
 
@@ -335,7 +344,11 @@ Kadro ve istatistik veren liglerde maç öncesi ve canlıyken maçın gün odas�
 | 6 | Faul | 16 | Gol beklentisi (xG) |
 | 7 | Korner | 17 | Önlenen gol |
 | 8 | Ofsayt | 18 | Serbest vuruş |
-| 9 | Topla oynama (%) | | |
+| 9 | Topla oynama (%) | 19 | Ceza sahasında topla buluşma (Opta) |
+| | | 20 | Kaçırılan büyük şans (Opta) |
+| | | 21 | Direkten dönen top (Opta) |
+
+19–21 yalnızca Opta liglerinde (yukarıda "Opta istatistikleri"); öbür maçlarda dizi 19 eleman.
 
 ### Oyuncu istatistiği sırası
 

@@ -29,6 +29,7 @@ const sezon = require('./sezon');
 const bildirim = require('./bildirim');
 const oran = require('./oran');
 const espn = require('./espn');
+const opta = require('./opta');
 const puan = require('./puan');
 const takim = require('./takim');
 const logo = require('./logo');
@@ -224,11 +225,12 @@ function espnUygula(no, k) {
     bildirim.kontrol(k.f, k.olaylar, canliSaatte() && !elle.has(no));
 }
 
-/* Maç içeriği: son ayrıntı cevabından (kadro, API istatistiği), istatistik ESPN'inkiyle birleşir; durum gösterilen hal */
+/* Maç içeriği: son ayrıntı cevabından (kadro, API istatistiği), istatistik ESPN'inkiyle birleşir (Opta liglerinde 19–21. sıra
+   opta.js'ten); durum gösterilen hal */
 function icerik(k, f, bitti) {
     const dokuman = B.macDokumani(f, bitti ? (k.olaylar || []) : null);
     dokuman.durum = durumu(k);
-    dokuman.istatistik = espn.istatistik(k, dokuman.istatistik);
+    dokuman.istatistik = opta.icerigeEkle(k.f.fixture.id, espn.istatistik(k, dokuman.istatistik));
     k.istatistik = dokuman.istatistik;
     return dokuman;
 }
@@ -362,7 +364,7 @@ async function detayCek(nolar) {
                 try {
                     const dokuman = icerik(k, f, bitti);
                     macGunleri(k).forEach(gun => oda.mac(gun, f.fixture.id, dokuman));
-                    if (bitti) takimYaz(k, dokuman);
+                    if (bitti) takimDosyasiYaz(k, dokuman);
                 } catch (e) {
                     console.error('Maç ' + f.fixture.id + ' yazılamadı: ' + e.message);
                 }
@@ -393,8 +395,23 @@ async function espnCek() {
         if (k.detayF && (bitti || detayli.get(k.f.league.id))) {
             const dokuman = icerik(k, k.detayF, bitti);
             macGunleri(k).forEach(gun => oda.mac(gun, no, dokuman));
-            if (bitti) takimYaz(k, dokuman);
+            if (bitti) takimDosyasiYaz(k, dokuman);
         }
+    });
+}
+
+/*
+ * Opta istatistikleri (OPTA_LIGLER): canlı ve yeni biten maçlar, arkada (tur beklemez). Değerler değişince maç içeriği
+ * (son API ayrıntısıyla) yeniden yazılır; bitmiş maçta takım dosyası da.
+ */
+function optaCek() {
+    opta.tur(maclar, durumu, no => {
+        const k = maclar.get(no);
+        if (!k || !k.detayF) return;
+        const bitti = BITTI.has(durumu(k));
+        const dokuman = icerik(k, k.detayF, bitti);
+        macGunleri(k).forEach(gun => oda.mac(gun, no, dokuman));
+        if (bitti) takimDosyasiYaz(k, dokuman);
     });
 }
 
@@ -422,7 +439,7 @@ async function arsivle(gun) {
 }
 
 /* Biten maçın iki takımının sezon dosyası (takim.js); skor ve ilk yarı skoru elle düzeltilmişse düzeltilmiş hali */
-function takimYaz(k, dokuman) {
+function takimDosyasiYaz(k, dokuman) {
     takim.macBitti({ ...k.detayF, goals: k.f.goals, score: k.f.score || k.detayF.score, fixture: { ...k.detayF.fixture, status: k.f.fixture.status } },
         dokuman, k.gun, B.saat(k.f.fixture.timestamp), B.hafta(k.f.league.round));
 }
@@ -706,6 +723,7 @@ function temizle(dun) {
     for (const gun of ozetHali.keys()) if (gun < dun) ozetHali.delete(gun);
     for (const gun of ozetR2Surum.keys()) if (gun < dun) ozetR2Surum.delete(gun);
     espn.unut(no => maclar.has(no));
+    opta.unut(no => maclar.has(no));
     oda.unut(yol => {
         const [tur, ad] = yol.split('/');
         return tur === 'gun' ? ad >= dun : maclar.has(Number(ad));
@@ -749,6 +767,7 @@ async function tur() {
         }
 
         await espnCek();
+        optaCek();
 
         if (yenilenecek.size) await yenile();
 
@@ -776,6 +795,7 @@ async function tur() {
 
         await sezon.adim(lig => ligSezon.has(lig) ? { yil: ligSezon.get(lig), sezon: ligSezonAdi.get(lig) } : null);
         takim.doldur(sezon.devamEdenler());
+        opta.gecmis(sezon.devamEdenler(), no => (takimHali && takimHali.t[no]) || sezon.takimlar.get(no), dun);
         if (takimHali) logo.adim(Object.keys(takimHali.t));
         await puan.adim(new Map([...maclar.values()].map(k => [k.f.league.id, { sezon: k.f.league.season, kupa: kupa.has(k.f.league.id) }])));
 

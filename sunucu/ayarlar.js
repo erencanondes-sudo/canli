@@ -129,6 +129,20 @@ module.exports = {
         { no: 144, kod: 'bel.1' },  /* Belçika Pro League */
         { no: 180, kod: 'sco.2' }   /* İskoçya Championship */
     ],
+    OPTA_LIGLER: [                  /* bu liglerde ESPN'den Opta istatistikleri (opta.js): API-Football lig no → ESPN kodu */
+        { no: 39, kod: 'eng.1' },   /* Premier League */
+        { no: 140, kod: 'esp.1' },  /* La Liga */
+        { no: 135, kod: 'ita.1' },  /* Serie A */
+        { no: 78, kod: 'ger.1' },   /* Bundesliga */
+        { no: 61, kod: 'fra.1' },   /* Ligue 1 */
+        { no: 88, kod: 'ned.1' },   /* Eredivisie */
+        { no: 40, kod: 'eng.2' },   /* Championship */
+        { no: 2, kod: 'uefa.champions' },  /* Şampiyonlar Ligi */
+        { no: 3, kod: 'uefa.europa' }      /* Avrupa Ligi */
+    ],
+    ESPN_ARALIK: 1000,              /* ESPN'e iki istek arası en az (ms); espn.js ve opta.js ortak sıra */
+    OPTA_CANLI: 2 * 60000,          /* canlı maçın Opta istatistikleri bu aralıkla */
+    OPTA_SON: 10 * 60000,           /* maç bitince bu kadar sonra son kez */
     OZET_R2_ARALIK: 30000,
     PUAN_BEKLE: 5 * 60000,          /* ligde maç bitince puan durumu bu kadar sonra çekilir (puan.js) */
     PUAN_TUR_ISTEK: 4,              /* puan durumu için turda en fazla bu kadar API isteği (lig başına 2) */          /* Özet R2'ye (ozet/{gün}.json) en fazla bu aralıkla yazılır (değiştiyse); sitede önbellek de 30 sn */

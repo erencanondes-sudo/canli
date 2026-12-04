@@ -16031,7 +16031,10 @@ function preSummary(rows) {
         margin: [1, 2, 3].map(d => count(r => d < 3 ? r.s[0] - r.s[1] === d : r.s[0] - r.s[1] >= 3)),
         corners: [stat(0, 7), stat(1, 7)],
         cards: [cards(0), cards(1)],
-        offsides: [stat(0, 8), stat(1, 8)]
+        offsides: [stat(0, 8), stat(1, 8)],
+        box: [stat(0, 19), stat(1, 19)],
+        bigMiss: [stat(0, 20), stat(1, 20)],
+        woodwork: [stat(0, 21), stat(1, 21)]
     };
 }
 
@@ -16271,6 +16274,10 @@ function renderPreStats(match, box) {
     preTriple(list, 'Korner İstatistikleri', ['Kullandığı', 'Verdiği'], sums, 'corners');
     preTriple(list, 'Kart İstatistikleri', ['Gördüğü', 'Rakip Kart'], sums, 'cards');
     preTriple(list, 'Ofsayt İstatistikleri', ['Yaptığı', 'Rakip Ofsayt'], sums, 'offsides');
+    /* Opta sayıları (yalnızca veren liglerde; yoksa kart çıkmaz) */
+    preTriple(list, 'Ceza Sahasında Topla Buluşma', ['Kendisi', 'Rakibi'], sums, 'box');
+    preTriple(list, 'Kaçırılan Büyük Şans', ['Kendisi', 'Rakibi'], sums, 'bigMiss');
+    preTriple(list, 'Direkten Dönen Top', ['Kendisi', 'Rakibi'], sums, 'woodwork');
 }
 
 function renderStats(match) {
@@ -16298,8 +16305,9 @@ function renderStats(match) {
     head.textContent = 'MAÇ İSTATİSTİKLERİ';
     box.appendChild(head);
 
-    /* Gol beklentisi (xG) yalnızca veren liglerde; ondalık virgülle */
+    /* Gol beklentisi (xG) yalnızca veren liglerde; ondalık virgülle. Opta sayıları (19–21) yalnızca veren liglerde */
     const xg = match.stats[0][16] != null || match.stats[1][16] != null;
+    const has = i => match.stats[0][i] != null || match.stats[1][i] != null;
     const decimal = value => Number(value).toFixed(2).replace('.', ',');
 
     [
@@ -16307,6 +16315,9 @@ function renderStats(match) {
         xg && ['Gol Beklentisi', decimal(h[16]), decimal(a[16]), h[16], a[16]],
         ['Şut', h[2], a[2]],
         ['İsabetli Şut', h[0], a[0]],
+        has(19) && ['Ceza Sahasında Topla Buluşma', h[19], a[19]],
+        has(20) && ['Kaçırılan Büyük Şans', h[20], a[20]],
+        has(21) && ['Direkten Dönen Top', h[21], a[21]],
         ['Toplam Pas', h[13], a[13]],
         ['Korner', h[7], a[7]],
         ['Ofsayt', h[8], a[8]],

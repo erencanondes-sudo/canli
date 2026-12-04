@@ -159,10 +159,17 @@ function satir(b, icerik, taraf) {
 
 const sira = new Map();   /* dosya → son işin sözü */
 
+function sirayla(dosya, is) {
+    const once = sira.get(dosya) || Promise.resolve();
+    const p = once.then(is).catch(e => console.error('Takım dosyası yazılamadı (' + dosya + '): ' + e.message));
+    sira.set(dosya, p);
+    p.then(() => { if (sira.get(dosya) === p) sira.delete(dosya); });
+    return p;
+}
+
 /* satirlar: { maç no: satır }; dosya okunur, satırlar yazılır, değiştiyse dosya yazılır */
 function guncelle(dosya, takim, satirlar) {
-    const once = sira.get(dosya) || Promise.resolve();
-    const is = once.then(async () => {
+    return sirayla(dosya, async () => {
         const eski = await depo.oku(dosya);
         const veri = eski || { t: takim, m: {} };
         let degisti = !eski;
@@ -172,10 +179,26 @@ function guncelle(dosya, takim, satirlar) {
             degisti = true;
         }
         if (degisti) await depo.yukle(dosya, JSON.stringify(veri));
-    }).catch(e => console.error('Takım dosyası yazılamadı (' + dosya + '): ' + e.message));
-    sira.set(dosya, is);
-    is.then(() => { if (sira.get(dosya) === is) sira.delete(dosya); });
-    return is;
+    });
+}
+
+/*
+ * Geçmiş maçın istatistiği sonradan değişince (opta.js): iki takımın dosyasındaki satırın yalnızca istatistiği (satır yoksa
+ * dokunulmaz). b: { no, lig, gun, sezon, takimlar: [ev, dep] }
+ */
+function istatistikYaz(b, istatistik) {
+    return Promise.all([0, 1].map(taraf => {
+        const dosya = dosyaAdi(b, b.takimlar[taraf]);
+        return sirayla(dosya, async () => {
+            const veri = await depo.oku(dosya);
+            const s = veri && veri.m && veri.m[b.no];
+            if (!s) return;
+            const i = [istatistik[taraf] || null, istatistik[1 - taraf] || null];
+            if (JSON.stringify(s.i) === JSON.stringify(i)) return;
+            s.i = i;
+            await depo.yukle(dosya, JSON.stringify(veri));
+        });
+    }));
 }
 
 /* İki takımın satırları dosyalarına */
@@ -246,4 +269,4 @@ function doldur(sezonlar) {
     })().catch(e => console.error('Takım doldurma: ' + e.message)).finally(() => { dolduruluyor = false; });
 }
 
-module.exports = { macBitti, doldur, MILLI };
+module.exports = { macBitti, doldur, istatistikYaz, MILLI };
