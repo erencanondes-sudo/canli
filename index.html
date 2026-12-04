@@ -1799,6 +1799,11 @@ body.rows-in .score-team.away > .tlogo { margin-left: .2rem; }
     margin: .6em 0 0;
 }
 
+/* Liste boşken (yükleniyor, maç yok, bağlantı hatası) görünmez; maçlarla birlikte görünür */
+#liveList:has(> .home-empty) + .trial-view {
+    display: none;
+}
+
 .trial-view button {
     padding: .45em .3em;
     border: 1px solid #d5dae3;
