@@ -14935,8 +14935,8 @@ let homeSwipe = null;
 
 homeMain.addEventListener('touchstart', event => {
 
-    /* Gün düğmeleri kendi içinde yana kayar; sayfa değişmez. */
-    if (event.touches.length !== 1 || event.target.closest('#liveTools, .tool-row, #oddsSearchBox, #anDayRow, #anSearchRow, #kpOddBlock')) {
+    /* Gün düğmeleri kendi içinde yana kayar, kupon oranının çubuğu da kendisi kayar; sayfa değişmez (oran bölümünün kalanında değişir). */
+    if (event.touches.length !== 1 || event.target.closest('#liveTools, .tool-row, #oddsSearchBox, #anDayRow, #anSearchRow, #kpSlider')) {
         homeSwipe = null;
         return;
     }
