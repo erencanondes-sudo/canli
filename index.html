@@ -15463,7 +15463,8 @@ function renderStandings(match) {
                         reopen = [card, b, text, open];
                     if (ids.includes(t.id) && i === t.form.length - 1)
                         last.push([card, b, text, open]);
-                    badges.appendChild(b);
+                    /* En yeni maç solda (son5'te en yeni sonda) */
+                    badges.prepend(b);
                 });
                 const row = line([String(t.pos), standingsTeam(t.id, team.mid || team.name), badges, t.gf + ':' + t.ga, t.pts], 'st-f' + (ids.includes(t.id) ? ' st-mine' : ''));
                 row.firstChild.classList.add('st-pos');
