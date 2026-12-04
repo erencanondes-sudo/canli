@@ -4289,6 +4289,14 @@ body.has-layer .ac-kapa svg {
     color: #64748b;
 }
 
+.ps-count {
+    margin-top: .4em;
+    text-align: center;
+    font-size: .5625rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
 .ps-total {
     margin-bottom: .4em;
     text-align: center;
@@ -4304,8 +4312,9 @@ body.has-layer .ac-kapa svg {
     text-align: center;
 }
 
+/* Kutular yaklaşık %20 kısa (yalnızca iç boşluk azaldı, yazı aynı) */
 .ps-margins div {
-    padding: .35em .1em;
+    padding: .1rem .1em;
     border: 1px solid #e2e8f0;
     border-radius: .4rem;
     background: #f8fafc;
@@ -15953,8 +15962,8 @@ function preBar(parts) {
     return bar;
 }
 
-/* MS, İY: G / B / M (0 olan yazılmaz, yeri boş kalır) */
-function preResults(box, title, sums, key, totalKey) {
+/* MS, İY: G / B / M (0 olan yazılmaz, yeri boş kalır); count: çubuğun altında toplam maç */
+function preResults(box, title, sums, key, totalKey, count) {
     const card = preCard(box, title, null, true);
     preSides(card, side => {
         const sum = sums[side];
@@ -15972,6 +15981,12 @@ function preResults(box, title, sums, key, totalKey) {
             line.appendChild(span);
         });
         el.append(line, preBar([[gp, 'w'], [bp, 'd'], [mp, 'l']]));
+        if (count) {
+            const note = document.createElement('div');
+            note.className = 'ps-count';
+            note.textContent = '(Toplam ' + total + ' Maç)';
+            el.appendChild(note);
+        }
         return el;
     });
 }
@@ -16002,7 +16017,7 @@ function preBinary(box, title, pill, sums, key, yes, no, extra) {
 
 /* Kazanma farkı */
 function preMargins(box, sums) {
-    const card = preCard(box, 'Kazanma Farkı (1 · 2 · 3+ Gol)', null, true);
+    const card = preCard(box, 'Kazanma Farkı', null, true);
     preSides(card, side => {
         const sum = sums[side];
         const el = document.createElement('div');
@@ -16116,7 +16131,7 @@ function renderPreStats(match, box) {
     list.className = 'ps-list';
     box.appendChild(list);
 
-    preResults(list, 'MS Taraf İstatistikleri', sums, 'ms', 'n');
+    preResults(list, 'MS Taraf İstatistikleri', sums, 'ms', 'n', true);
     preMargins(list, sums);
     preResults(list, 'İY Taraf İstatistikleri', sums, 'iy', 'iyN');
 
