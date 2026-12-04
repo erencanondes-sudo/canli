@@ -3502,6 +3502,15 @@ body.has-layer .ac-kapa svg {
     background: #d93025;
 }
 
+.card-line .card-icon {
+    margin-right: .4em;
+    vertical-align: -.1em;
+}
+
+.var-body {
+    display: block;
+}
+
 /* İLK YARI / İKİNCİ YARI / MAÇ SONU: çizginin üstünde lacivert hap */
 .half-line {
     position: relative;
@@ -16188,7 +16197,15 @@ function renderSummary(match) {
             tag.className = 'var-tag';
             tag.textContent = 'VAR';
             label.appendChild(tag);
-            label.appendChild(document.createTextNode(' ' + varText(event.detail) + (event.player ? ' · ' + event.player : '')));
+            /* Kararın altında oyuncu */
+            const body = document.createElement('span');
+            body.className = 'var-body';
+            body.textContent = varText(event.detail);
+            if (event.player) {
+                body.appendChild(document.createElement('br'));
+                body.appendChild(document.createTextNode(event.player));
+            }
+            label.appendChild(body);
             if (/goal (cancelled|disallowed)/i.test(String(event.detail || '')))
                 label.classList.add('goal-off');
         } else if (event.type === 'sub') {
@@ -16205,12 +16222,16 @@ function renderSummary(match) {
                 label.appendChild(line);
             });
         } else {
+            /* Kart adın başında (ad iki satıra inerse kart ilk satırda kalır) */
+            const line = document.createElement('span');
+            line.className = 'card-line';
             const icon = document.createElement('span');
             icon.className = 'card-icon' + (event.type === 'red' ? ' red' : '');
-            label.appendChild(icon);
-            label.appendChild(document.createTextNode(
+            line.appendChild(icon);
+            line.appendChild(document.createTextNode(
                 event.player || (event.type === 'red' ? 'Kırmızı kart' : 'Sarı kart')
             ));
+            label.appendChild(line);
         }
 
         (event.side === 'home' ? home : away).appendChild(label);
