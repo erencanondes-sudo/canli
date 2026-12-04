@@ -6718,6 +6718,15 @@ body:has(#oddsSheet.open) #homeBanner::before {
 #homePage .league-head {
     padding-top: .24075rem;
     padding-bottom: .24075rem;
+    font-size: .6875rem;
+}
+
+/* Ana sayfa lig satırında basılabilen kısım (bayrak, ülke, lig adı); dizilişi satırınkiyle aynı */
+.league-link {
+    display: flex;
+    align-items: center;
+    gap: .5em;
+    cursor: pointer;
 }
 
 /* Maç satırı biraz alçak */
@@ -10558,16 +10567,16 @@ function renderLiveRows() {
 
         const head = document.createElement('div');
         head.className = 'league-head';
-        head.innerHTML = league.flag + '<span></span>';
-        head.querySelector('span').textContent = league.country + ' · ';
-        head.appendChild(document.createTextNode(league.name));
+        /* Lig sayfası yalnızca bayrak, ülke ve lig adına basınca (satırın kalanı değil) */
+        const link = document.createElement('div');
+        link.className = 'league-link';
+        link.innerHTML = league.flag + '<span></span>';
+        link.querySelector('span').textContent = league.country + ' · ';
+        link.appendChild(document.createTextNode(league.name));
+        link.addEventListener('click', () => pushPage({ kind: 'league', id: league.id }));
+        head.appendChild(link);
 
         head.appendChild(leagueBell(block, list));
-        /* Başlığa basınca (zil dışında) lig sayfası */
-        head.addEventListener('click', event => {
-            if (!event.target.closest('.league-bell'))
-                pushPage({ kind: 'league', id: league.id });
-        });
 
         block.appendChild(head);
         list.forEach(m => block.appendChild(cachedRow('live', m, searching)));
