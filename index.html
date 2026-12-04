@@ -15814,7 +15814,7 @@ function renderHeadToHead(box, list) {
  * goller (iptal olmayan) çubukların üstünde / altında top. En az 2 parça yoksa çizilmez.
  */
 function momentumChart(match) {
-    const parts = (matchDetails.get(match.id) || {}).momentum;
+    const parts = ((matchDetails.get(match.id) || {}).doc || {}).momentum;
     if (!parts || parts.length < 2)
         return null;
 
