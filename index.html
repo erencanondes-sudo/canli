@@ -3579,13 +3579,6 @@ body.has-layer .ac-kapa svg {
     border-bottom: .0625rem solid #eef0f4;
 }
 
-.momentum-head {
-    margin-bottom: .3rem;
-    font-size: .8125rem;
-    font-weight: 800;
-    color: #1d2340;
-}
-
 .momentum-wait {
     display: flex;
     align-items: center;
@@ -16140,16 +16133,25 @@ function momentumChart(match) {
         from = to;
     });
 
+    /* Futbol topu (çapı 6): beyaz yuvarlak, ortada lacivert beşgen, dikişler ve kenarda yarım yamalar */
+    const ball = (cx, cy) => {
+        const at = (r, a) => (cx + r * Math.sin(a)).toFixed(2) + ',' + (cy - r * Math.cos(a)).toFixed(2);
+        const step = Math.PI * 2 / 5;
+        const five = [0, 1, 2, 3, 4];
+        return '<circle cx="' + cx + '" cy="' + cy + '" r="3" fill="white"/>' +
+            '<polygon points="' + five.map(i => at(1.35, i * step)).join(' ') + '" fill="#1d2340"/>' +
+            five.map(i => '<line x1="' + at(1.35, i * step).replace(',', '" y1="') + '" x2="' + at(2.2, i * step).replace(',', '" x2b="') +
+                '" stroke="#1d2340" stroke-width=".45"/>').join('').replace(/" x2b="/g, '" y2="') +
+            five.map(i => '<polygon points="' + [at(2.2, i * step), at(3.1, i * step - .42), at(3.1, i * step + .42)].join(' ') + '" fill="#1d2340"/>').join('') +
+            '<circle cx="' + cx + '" cy="' + cy + '" r="3" fill="none" stroke="#1d2340" stroke-width=".6"/>';
+    };
     goals.forEach(g => {
-        const at = x(pos(g.minute, g.extra));
-        const home = g.side === 'home';
-        svg += '<circle cx="' + at + '" cy="' + (home ? TOP + 1 : TOP + H * 2 - 1) + '" r="3" fill="white" stroke="#1d2340" stroke-width=".9"/>' +
-            '<circle cx="' + at + '" cy="' + (home ? TOP + 1 : TOP + H * 2 - 1) + '" r="1.1" fill="#1d2340"/>';
+        svg += ball(x(pos(g.minute, g.extra)), g.side === 'home' ? TOP + 1 : TOP + H * 2 - 1);
     });
 
     const box = document.createElement('div');
     box.className = 'momentum';
-    box.innerHTML = '<div class="momentum-head">Momentum</div><svg viewBox="0 0 ' + W + ' ' + (TOP + H * 2 + 12) + '" aria-hidden="true">' + svg +
+    box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + (TOP + H * 2 + 12) + '" aria-hidden="true">' + svg +
         '<text x="0" y="' + (TOP + 7) + '" font-size="7" font-weight="700" fill="#22a35a"></text>' +
         '<text x="0" y="' + (TOP + H * 2 - 2) + '" font-size="7" font-weight="700" fill="#f0743a"></text></svg>';
     const labels = box.querySelectorAll('svg > text:nth-last-of-type(-n+2)');
@@ -16168,7 +16170,7 @@ function momentumWait(match) {
         return null;
     const box = document.createElement('div');
     box.className = 'momentum';
-    box.innerHTML = '<div class="momentum-head">Momentum</div><div class="momentum-wait"></div>';
+    box.innerHTML = '<div class="momentum-wait"></div>';
     box.lastChild.appendChild(loadDot());
     return box;
 }
