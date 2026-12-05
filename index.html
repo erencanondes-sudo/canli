@@ -8413,7 +8413,9 @@ function checkNames(version) {
 /*
  * HIZLI KAYNAK (başka bir bilgisayardaki skor sunucusu), gün odasından:
  *   h { no: "2-1" } onaylı skor, u { no: "2-2" | "k" } uyarı ("2-2" gol bekleniyor, "k" genel uyarı),
- *   hd { no: ["2Y", değiştiği an (sunucu saati, ms)] } maçın durumu, hk { no: "0-1" } kırmızı kart sayısı
+ *   hd { no: ["2Y", değiştiği an (sunucu saati, ms)] } maçın durumu, hk { no: "0-1" } kırmızı kart sayısı,
+ *   hb { no: şu anki devrenin başlama anı (ms) } (program gönderir; dakika bundan sayılır, yoksa hd'nin anından),
+ *   hg { no: [[taraf 0/1, dakika, uzatma], ...] } hızlı skordan gelen gollerin dakikası (oda yazar; Özet'te olayı gelmeyen gol için)
  * Skor, durum ve kırmızı kartta iki kaynaktan (API, hızlı) en son değişen gösterilir; ilk açılışta farklıysa hızlı.
  * Hızlı durum API'den farklıysa dakika, durumun hızlı kaynakta değiştiği andan sayılır.
  * Uyarı geldikten sonra skor değişirse uyarı gizlenir.
@@ -8424,6 +8426,17 @@ const fastScores = new Map();   /* maç no → "2-1" */
 const fastWarns = new Map();    /* maç no → "2-2" | "k" */
 const fastStates = new Map();   /* maç no → ["2Y", an] */
 const fastReds = new Map();     /* maç no → "0-1" */
+const fastStarts = new Map();   /* maç no → devrenin başlama anı (ms) */
+const fastGoals = new Map();    /* maç no → [[taraf, dakika, uzatma], ...] */
+
+/* Hızlı devrenin dakika aralığı (2. uzatma 105'ten): şu anki devrenin başlama anından dakika */
+const FAST_HALVES = { '1Y': [0, 45], '2Y': [45, 90], UZ1: [90, 105], UZ2: [105, 120] };
+
+function fastMinute(state, start) {
+    const [base, end] = FAST_HALVES[state];
+    const minute = Math.max(1, Math.floor((serverNow() - start) / 60000) + 1) + base;
+    return minute > end ? [end, minute - end] : [minute, null];
+}
 
 /* Hızlı kaynağın durumunun API karşılığı (sitenin yazısı da buradan: İY, UA, PEN, MS, DUR, YRD, ERT, İPT) */
 const FAST_CODES = {
@@ -8472,6 +8485,13 @@ function applyFast(match) {
         const clock = match.halfStart ? halfMinute(code, match.halfStart) : null;
         match.minute = clock ? clock[0] : null;
         match.extra = clock ? clock[1] : null;
+    }
+
+    /* Programın gönderdiği devre başlama anı: devre aynıysa dakika bundan (API'ninkinden önce gelir, saniye saniye akar) */
+    const start = fastStarts.get(match.id);
+    if (start && state && FAST_HALVES[state[0]] && FAST_CODES[state[0]] === match.code) {
+        match.halfStart = start;
+        [match.minute, match.extra] = fastMinute(state[0], start);
     }
 
     /* Kırmızı kart */
@@ -8527,6 +8547,14 @@ function takeFast(fast, initial) {
     });
     take(fast.hd, fastStates, 'state', (a, b) => a[0] === b[0] && a[1] === b[1]);
     take(fast.hk, fastReds, 'red', (a, b) => a === b);
+    Object.entries(fast.hb || {}).forEach(([id, value]) => {
+        if (value === null) fastStarts.delete(id);
+        else fastStarts.set(id, value);
+    });
+    Object.entries(fast.hg || {}).forEach(([id, value]) => {
+        if (value === null) fastGoals.delete(id);
+        else fastGoals.set(id, value);
+    });
     Object.entries(fast.h || {}).forEach(([id, value]) => {
         if ((fastScores.get(id) ?? null) === value)
             return;
@@ -9178,7 +9206,7 @@ function openDay(day) {
 
         if (message.t === 'l') {
             /* Liste: hızlı kaynağın bu günün maçlarındaki değerleri de baştan */
-            const fast = { h: {}, u: {}, hd: {}, hk: {} };
+            const fast = { h: {}, u: {}, hd: {}, hk: {}, hb: {}, hg: {} };
             Object.keys(message.r || {}).forEach(no => {
                 Object.keys(fast).forEach(kind => {
                     fast[kind][no] = (message[kind] || {})[no] ?? null;
@@ -16225,7 +16253,9 @@ function renderSummary(match) {
     ['home', 'away'].forEach((side, i) => {
         const missing = ((match.score || [])[i] || 0) -
             shown.filter(e => e.type === 'goal' && !e.cancelled && e.side === side).length;
-        const seenMinutes = (goalMinutes.get(match.id) || [[], []])[i];
+        /* Dakika: odanın hızlı skordan yazdığı (hg), yoksa sayfa açıkken görülen */
+        const fastMinutes = (fastGoals.get(match.id) || []).filter(g => g[0] === i && g[1] != null).map(g => [g[1], g[2]]);
+        const seenMinutes = fastMinutes.length >= missing ? fastMinutes : (goalMinutes.get(match.id) || [[], []])[i];
         for (let n = 0; n < missing; n++) {
             const [minute, extra] = seenMinutes[seenMinutes.length - missing + n] || [];
             guessed.push({ side: side, type: 'goal', minute: minute ?? null, extra: extra });
