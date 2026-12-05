@@ -5561,7 +5561,7 @@ body.has-layer .ac-kapa svg {
 
 .team-hero {
     position: relative;
-    height: 4.75rem;
+    height: 4.625rem;
     margin: .75rem 0 .6rem;
     border-radius: .75rem;
     overflow: hidden;
@@ -5598,16 +5598,21 @@ body.has-layer .ac-kapa svg {
     padding-right: 6rem;
 }
 
+/* Logo beyaz yuvarlak zeminde (kapağın rengiyle aynı renkteki logolar da görünsün); logonun kendisi 3,5rem */
 .th-logo {
     flex: none;
+    box-sizing: content-box;
     width: 3.5rem;
     height: 3.5rem;
+    padding: .25rem;
+    border-radius: 50%;
+    background: white;
     object-fit: contain;
 }
 
 .th-main .tlogo.mini.th-logo {
-    width: 3rem;
-    height: 3.4rem;
+    width: 3.5rem;
+    height: 3.5rem;
     font-size: 2rem;
 }
 
@@ -5773,12 +5778,12 @@ body.has-layer .ac-kapa svg {
 #teamBody .score-row.next { background: #eef4ff; }
 /*
  * Takım sayfası: kapak (tasarım 9) üstte sabit; altında lig başlığı sabit, bölümün son maçıyla birlikte yukarı kayar
- * (sonraki lig / kupanın başlığı yerine gelir). Kapak yüksekliği: .75 + 4,75 + .6 = 6,1rem
+ * (sonraki lig / kupanın başlığı yerine gelir). Kapak yüksekliği: .75 + 4,625 + .6 = 5,975rem
  */
 #teamBox.has-hero #teamHero { position: sticky; top: 0; z-index: 3; margin: 0 -1rem; padding: .75rem 1rem .6rem; background: #f4f5f7; }
 #teamBox.has-hero .team-hero { margin: 0; }
 .tm-section { margin-top: .6em; }
-.tm-head { position: sticky; top: 6.1rem; z-index: 2; display: flex; align-items: center; gap: .45em; margin: 0 -1rem; padding: .35em 1.2rem .45em; background: #f4f5f7; font-size: .8125rem; font-weight: 800; color: #1d2340; }
+.tm-head { position: sticky; top: 5.975rem; z-index: 2; display: flex; align-items: center; gap: .45em; margin: 0 -1rem; padding: .35em 1.2rem .45em; background: #f4f5f7; font-size: .8125rem; font-weight: 800; color: #1d2340; }
 .tm-league-logo { flex: none; width: 1.5em; height: 1.5em; object-fit: contain; }
 /* Takım sayfasında maçın tarihi ve haftası küçük, ince */
 #teamBody .score-date { font-size: .5rem; font-weight: 500; }
