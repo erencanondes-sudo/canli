@@ -3129,6 +3129,10 @@ body.has-layer .ac-kapa svg {
     padding: 0 .5rem;
 }
 
+#detailSheet .tab-page[data-page="lineup"] .lineup {
+    padding-left: .25rem;
+}
+
 #detailSheet .tab-page[data-page="lineup"] .bench .lineup-player b {
     color: #1d2340;
 }
@@ -3152,6 +3156,8 @@ body.has-layer .ac-kapa svg {
 }
 
 .pp-goal { left: -1em; top: .05em; }
+/* Kendi kalesine gol: top kırmızı */
+.own-ball { font-style: normal; filter: grayscale(1) sepia(1) saturate(9) hue-rotate(-45deg) brightness(.85); }
 .pp-goal sup { align-self: flex-start; margin: -.4em 0 0 -.25em; font-size: 1em; font-weight: 800; color: #d93025; text-shadow: 0 0 .15em #fff, 0 0 .15em #fff; }
 /* Kart formanın gövdesinin soluna bitişik, alt kenarları aynı hizada (gövde formanın %21'inden başlar) */
 .pp-card { right: 79%; bottom: 0; }
@@ -3173,8 +3179,9 @@ body.has-layer .ac-kapa svg {
 /* Oyuncu listesi: iki takım yan yana */
 .lineup {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: .9em;
+    /* minmax(0,…): uzun satır sütunu genişletip ekrandan taşırmasın, ad kısalsın */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: .6em;
     font-size: .875rem;
 }
 
@@ -3217,16 +3224,20 @@ body.has-layer .ac-kapa svg {
 .lineup-line {
     display: flex;
     align-items: center;
-    gap: .5em;
+    gap: .35em;
 }
 
 .lineup-instead {
-    margin-left: 2.1em;
+    margin-left: 1.65em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: .75em;
     color: #9aa0ab;
+}
+
+.lineup-line > span {
+    font-size: .9em;
 }
 
 .lineup-player span {
@@ -3238,9 +3249,9 @@ body.has-layer .ac-kapa svg {
 
 .lineup-player b {
     flex: none;
-    width: 1.6em;
+    width: 1.3em;
     text-align: right;
-    font-size: .9em;
+    font-size: .8em;
     color: #1d2340;
 }
 
@@ -3257,7 +3268,7 @@ body.has-layer .ac-kapa svg {
 .lineup-player small {
     flex: none;
     margin-left: auto;
-    font-size: .75em;
+    font-size: .65em;
     font-weight: 700;
     color: #9aa0ab;
 }
@@ -16989,12 +17000,23 @@ function pitchName(name, keeper) {
     return short.length > 8 ? short.slice(0, 7).join('') + '.' : short.join('');
 }
 
+/* Kendi kalesine gol: kırmızı top (birden fazlaysa ×N) */
+function ownBall(count) {
+    const o = document.createElement('i');
+    o.className = 'own-ball';
+    o.textContent = '⚽';
+    const box = document.createDocumentFragment();
+    box.appendChild(o);
+    if (count > 1) box.appendChild(document.createTextNode('×' + count));
+    return box;
+}
+
 /* Olay işaretleri (liste için tek satır) */
 function eventMarks(ev) {
     const em = document.createElement('em');
     if (!ev) return em;
     if (ev.goals) em.appendChild(document.createTextNode('⚽' + (ev.goals > 1 ? '×' + ev.goals : '')));
-    if (ev.own) em.appendChild(document.createTextNode('⚽(KK)'));
+    if (ev.own) em.appendChild(ownBall(ev.own));
     if (ev.card) {
         const c = document.createElement('span');
         c.className = 'card-icon' + (ev.card === 'red' ? ' red' : '');
@@ -17428,8 +17450,10 @@ function playerShirt(number, name, color, ev, blackEdge, keeper) {
         if (ev.goals || ev.own) {
             const g = document.createElement('span');
             g.className = 'pp-goal';
-            const count = ev.goals + ev.own;
-            g.textContent = '⚽';
+            /* İki tür de varsa sayı yazılmaz, her top bir tür */
+            const count = ev.goals && ev.own ? 1 : ev.goals + ev.own;
+            if (ev.goals) g.appendChild(document.createTextNode('⚽'));
+            if (ev.own) g.appendChild(ownBall(1));
             /* 2 ve daha fazla gol: sayı topun sağ üstünde (üslü sayı gibi) */
             if (count > 1) {
                 const n = document.createElement('sup');
