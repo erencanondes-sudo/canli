@@ -3133,10 +3133,6 @@ body.has-layer .ac-kapa svg {
     padding-left: .25rem;
 }
 
-#detailSheet .tab-page[data-page="lineup"] .bench .lineup-player b {
-    color: #1d2340;
-}
-
 #detailSheet .tab-page[data-page="lineup"] .bench .lineup-player small {
     color: #6b7280;
 }
@@ -3228,7 +3224,7 @@ body.has-layer .ac-kapa svg {
 }
 
 .lineup-instead {
-    margin-left: 1.65em;
+    margin-left: 2.37em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -3247,14 +3243,6 @@ body.has-layer .ac-kapa svg {
     white-space: nowrap;
 }
 
-.lineup-player b {
-    flex: none;
-    width: 1.3em;
-    text-align: right;
-    font-size: .8em;
-    color: #1d2340;
-}
-
 .lineup-player em {
     flex: none;
     display: flex;
@@ -3267,7 +3255,7 @@ body.has-layer .ac-kapa svg {
 
 .lineup-player small {
     flex: none;
-    margin-left: auto;
+    width: 2.2em;
     font-size: .65em;
     font-weight: 700;
     color: #9aa0ab;
@@ -17521,24 +17509,21 @@ function ratingBadge(ev) {
     return b;
 }
 
-/* Oyuncu satırı: numara, ad, olay işaretleri, mevki; oyuna girdiyse altında kimin yerine girdiği */
-function playerRow([number, player, position], events, side) {
+/* Oyuncu satırı: mevki, ad, olay işaretleri; oyuna girdiyse altında kimin yerine girdiği */
+function playerRow([, player, position], events, side) {
     const wrap = document.createElement('div');
     wrap.className = 'lineup-player';
     wrap.dataset.side = side;
     wrap.dataset.name = player || '';
     const row = document.createElement('div');
     row.className = 'lineup-line';
-    row.innerHTML = '<b></b><span></span>';
-    row.querySelector('b').textContent = number === null ? '' : number;
+    row.innerHTML = '<small></small><span></span>';
+    row.querySelector('small').textContent = POSITIONS[position] || '';
     row.querySelector('span').textContent = player || '';
     const ev = events.get(player);
     row.appendChild(eventMarks(ev));
     if (ev && ev.rating)
         row.appendChild(ratingBadge(ev));
-    const pos = document.createElement('small');
-    pos.textContent = POSITIONS[position] || '';
-    row.appendChild(pos);
     wrap.appendChild(row);
     if (ev && ev.inFor) {
         const instead = document.createElement('div');
