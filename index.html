@@ -1695,8 +1695,9 @@ button {
 
 .score-status.live {
     position: relative;
-    background: #fde4e2;
-    color: #d93025;
+    /* Canlı: dolu kırmızı hap, beyaz dakika (skor kutusuyla aynı kırmızı) */
+    background: #d93025;
+    color: white;
     font-size: .59375rem;
 }
 
@@ -1765,7 +1766,9 @@ button {
 }
 
 .score-mid.live {
-    color: #d93025;
+    border-radius: .4rem;
+    background: #d93025;
+    color: white;
 }
 
 /*
@@ -1832,9 +1835,9 @@ body.score-bg.bg-blue .score-mid {
     background: #f6f9ff;
 }
 
-/* Canlı maçta aynı tonda kırmızı */
+/* Canlı maçta zeminli görünümlerde de dolu kırmızı */
 body.score-bg .score-mid.live {
-    background: #fff6f6;
+    background: #d93025;
 }
 
 
