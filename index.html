@@ -5768,11 +5768,14 @@ body.has-layer .ac-kapa svg {
 .tm-date { min-width: 3.2em; font-size: .85em; font-weight: 700; color: #6b7080; }
 .tm-res { min-width: 1.6em; padding: .15em .35em; border-radius: .4em; font-size: .78em; font-weight: 800; text-align: center; color: white; }
 .tm-res:empty { visibility: hidden; }
-/* Takım sayfası (ana sayfa satırı): sonuç zilin sütununda, biraz solda; bugüne en yakın maç açık mavi; lig logosu lig adının solunda */
+/* Takım sayfası (ana sayfa satırı): sonuç zilin sütununda, biraz solda; bugüne en yakın maç açık mavi; başlıkta lig logosu ve adı */
 .score-row > .tm-res { justify-self: end; margin-right: .35em; font-size: .7em; }
 #teamBody .score-row.next { background: #eef4ff; }
-/* Lacivert satırda koyu logolar da görünsün diye beyaz yuvarlak içinde */
-.tm-league-logo { flex: none; box-sizing: border-box; width: 1.45em; height: 1.45em; padding: .12em; border-radius: 50%; background: white; object-fit: contain; }
+.tm-head { display: flex; align-items: center; gap: .45em; margin: 1em .2em .45em; font-size: .8125rem; font-weight: 800; color: #1d2340; }
+.tm-head:first-child { margin-top: 0; }
+.tm-league-logo { flex: none; width: 1.5em; height: 1.5em; object-fit: contain; }
+/* Takım sayfasında maçın tarihi ve haftası küçük, ince */
+#teamBody .score-date { font-size: .5625rem; font-weight: 500; }
 .tm-res.g { background: #0c7a58; }
 .tm-res.b { background: #8a8f9c; }
 .tm-res.m { background: #c0392b; }
@@ -6805,14 +6808,8 @@ body:has(#oddsSheet.open) #homeBanner::before {
     font-size: .75rem;
 }
 
-/* Ana sayfada satır 3 birim alçak (yazı aynı; yükseklik zilin dokunma alanı + bu boşluk; puan tablosununki aynı kalır).
-   Takım sayfasında da aynı (zil yok: yükseklik zilinki kadar) */
-#teamBody .league-head {
-    min-height: 1.4815rem;
-}
-
-#homePage .league-head,
-#teamBody .league-head {
+/* Ana sayfada satır 3 birim alçak (yazı aynı; yükseklik zilin dokunma alanı + bu boşluk; puan tablosununki aynı kalır) */
+#homePage .league-head {
     padding-top: .17825rem;
     padding-bottom: .17825rem;
     font-size: .6875rem;
@@ -11920,15 +11917,13 @@ function drawTeamSeason(team, sections, content) {
     }
     const next = nearestMatch(sections.flatMap(section => section.list).sort((a, b) => a.date - b.date));
 
-    /* Ana sayfadaki gibi: lig kutusu (lacivert lig satırı: bayrak, ülke, lig logosu, lig adı) ve maç satırları; zil yerinde G / B / M */
+    /* Lig logosu ve adı (başlık), altında ana sayfadaki gibi maç satırları (beyaz kutuda); zil yerinde G / B / M */
     sections.forEach(section => {
         const league = leagueInfo(section.league);
         const block = document.createElement('div');
         block.className = 'league-block';
         const head = document.createElement('div');
-        head.className = 'league-head';
-        head.innerHTML = (league.flag || '') + '<span></span>';
-        head.querySelector('span').textContent = league.country ? league.country + ' · ' : '';
+        head.className = 'tm-head';
         const logo = logoUrl('l', section.league, 64);
         if (logo) {
             const img = document.createElement('img');
@@ -11939,7 +11934,7 @@ function drawTeamSeason(team, sections, content) {
             head.appendChild(img);
         }
         head.appendChild(document.createTextNode(league.name));
-        block.appendChild(head);
+        content.appendChild(head);
 
         section.list.forEach(m => {
             const home = m.home.id === team.id;
