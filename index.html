@@ -1707,6 +1707,15 @@ button {
     left: calc(100% - .45em);
 }
 
+/* Canlı dakikanın ' işareti yavaşça yanıp söner */
+.score-status.live .minute-tick {
+    animation: minuteTick 2.4s ease-in-out infinite;
+}
+
+@keyframes minuteTick {
+    50% { opacity: .15; }
+}
+
 .score-status.done {
     background: #e9ecf2;
     color: #555a66;
@@ -1766,9 +1775,7 @@ button {
 }
 
 .score-mid.live {
-    border-radius: .4rem;
-    background: #d93025;
-    color: white;
+    color: #d93025;
 }
 
 /*
@@ -1835,9 +1842,9 @@ body.score-bg.bg-blue .score-mid {
     background: #f6f9ff;
 }
 
-/* Canlı maçta zeminli görünümlerde de dolu kırmızı */
+/* Canlı maçta aynı tonda kırmızı (biraz koyu) */
 body.score-bg .score-mid.live {
-    background: #d93025;
+    background: #fdeceb;
 }
 
 
