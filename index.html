@@ -5768,12 +5768,15 @@ body.has-layer .ac-kapa svg {
 .tm-date { min-width: 3.2em; font-size: .85em; font-weight: 700; color: #6b7080; }
 .tm-res { min-width: 1.6em; padding: .15em .35em; border-radius: .4em; font-size: .78em; font-weight: 800; text-align: center; color: white; }
 .tm-res:empty { visibility: hidden; }
+/* Takım sayfası (ana sayfa satırı): sonuç zilin sütununda, biraz solda; bugüne en yakın maç açık mavi; lig logosu lig adının solunda */
+.score-row > .tm-res { justify-self: end; margin-right: .35em; font-size: .7em; }
+#teamBody .score-row.next { background: #eef4ff; }
+/* Lacivert satırda koyu logolar da görünsün diye beyaz yuvarlak içinde */
+.tm-league-logo { flex: none; box-sizing: border-box; width: 1.45em; height: 1.45em; padding: .12em; border-radius: 50%; background: white; object-fit: contain; }
 .tm-res.g { background: #0c7a58; }
 .tm-res.b { background: #8a8f9c; }
 .tm-res.m { background: #c0392b; }
 .tm-row.next { border-color: #2f6fed; }
-.tm-head { margin: 1em 0 .45em; font-size: .82em; font-weight: 800; color: #6b7080; }
-.tm-head:first-child { margin-top: 0; }
 
 #sbHome, #sbAway, #sbLeague, .league-head { cursor: pointer; }
 #detailSheet.an-mode #sbHome, #detailSheet.an-mode #sbAway, #detailSheet.an-mode #sbLeague { cursor: default; }
@@ -6789,7 +6792,8 @@ body:has(#oddsSheet.open) #homeBanner::before {
 ===================================================== */
 
 /* Lig kartı: köşeler daha az yuvarlak */
-#homePage .league-block {
+#homePage .league-block,
+#teamBody .league-block {
     border-radius: .6rem;
 }
 
@@ -6801,8 +6805,14 @@ body:has(#oddsSheet.open) #homeBanner::before {
     font-size: .75rem;
 }
 
-/* Ana sayfada satır 3 birim alçak (yazı aynı; yükseklik zilin dokunma alanı + bu boşluk; puan tablosununki aynı kalır) */
-#homePage .league-head {
+/* Ana sayfada satır 3 birim alçak (yazı aynı; yükseklik zilin dokunma alanı + bu boşluk; puan tablosununki aynı kalır).
+   Takım sayfasında da aynı (zil yok: yükseklik zilinki kadar) */
+#teamBody .league-head {
+    min-height: 1.4815rem;
+}
+
+#homePage .league-head,
+#teamBody .league-head {
     padding-top: .17825rem;
     padding-bottom: .17825rem;
     font-size: .6875rem;
@@ -6817,7 +6827,8 @@ body:has(#oddsSheet.open) #homeBanner::before {
 }
 
 /* Maç satırı biraz alçak */
-#homePage .score-row {
+#homePage .score-row,
+#teamBody .score-row {
     padding-top: .34em;
     padding-bottom: .34em;
 }
@@ -10172,7 +10183,8 @@ function redSlot(match, side, index) {
 }
 
 /* Tek satırlık maç: durum | ev sahibi | skor | deplasman */
-function scoreRow(match, showDate, showLeague) {
+/* options (takım sayfası): open(maç) satıra basınca (yoksa maç sayfası), end: zil yerine konacak öğe */
+function scoreRow(match, showDate, showLeague, options) {
 
     /* Satırın içinde zil düğmesi olduğu için satır <button> değil */
     const row = document.createElement('div');
@@ -10258,6 +10270,13 @@ function scoreRow(match, showDate, showLeague) {
     row.appendChild(team('home', 0));
     row.appendChild(mid);
     row.appendChild(team('away', 1));
+
+    if (options && options.end) {
+        row.dataset.mid = match.id;
+        row.appendChild(options.end);
+        row.addEventListener('click', () => options.open(match));
+        return row;
+    }
 
     /* Zil: maçı kaydeder / kayıttan çıkarır (sarı = kayıtlı) */
     const bell = document.createElement('button');
@@ -11714,12 +11733,14 @@ function seasonTeam(row, cls, team) {
     row.appendChild(el);
 }
 
+function openSeasonMatch(m) {
+    if (!MATCH_BY_ID.has(m.id) && !ODDS_MATCH_BY_ID.has(m.id))
+        SEASON_MATCHES.set(m.id, m);
+    pushPage({ kind: 'match', id: m.id });
+}
+
 function seasonRowClick(row, m) {
-    row.addEventListener('click', () => {
-        if (!MATCH_BY_ID.has(m.id) && !ODDS_MATCH_BY_ID.has(m.id))
-            SEASON_MATCHES.set(m.id, m);
-        pushPage({ kind: 'match', id: m.id });
-    });
+    row.addEventListener('click', () => openSeasonMatch(m));
 }
 
 /* Sayfayı boşaltır; başka sayfa çizildiyse gelen veri çizilmez */
@@ -11899,39 +11920,44 @@ function drawTeamSeason(team, sections, content) {
     }
     const next = nearestMatch(sections.flatMap(section => section.list).sort((a, b) => a.date - b.date));
 
+    /* Ana sayfadaki gibi: lig kutusu (lacivert lig satırı: bayrak, ülke, lig logosu, lig adı) ve maç satırları; zil yerinde G / B / M */
     sections.forEach(section => {
+        const league = leagueInfo(section.league);
+        const block = document.createElement('div');
+        block.className = 'league-block';
         const head = document.createElement('div');
-        head.className = 'tm-head';
-        head.textContent = leagueInfo(section.league).name;
-        content.appendChild(head);
+        head.className = 'league-head';
+        head.innerHTML = (league.flag || '') + '<span></span>';
+        head.querySelector('span').textContent = league.country ? league.country + ' · ' : '';
+        const logo = logoUrl('l', section.league, 64);
+        if (logo) {
+            const img = document.createElement('img');
+            img.className = 'tm-league-logo';
+            img.alt = '';
+            img.decoding = 'async';
+            img.src = logo;
+            head.appendChild(img);
+        }
+        head.appendChild(document.createTextNode(league.name));
+        block.appendChild(head);
 
         section.list.forEach(m => {
             const home = m.home.id === team.id;
-            const row = document.createElement('button');
-            row.type = 'button';
-            row.className = 'tm-row' + (m === next ? ' next' : '');
-            row.dataset.mid = m.id;
-            const add = (cls, text) => {
-                const el = document.createElement('span');
-                el.className = cls;
-                el.textContent = text;
-                row.appendChild(el);
-            };
-            add('tm-date', String(m.date.getDate()).padStart(2, '0') + '.' + String(m.date.getMonth() + 1).padStart(2, '0'));
-            seasonTeam(row, 'lg-home', m.home);
-            add('lg-mid', m.score && m.status !== 'upcoming' ? m.score[0] + ' - ' + m.score[1] : OTHER_LABELS[m.code] || formatTime(m.date));
-            seasonTeam(row, 'lg-away', m.away);
+            const res = document.createElement('span');
+            res.className = 'tm-res';
             if (m.score && m.status === 'done') {
                 const mine = m.score[home ? 0 : 1];
                 const theirs = m.score[home ? 1 : 0];
-                const res = mine > theirs ? 'g' : mine < theirs ? 'm' : 'b';
-                add('tm-res ' + res, { g: 'G', b: 'B', m: 'M' }[res]);
-            } else {
-                add('tm-res', '');
+                const r = mine > theirs ? 'g' : mine < theirs ? 'm' : 'b';
+                res.classList.add(r);
+                res.textContent = { g: 'G', b: 'B', m: 'M' }[r];
             }
-            seasonRowClick(row, m);
-            content.appendChild(row);
+            const row = scoreRow(m, true, false, { end: res, open: openSeasonMatch });
+            if (m === next)
+                row.classList.add('next');
+            block.appendChild(row);
         });
+        content.appendChild(block);
     });
 
     /* Bugüne en yakın maç ortada; yoksa (bitmiş sezon) en üst */
@@ -17926,7 +17952,7 @@ function refreshDetail() {
 
 /* Kapanan maçın satırı (takım, lig, Kayıtlı sayfalarında) kısa bir an açık mavi yanar; Canlı Skor listesinde yanmaz */
 function flashClosedRow(id) {
-    document.querySelectorAll('.score-bell[data-id="' + id + '"], .tm-row[data-mid="' + id + '"]').forEach(el => {
+    document.querySelectorAll('.score-bell[data-id="' + id + '"], .tm-row[data-mid="' + id + '"], .score-row[data-mid="' + id + '"]').forEach(el => {
         const row = el.closest('.score-row, .tm-row');
         if (!row || row.closest('#liveList'))
             return;
