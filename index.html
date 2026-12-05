@@ -3741,6 +3741,14 @@ body.has-layer .ac-kapa svg {
 
 .pre-h2h-card {
     margin: .75em .5em;
+    overflow: hidden;
+}
+
+/* Başlık ana sayfadaki lig satırı gibi (kartın üst kenarında, tam genişlikte) */
+.pre-h2h-card > .league-head {
+    margin: -.55em -.8em .35em;
+    padding: .3125rem .73125rem;
+    font-size: .6875rem;
 }
 
 /* Muhtemel 11'in üstündeki açıklama */
@@ -3814,7 +3822,7 @@ body.has-layer .ac-kapa svg {
 .pre-h2h-meta {
     display: block;
     margin-bottom: .2em;
-    font-size: .5625rem;
+    font-size: .5rem;
     color: #1d2340;
 }
 
@@ -3830,8 +3838,22 @@ body.has-layer .ac-kapa svg {
 }
 
 .pre-h2h-score {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     font-weight: 850;
     white-space: nowrap;
+}
+
+.pre-h2h-card > .league-head + .pre-h2h {
+    border-top: 0;
+}
+
+/* Penaltılarla / uzatmada biten maç: skorun altında küçük */
+.pre-h2h-score small {
+    font-size: .7em;
+    font-weight: 700;
+    line-height: 1.1;
 }
 
 /*
@@ -15938,7 +15960,7 @@ function renderHeadToHead(box, list) {
 
     const card = document.createElement('div');
     card.className = 'pre-card pre-h2h-card';
-    card.innerHTML = '<div class="pre-title">ARALARINDAKİ SON MAÇLAR</div>';
+    card.innerHTML = '<div class="league-head">Aralarındaki Son Maçlar</div>';
 
     const side = (id, won) => {
         const el = document.createElement('span');
@@ -15961,7 +15983,12 @@ function renderHeadToHead(box, list) {
         line.className = 'pre-h2h-line';
         const score = document.createElement('span');
         score.className = 'pre-h2h-score';
-        score.textContent = hg + ' - ' + ag + (state === 'PEN' ? ' (pen.)' : state === 'AET' ? ' (uz.)' : '');
+        score.textContent = hg + ' - ' + ag;
+        if (state === 'PEN' || state === 'AET') {
+            const note = document.createElement('small');
+            note.textContent = state === 'PEN' ? '(pen.)' : '(uz.)';
+            score.appendChild(note);
+        }
         line.append(side(home, hg > ag), score, side(away, ag > hg));
         row.append(meta, line);
         card.appendChild(row);
