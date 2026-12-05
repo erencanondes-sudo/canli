@@ -16096,7 +16096,7 @@ function momentumChart(match) {
         return null;
 
     const extraOf = minute => Math.max(0, ...parts.filter(p => p[0] === minute).map(p => p[1]));
-    const goals = (match.events || []).filter(e => e.type === 'goal' && !e.cancelled && e.minute != null);
+    const goals = shownEvents(match).filter(e => e.type === 'goal' && !e.cancelled && e.minute != null);
     const h1 = Math.max(extraOf(45), ...goals.filter(g => g.minute === 45).map(g => g.extra || 0));
     const h2 = Math.max(extraOf(90), ...goals.filter(g => g.minute === 90).map(g => g.extra || 0));
     const end = Math.max(90, ...parts.map(p => p[0])) > 90 ? 120 : 90;
@@ -16173,6 +16173,24 @@ function momentumWait(match) {
     return box;
 }
 
+/*
+ * Skora uymayan goller: bir takımın listedeki (iptal edilmemiş) gol sayısı skorundan fazlaysa (ör. ofsayt golü API'nin listesinde
+ * kalmış) fazlası hiç gösterilmez; önce oyuncusuz goller, sonra en sondakiler. Özet ve momentum grafiği bunu kullanır.
+ */
+function shownEvents(match) {
+    const events = match.events || [];
+    const hidden = new Set();
+    ['home', 'away'].forEach((side, i) => {
+        const goals = events.filter(e => e.type === 'goal' && !e.cancelled && e.side === side);
+        const extra = goals.length - ((match.score || [])[i] || 0);
+        if (extra <= 0)
+            return;
+        const late = goals.slice().reverse();
+        late.filter(e => !e.player).concat(late.filter(e => e.player)).slice(0, extra).forEach(e => hidden.add(e));
+    });
+    return hidden.size ? events.filter(e => !hidden.has(e)) : events;
+}
+
 function renderSummary(match) {
 
     const box = document.getElementById('summaryBox');
@@ -16199,10 +16217,11 @@ function renderSummary(match) {
      * Skorda olup olay listesinde olmayan gol: oyuncusuz "Gol" olarak eklenir; gerçek olay gelince kalkar.
      * Dakika, sayfa açıkken görüldüyse o anki maç dakikası; görülmediyse dakikasız, listenin sonunda.
      */
+    const shown = shownEvents(match);
     const guessed = [];
     ['home', 'away'].forEach((side, i) => {
         const missing = ((match.score || [])[i] || 0) -
-            match.events.filter(e => e.type === 'goal' && !e.cancelled && e.side === side).length;
+            shown.filter(e => e.type === 'goal' && !e.cancelled && e.side === side).length;
         const seenMinutes = (goalMinutes.get(match.id) || [[], []])[i];
         for (let n = 0; n < missing; n++) {
             const [minute, extra] = seenMinutes[seenMinutes.length - missing + n] || [];
@@ -16211,7 +16230,7 @@ function renderSummary(match) {
     });
 
     /* Goller ve kartlar + oyuncu değişiklikleri, dakika sırasıyla (dakikası bilinmeyen en sonda) */
-    const events = match.events.concat(guessed, substitutions(match).map(sub => ({
+    const events = shown.concat(guessed, substitutions(match).map(sub => ({
         side: sub.side === 1 ? 'away' : 'home',
         type: 'sub',
         minute: sub.minute,
