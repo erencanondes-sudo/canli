@@ -5769,7 +5769,7 @@ body.has-layer .ac-kapa svg {
 .tm-res { min-width: 1.6em; padding: .15em .35em; border-radius: .4em; font-size: .78em; font-weight: 800; text-align: center; color: white; }
 .tm-res:empty { visibility: hidden; }
 /* Takım sayfası (ana sayfa satırı): sonuç zilin sütununda, biraz solda; bugüne en yakın maç açık mavi; başlıkta lig logosu ve adı */
-.score-row > .tm-res { justify-self: end; margin-right: .35em; font-size: .7em; }
+.score-row > .tm-res { justify-self: end; margin-right: .75em; font-size: .675rem; }
 #teamBody .score-row.next { background: #eef4ff; }
 /*
  * Takım sayfası: kapak (tasarım 9) üstte sabit; altında lig başlığı sabit, bölümün son maçıyla birlikte yukarı kayar
@@ -5781,7 +5781,9 @@ body.has-layer .ac-kapa svg {
 .tm-head { position: sticky; top: 7.6rem; z-index: 2; display: flex; align-items: center; gap: .45em; margin: 0 -1rem; padding: .35em 1.2rem .45em; background: #f4f5f7; font-size: .8125rem; font-weight: 800; color: #1d2340; }
 .tm-league-logo { flex: none; width: 1.5em; height: 1.5em; object-fit: contain; }
 /* Takım sayfasında maçın tarihi ve haftası küçük, ince */
-#teamBody .score-date { font-size: .5625rem; font-weight: 500; }
+#teamBody .score-date { font-size: .5rem; font-weight: 500; }
+/* Takım sayfasında takım logoları 1 birim küçük */
+#teamBody .score-team > .tlogo { width: calc(1.25em + .1875rem); height: calc(1.25em + .1875rem); }
 .tm-res.g { background: #0c7a58; }
 .tm-res.b { background: #8a8f9c; }
 .tm-res.m { background: #c0392b; }
