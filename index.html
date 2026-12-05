@@ -1695,9 +1695,8 @@ button {
 
 .score-status.live {
     position: relative;
-    /* Canlı: dolu kırmızı hap, beyaz dakika (skor kutusuyla aynı kırmızı) */
-    background: #d93025;
-    color: white;
+    background: #fde4e2;
+    color: #d93025;
     font-size: .59375rem;
 }
 
@@ -1705,15 +1704,6 @@ button {
 .minute-tick {
     position: absolute;
     left: calc(100% - .45em);
-}
-
-/* Canlı dakikanın ' işareti yavaşça yanıp söner */
-.score-status.live .minute-tick {
-    animation: minuteTick 2.4s ease-in-out infinite;
-}
-
-@keyframes minuteTick {
-    50% { opacity: .15; }
 }
 
 .score-status.done {
@@ -1842,9 +1832,9 @@ body.score-bg.bg-blue .score-mid {
     background: #f6f9ff;
 }
 
-/* Canlı maçta aynı tonda kırmızı (biraz koyu) */
+/* Canlı maçta aynı tonda kırmızı */
 body.score-bg .score-mid.live {
-    background: #fadcd9;
+    background: #fff6f6;
 }
 
 
