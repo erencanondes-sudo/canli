@@ -8414,7 +8414,8 @@ function checkNames(version) {
  *   h { no: "2-1" } onaylı skor, u { no: "2-2" | "k" } uyarı ("2-2" gol bekleniyor, "k" genel uyarı),
  *   hd { no: ["2Y", değiştiği an (sunucu saati, ms)] } maçın durumu, hk { no: "0-1" } kırmızı kart sayısı,
  *   hb { no: şu anki devrenin başlama anı (ms) } (program gönderir; dakika bundan sayılır, yoksa hd'nin anından),
- *   hg { no: [[taraf 0/1, dakika, uzatma], ...] } hızlı skordan gelen gollerin dakikası (oda yazar; Özet'te olayı gelmeyen gol için)
+ *   hg { no: [[taraf 0/1, dakika, uzatma], ...] } hızlı skordan gelen gollerin dakikası (oda yazar; Özet'te olayı gelmeyen gol için),
+ *   hu { no: { "45": 4, "90": 5 } } hakemin gösterdiği eklenen süreler (oda yazar; Özet'te devrenin sonunda)
  * Skor, durum ve kırmızı kartta iki kaynaktan (API, hızlı) en son değişen gösterilir; ilk açılışta farklıysa hızlı.
  * Hızlı durum API'den farklıysa dakika, durumun hızlı kaynakta değiştiği andan sayılır.
  * Uyarı geldikten sonra skor değişirse uyarı gizlenir.
@@ -8427,6 +8428,7 @@ const fastStates = new Map();   /* maç no → ["2Y", an] */
 const fastReds = new Map();     /* maç no → "0-1" */
 const fastStarts = new Map();   /* maç no → devrenin başlama anı (ms) */
 const fastGoals = new Map();    /* maç no → [[taraf, dakika, uzatma], ...] */
+const fastAdded = new Map();    /* maç no → { "45": 4, "90": 5 } */
 
 /* Hızlı devrenin dakika aralığı (2. uzatma 105'ten): şu anki devrenin başlama anından dakika */
 const FAST_HALVES = { '1Y': [0, 45], '2Y': [45, 90], UZ1: [90, 105], UZ2: [105, 120] };
@@ -8553,6 +8555,10 @@ function takeFast(fast, initial) {
     Object.entries(fast.hg || {}).forEach(([id, value]) => {
         if (value === null) fastGoals.delete(id);
         else fastGoals.set(id, value);
+    });
+    Object.entries(fast.hu || {}).forEach(([id, value]) => {
+        if (value === null) fastAdded.delete(id);
+        else fastAdded.set(id, value);
     });
     Object.entries(fast.h || {}).forEach(([id, value]) => {
         if ((fastScores.get(id) ?? null) === value)
@@ -9205,7 +9211,7 @@ function openDay(day) {
 
         if (message.t === 'l') {
             /* Liste: hızlı kaynağın bu günün maçlarındaki değerleri de baştan */
-            const fast = { h: {}, u: {}, hd: {}, hk: {}, hb: {}, hg: {} };
+            const fast = { h: {}, u: {}, hd: {}, hk: {}, hb: {}, hg: {}, hu: {} };
             Object.keys(message.r || {}).forEach(no => {
                 Object.keys(fast).forEach(kind => {
                     fast[kind][no] = (message[kind] || {})[no] ?? null;
@@ -16269,6 +16275,12 @@ function renderSummary(match) {
         extra: sub.extra,
         player: sub.inn,
         out: sub.out
+    })), Object.entries(fastAdded.get(match.id) || {}).map(([end, added]) => ({
+        /* Eklenen süre: devrenin son dakikasındaki olaylardan sonra, uzatma dakikalarından önce */
+        type: 'added',
+        minute: Number(end),
+        extra: .5,
+        added: added
     }))).sort((a, b) => (a.minute ?? 999) - (b.minute ?? 999) || (a.extra || 0) - (b.extra || 0));
 
     /* Olay varsa ya da maç canlıysa beyaz panel ve zaman çizgisi; yoksa eski boş ekran */
@@ -16312,6 +16324,14 @@ function renderSummary(match) {
             line.className = 'half-line';
             line.textContent = 'İKİNCİ YARI';
             list.appendChild(line);
+        }
+
+        if (event.type === 'added') {
+            const line = document.createElement('div');
+            line.className = 'half-line kickoff';
+            line.textContent = '+' + event.added + ' dk uzatma';
+            list.appendChild(line);
+            return;
         }
 
         const row = document.createElement('div');
