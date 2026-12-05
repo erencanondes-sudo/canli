@@ -1837,6 +1837,33 @@ body.score-bg .score-mid.live {
     background: #fff6f6;
 }
 
+/* Canlı 2 (deneme düğmesi): dakika hapı ve skor dolu kırmızı, beyaz yazı; dakikanın ' işareti yavaşça yanıp söner (yalnızca
+   saydamlık: hap genişliği oynamaz). Gol satırında dakika hapı yine yeşil */
+body.live-strong .score-status.live {
+    background: #d93025;
+    color: white;
+}
+
+body.live-strong .score-status.live .minute-tick {
+    animation: minuteTick 2.4s ease-in-out infinite;
+}
+
+@keyframes minuteTick {
+    50% { opacity: .2; }
+}
+
+body.live-strong .score-mid.live,
+body.live-strong.score-bg .score-mid.live {
+    border-radius: .4rem;
+    background: #d93025;
+    color: white;
+}
+
+body.live-strong .score-row.goal-hit .score-status.live {
+    background: #effcf3;
+    color: #0e8a3a;
+}
+
 
 /* Menü düğmesi: Canlı Skor'un araç satırında, aramanın sağında; satırı uzatmaz */
 #menuBtn {
@@ -10499,6 +10526,14 @@ document.querySelectorAll('.sport-btn').forEach(button => {
 const TRIAL_VIEW_KEY = 'canliGorunum';
 
 const TRIAL_BG_KEY = 'canliZemin';
+const TRIAL_LIVE_KEY = 'canliVurgu';
+
+/* Canlı maç vurgusu: 1 şu anki (açık kırmızı dakika ve skor), 2 dolu kırmızı dakika (işareti yavaş yanıp söner) ve skor */
+function setTrialLive(live) {
+    writeJSON(TRIAL_LIVE_KEY, live);
+    document.body.classList.toggle('live-strong', live === 2);
+    document.querySelectorAll('#trialView button[data-live]').forEach(b => b.classList.toggle('on', Number(b.dataset.live) === live));
+}
 
 /* Skor zemini rengi (zeminli görünümlerde): 'gri' ya da 'mavi' */
 function setTrialBg(bg) {
@@ -10533,6 +10568,15 @@ function setTrialView(view) {
         box.appendChild(b);
     });
     setTrialBg(readJSON(TRIAL_BG_KEY, 'gri') === 'mavi' ? 'mavi' : 'gri');
+    [[1, 'Canlı 1'], [2, 'Canlı 2']].forEach(([live, text]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.live = live;
+        b.textContent = text;
+        b.addEventListener('click', () => setTrialLive(live));
+        box.appendChild(b);
+    });
+    setTrialLive(readJSON(TRIAL_LIVE_KEY, 1) === 2 ? 2 : 1);
     const saved = readJSON(TRIAL_VIEW_KEY, 1);
     setTrialView(saved >= 1 && saved <= 6 ? saved : 1);
 })();
