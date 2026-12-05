@@ -17794,7 +17794,27 @@ function fillDetail(match) {
 const DETAIL_RENDER = { summary: renderSummary, stats: renderStats, standings: renderStandings, lineup: renderLineup, odds: renderDetailOdds };
 let detailRenderTurn = 0;
 
+/*
+ * Sekmeler arası parmakla kaydırma sürerken sekme yeniden çizilmez (dokunulan öğe sayfadan kalkarsa parmağın kalktığı haberi
+ * gelmez, şerit yarıda kalır): son hali bekletilir, kaydırma bitince çizilir
+ */
+let tabSwipe = null;
+const deferredTabs = new Map();   /* sekme → maç */
+
+function flushDeferredTabs() {
+    const list = [...deferredTabs];
+    deferredTabs.clear();
+    list.forEach(([tab, match]) => {
+        if (detailId === match.id && detailSheet.classList.contains('open'))
+            renderDetailTab(tab, findMatch(match.id) || match);
+    });
+}
+
 function renderDetailTab(tab, match) {
+    if (tabSwipe && tabSwipe.horizontal) {
+        deferredTabs.set(tab, match);
+        return;
+    }
     const page = detailTrack.querySelector('.tab-page[data-page="' + tab + '"]');
     const top = page ? page.scrollTop : 0;
     DETAIL_RENDER[tab](match);
@@ -17938,10 +17958,16 @@ detailSheet.querySelectorAll('#detailTabs button').forEach(button => {
     button.addEventListener('click', () => setDetailTab(button.dataset.tab));
 });
 
-/* Sekmeler arası parmakla kaydırma */
-let tabSwipe = null;
+/*
+ * Sekmeler arası parmakla kaydırma. Güvenlik: parmağın kalktığı haberi gelmezse (0,5 sn hareket yok ya da yeni dokunma)
+ * yarım kalan kaydırma bitirilir, şerit en yakın sekmeye oturur.
+ */
+let tabSwipeTimer = 0;
 
 detailBody.addEventListener('touchstart', event => {
+
+    if (tabSwipe && tabSwipe.horizontal)
+        endTabSwipe();
 
     tabSwipe = event.touches.length === 1 ? {
         x: event.touches[0].clientX,
@@ -17980,6 +18006,8 @@ detailBody.addEventListener('touchmove', event => {
 
     tabSwipe.dx = dx;
     placeDetailTrack(atEdge ? dx * 0.25 : dx);
+    clearTimeout(tabSwipeTimer);
+    tabSwipeTimer = setTimeout(endTabSwipe, 500);
 
 }, { passive: true });
 
@@ -17991,6 +18019,7 @@ function endTabSwipe() {
     const swipe = tabSwipe;
 
     tabSwipe = null;
+    clearTimeout(tabSwipeTimer);
     detailTrack.classList.remove('dragging');
 
     if (!swipe.horizontal)
@@ -18011,6 +18040,7 @@ function endTabSwipe() {
         setDetailTab(tabs[next], true);
     else
         placeDetailTrack(0);
+    flushDeferredTabs();
 }
 
 detailBody.addEventListener('touchend', endTabSwipe, { passive: true });
