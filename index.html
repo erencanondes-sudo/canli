@@ -5771,8 +5771,14 @@ body.has-layer .ac-kapa svg {
 /* Takım sayfası (ana sayfa satırı): sonuç zilin sütununda, biraz solda; bugüne en yakın maç açık mavi; başlıkta lig logosu ve adı */
 .score-row > .tm-res { justify-self: end; margin-right: .35em; font-size: .7em; }
 #teamBody .score-row.next { background: #eef4ff; }
-.tm-head { display: flex; align-items: center; gap: .45em; margin: 1em .2em .45em; font-size: .8125rem; font-weight: 800; color: #1d2340; }
-.tm-head:first-child { margin-top: 0; }
+/*
+ * Takım sayfası: kapak (tasarım 9) üstte sabit; altında lig başlığı sabit, bölümün son maçıyla birlikte yukarı kayar
+ * (sonraki lig / kupanın başlığı yerine gelir). Kapak yüksekliği: .75 + 6,25 + .6 = 7,6rem
+ */
+#teamBox.has-hero #teamHero { position: sticky; top: 0; z-index: 3; margin: 0 -1rem; padding: .75rem 1rem .6rem; background: #f4f5f7; }
+#teamBox.has-hero .team-hero { margin: 0; }
+.tm-section { margin-top: .6em; }
+.tm-head { position: sticky; top: 7.6rem; z-index: 2; display: flex; align-items: center; gap: .45em; margin: 0 -1rem; padding: .35em 1.2rem .45em; background: #f4f5f7; font-size: .8125rem; font-weight: 800; color: #1d2340; }
 .tm-league-logo { flex: none; width: 1.5em; height: 1.5em; object-fit: contain; }
 /* Takım sayfasında maçın tarihi ve haftası küçük, ince */
 #teamBody .score-date { font-size: .5625rem; font-weight: 500; }
@@ -11920,6 +11926,9 @@ function drawTeamSeason(team, sections, content) {
     /* Lig logosu ve adı (başlık), altında ana sayfadaki gibi maç satırları (beyaz kutuda); zil yerinde G / B / M */
     sections.forEach(section => {
         const league = leagueInfo(section.league);
+        /* Bölüm: başlık (kapağın altında sabit; bölümün son maçıyla birlikte yukarı kayar) ve maçlar */
+        const part = document.createElement('div');
+        part.className = 'tm-section';
         const block = document.createElement('div');
         block.className = 'league-block';
         const head = document.createElement('div');
@@ -11934,7 +11943,7 @@ function drawTeamSeason(team, sections, content) {
             head.appendChild(img);
         }
         head.appendChild(document.createTextNode(league.name));
-        content.appendChild(head);
+        part.appendChild(head);
 
         section.list.forEach(m => {
             const home = m.home.id === team.id;
@@ -11952,7 +11961,8 @@ function drawTeamSeason(team, sections, content) {
                 row.classList.add('next');
             block.appendChild(row);
         });
-        content.appendChild(block);
+        part.appendChild(block);
+        content.appendChild(part);
     });
 
     /* Bugüne en yakın maç ortada; yoksa (bitmiş sezon) en üst */
