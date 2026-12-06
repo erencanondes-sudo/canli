@@ -2863,36 +2863,36 @@ body.has-layer .ac-kapa svg {
 }
 
 /* Kadro: üstte görünüm düğmeleri (Saha Dizilişi / Oyuncu Listesi) */
-/* Saha Dizilişi | Oyuncu Listesi: ana sayfadaki Canlı Skor / Maçlarım düğmeleri gibi iki ayrı beyaz düğme, solunda simge */
+/* Saha Dizilişi | Oyuncu Listesi: Puan sekmesindeki Genel / İç Saha hapları gibi, solunda simge; ortada */
 .lineup-switch {
     display: flex;
-    gap: .5em;
+    justify-content: center;
+    gap: .4rem;
     margin-bottom: .7em;
     padding: .6rem .5rem 0;
 }
 
 .lineup-switch button {
-    flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: .5em;
-    padding: .4em .3em;
-    border: 1px solid #d5d8de;
-    border-radius: .625rem;
-    background: white;
+    gap: .4em;
+    padding: .3rem .9rem;
+    border: 1px solid #d5d9e3;
+    border-radius: 999px;
+    background: #fafafb;
     font: inherit;
-    font-size: .875rem;
-    font-weight: 800;
-    color: #444;
+    font-size: .75rem;
+    font-weight: 700;
+    color: #1d2340;
     cursor: pointer;
 }
 
 .lineup-switch button::before {
     content: '';
     flex: none;
-    width: 1.35em;
-    height: 1.35em;
+    width: 1.25em;
+    height: 1.25em;
     background: currentColor;
     -webkit-mask: var(--icon) center / contain no-repeat;
     mask: var(--icon) center / contain no-repeat;
@@ -2901,11 +2901,12 @@ body.has-layer .ac-kapa svg {
 .lineup-switch button:first-child { --icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M2 5h20v14H2z M12 5v14 M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5 M2 9h3v6H2 M22 9h-3v6h3%22/%3E%3C/svg%3E"); }
 .lineup-switch button:last-child  { --icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.2%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M9 6h12 M9 12h12 M9 18h12 M3.5 6h.01 M3.5 12h.01 M3.5 18h.01%22/%3E%3C/svg%3E"); }
 
-/* Seçili: ana sayfadaki seçili düğme gibi açık mavi zemin, mavi yazı */
+/* Seçili: Puan sekmesindeki seçili hap gibi mavi */
 .lineup-switch button.on {
-    border-color: #1a73e8;
-    background: #eef4ff;
-    color: #1a73e8;
+    border-color: #1f6ff2;
+    background: linear-gradient(180deg, #3d86f7, #1f6ff2);
+    box-shadow: 0 .125rem .5rem rgba(31, 111, 242, .35);
+    color: white;
 }
 
 .lineup-switch button:disabled {
@@ -3781,8 +3782,11 @@ body.has-layer .ac-kapa svg {
 .pre-guess {
     margin: .5em .75em 0;
     text-align: center;
-    font-size: .6875rem;
+    font-size: .5625rem;
     color: #6b7385;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .pre-title {
@@ -17138,8 +17142,7 @@ function renderLineupContent(shown, box) {
         if (shown.base) {
             const note = document.createElement('p');
             note.className = 'pre-guess';
-            note.textContent = 'Muhtemel 11 (tahmini): takımların son lig maçındaki ilk 11, oynamayacak eksikler çıkarılarak.' +
-                (leagueGroup(match.league.id) && leagueNames.get(match.league.id).sezon !== 0 ? ' Kupa maçı: rotasyon olabilir.' : '');
+            note.textContent = 'Muhtemel 11: son lig maçının ilk 11\'i, eksikler çıkarılarak';
             box.appendChild(note);
         }
     }
