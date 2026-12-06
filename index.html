@@ -4075,7 +4075,7 @@ body.has-layer .ac-kapa svg {
     left: var(--x);
     margin-left: -.375rem;
     border: .375rem solid transparent;
-    border-top-color: #1d2340;
+    border-top: .75rem solid #1d2340;
     border-bottom-width: 0;
 }
 .st-team {
@@ -15715,7 +15715,9 @@ function makeFormTip(card, badge, text, open) {
     const center = r.left + r.width / 2 - c.left - card.clientLeft;
     const left = Math.max(4, Math.min(center - tip.offsetWidth / 2, card.clientWidth - tip.offsetWidth - 4));
     tip.style.left = left + 'px';
-    tip.style.bottom = (card.clientHeight - (r.top - c.top - card.clientTop) + 6) + 'px';
+    /* Ok (.75rem) rozetin hemen üstünde biter */
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    tip.style.bottom = (card.clientHeight - (r.top - c.top - card.clientTop) + .75 * rem) + 'px';
     tip.style.setProperty('--x', (center - left) + 'px');
     return tip;
 }
