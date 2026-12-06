@@ -608,6 +608,10 @@ function gunYaz(gun) {
                 eksik.liste(no, k.f.teams.home.id, k.f.teams.away.id) || ''];
             while (b.length && (!b[b.length - 1] || !b[b.length - 1].length)) b.pop();
             if (b.length) bilgi[no] = b;
+        } else {
+            /* Başlamış maçta yalnızca eksikler (bellekte varsa): Kadro'da yedeklerin altında gösterilir */
+            const e = eksik.liste(no, k.f.teams.home.id, k.f.teams.away.id);
+            if (e) bilgi[no] = ['', '', '', '', e];
         }
 
         /* R2 dosyasında canlı maçta hızlı kaynağın skoru, durumu ve kırmızı kartı (varsa) */

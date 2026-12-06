@@ -17106,10 +17106,13 @@ function renderLineupContent(shown, box) {
     const match = shown.base || shown;
     let missing = null;
     let note = null;
-    if (match.status === 'upcoming') {
+    /* Eksikler günün maç bilgisi dosyasında (bugün ve sonraki günler; başlamış maçta da) */
+    if (match.day >= TODAY) {
         const pre = preInfo(match);
         needPreFiles([pre.path], match, 'lineup');
         missing = pre.info && pre.info[4];
+    }
+    if (match.status === 'upcoming') {
         if (!shown.base && (!match.lineup || !match.lineup.some(Boolean))) {
             const guess = predictLineup(match, missing);
             if (guess && guess.some(Boolean))
@@ -17128,17 +17131,20 @@ function renderLineupContent(shown, box) {
         box.insertBefore(note, box.querySelector('.benches'));
     if (match.status === 'upcoming')
         renderMissing(box, match, missing);
+    else if (missing)
+        renderMissing(box, match, missing, true);
 }
 
 /*
- * Eksik ve cezalılar (başlamamış maç): [ev, dep], oyuncu [ad, "e" oynamayacak | "s" şüpheli, neden (API'nin, İngilizce)].
+ * Eksik ve cezalılar (başlamış maçta da, yedeklerin altında): [ev, dep], oyuncu [ad, "e" oynamayacak | "s" şüpheli, neden (API'nin, İngilizce)].
  * Sahanın altında, yedeklerin üstünde, yedekler gibi iki sütun; eksiği olmayan takımda "–". Neden kısa: Kart, Sakatlık, Diğer (şüpheliyse Şüpheli).
  */
 function missingReason(reason) {
     return /card|suspen/i.test(reason) ? 'Kart' : /injur|knock|strain|fracture|broken|muscle|ligament|tear|sprain/i.test(reason) ? 'Sakatlık' : 'Diğer';
 }
 
-function renderMissing(box, match, missing) {
+/* after: başlamış maç; yedeklerin altında (yedek yoksa en altta), yoksa yedeklerin üstünde */
+function renderMissing(box, match, missing, after) {
 
     const benches = box.querySelector('.benches');
     const wrap = document.createElement('div');
@@ -17166,7 +17172,12 @@ function renderMissing(box, match, missing) {
         bench.appendChild(rows);
         wrap.appendChild(bench);
     });
-    box.insertBefore(wrap, benches);
+    if (after && benches)
+        benches.after(wrap);
+    else if (after)
+        box.appendChild(wrap);
+    else
+        box.insertBefore(wrap, benches);
 }
 
 function renderLineupBody(match, box) {
