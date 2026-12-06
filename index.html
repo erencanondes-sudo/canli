@@ -10364,17 +10364,41 @@ function buildTools(row, state, options) {
         return button;
     };
 
+    /*
+     * Ana sayfada her görünümün (Canlı / Zaman açık-kapalı) kaydırma yeri ayrı: Canlı ya da Zaman açılınca liste baştan,
+     * kapanınca (düğmeyle ya da geri tuşuyla) önceki görünüm bırakıldığı yerden. keepScroll() değişiklikten önce çağrılır,
+     * döndürdüğü işlev liste çizildikten sonra.
+     */
+    const scrolls = new Map();
+    const viewKey = () => (state.liveOnly ? 'c' : '') + (state.timeOrder ? 'z' : '');
+    const keepScroll = () => {
+        if (state !== liveState)
+            return () => {};
+        const before = viewKey();
+        scrolls.set(before, livePage.scrollTop);
+        return () => {
+            const now = viewKey();
+            if (now !== before)
+                livePage.scrollTop = now.length > before.length ? 0 : scrolls.get(now) || 0;
+        };
+    };
+
+    let restoreScroll = () => {};
     const changed = () => {
         tools.refresh();
         options.render();
+        restoreScroll();
+        restoreScroll = () => {};
         if (state === liveState)
             syncLiveLayer();
     };
     if (state === liveState)
         homeToolOff = key => {
+            const restore = keepScroll();
             state[key] = false;
             tools.refresh();
             options.render();
+            restore();
         };
 
     if (options.popular) {
@@ -10389,6 +10413,7 @@ function buildTools(row, state, options) {
     /* Oranlar'da yok (oranlar maç başlamadan kapanır) */
     if (!options.noLive) {
         tools.liveBtn = pill('tb-live', 'Canlı', () => {
+            restoreScroll = keepScroll();
             state.liveOnly = !state.liveOnly;
             if (state.liveOnly && tools.input && options.liveClearsSearch)
                 tools.input.value = '';
@@ -10458,6 +10483,7 @@ function buildTools(row, state, options) {
     tools.leagueBtn = leagueBtn;
 
     tools.timeBtn = pill('tb-time', 'Zaman ' + TIME_ICON, () => {
+        restoreScroll = keepScroll();
         state.timeOrder = !state.timeOrder;
         if (state.timeOrder)
             state.popular = false;
