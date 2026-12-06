@@ -2862,51 +2862,9 @@ body.has-layer .ac-kapa svg {
     touch-action: pan-y;
 }
 
-/* Kadro: üstte görünüm düğmeleri (Saha Dizilişi / Oyuncu Listesi) */
-/* Saha Dizilişi | Oyuncu Listesi: Puan sekmesindeki Genel / İç Saha hapları gibi, solunda simge; ortada */
+/* Kadro: üstte görünüm düğmeleri (Saha Dizilişi / Oyuncu Listesi), Puan sekmesindeki hap düğmelerin (.st-modes) aynısı */
 .lineup-switch {
-    display: flex;
-    justify-content: center;
-    gap: .4rem;
-    margin-bottom: .7em;
-    padding: .6rem .5rem 0;
-}
-
-.lineup-switch button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: .4em;
-    padding: .3rem .9rem;
-    border: 1px solid #d5d9e3;
-    border-radius: 999px;
-    background: #fafafb;
-    font: inherit;
-    font-size: .75rem;
-    font-weight: 700;
-    color: #1d2340;
-    cursor: pointer;
-}
-
-.lineup-switch button::before {
-    content: '';
-    flex: none;
-    width: 1.25em;
-    height: 1.25em;
-    background: currentColor;
-    -webkit-mask: var(--icon) center / contain no-repeat;
-    mask: var(--icon) center / contain no-repeat;
-}
-
-.lineup-switch button:first-child { --icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M2 5h20v14H2z M12 5v14 M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5 M2 9h3v6H2 M22 9h-3v6h3%22/%3E%3C/svg%3E"); }
-.lineup-switch button:last-child  { --icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.2%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M9 6h12 M9 12h12 M9 18h12 M3.5 6h.01 M3.5 12h.01 M3.5 18h.01%22/%3E%3C/svg%3E"); }
-
-/* Seçili: Puan sekmesindeki seçili hap gibi mavi */
-.lineup-switch button.on {
-    border-color: #1f6ff2;
-    background: linear-gradient(180deg, #3d86f7, #1f6ff2);
-    box-shadow: 0 .125rem .5rem rgba(31, 111, 242, .35);
-    color: white;
+    margin: .6rem .3rem;
 }
 
 .lineup-switch button:disabled {
@@ -5599,8 +5557,8 @@ body.has-layer .ac-kapa svg {
 .th-logo {
     flex: none;
     box-sizing: content-box;
-    width: 3.375rem;
-    height: 3.375rem;
+    width: 3.25rem;
+    height: 3.25rem;
     padding: .25rem;
     border-radius: 50%;
     background: white;
@@ -5608,8 +5566,8 @@ body.has-layer .ac-kapa svg {
 }
 
 .th-main .tlogo.mini.th-logo {
-    width: 3.375rem;
-    height: 3.375rem;
+    width: 3.25rem;
+    height: 3.25rem;
     font-size: 2rem;
 }
 
@@ -17214,12 +17172,12 @@ function renderLineupBody(match, box) {
     const events = playerEvents(match);
 
     const sw = document.createElement('div');
-    sw.className = 'lineup-switch';
+    sw.className = 'st-modes lineup-switch';
     [['pitch', 'Saha Dizilişi'], ['list', 'Oyuncu Listesi']].forEach(([key, text]) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = text;
-        b.classList.toggle('on', view === key);
+        b.classList.toggle('active', view === key);
         if (key === 'pitch' && !pitchOk) b.disabled = true;
         b.addEventListener('click', () => {
             lineupView = key;
