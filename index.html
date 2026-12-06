@@ -2863,14 +2863,17 @@ body.has-layer .ac-kapa svg {
 }
 
 /* Kadro: üstte görünüm düğmeleri (Saha Dizilişi / Oyuncu Listesi), Puan sekmesindeki hap düğmelerin (.st-modes) aynısı */
-/* .st-modes kuralları dosyada daha aşağıda: bunlar ancak iki sınıfla geçer */
+/* .st-modes kuralları dosyada daha aşağıda: bunlar ancak iki sınıfla geçer.
+   İki düğme eşit genişlikte, genişi (Oyuncu Listesi) kadar; ortada */
 .st-modes.lineup-switch {
-    justify-content: center;
-    margin: .6rem .3rem;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    width: fit-content;
+    margin: .6rem auto;
 }
 
 .st-modes.lineup-switch button {
-    flex: none;
     padding-left: 1.25rem;
     padding-right: 1.25rem;
 }
