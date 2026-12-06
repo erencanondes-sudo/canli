@@ -2864,7 +2864,14 @@ body.has-layer .ac-kapa svg {
 
 /* Kadro: üstte görünüm düğmeleri (Saha Dizilişi / Oyuncu Listesi), Puan sekmesindeki hap düğmelerin (.st-modes) aynısı */
 .lineup-switch {
+    justify-content: center;
     margin: .6rem .3rem;
+}
+
+.lineup-switch button {
+    flex: none;
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
 }
 
 .lineup-switch button:disabled {
@@ -11961,12 +11968,18 @@ function drawTeamSeason(team, sections, content) {
         content.appendChild(part);
     });
 
-    /* Bugüne en yakın maç ortada; yoksa (bitmiş sezon) en üst */
+    /* Oynanacak maçtan önceki 5 maç tam görünsün: 5. maç yapışkan başlıkların (kapak + lig başlığı) hemen altında,
+       oynanacak maç altında; yoksa (bitmiş sezon) en üst */
+    const sheet = document.getElementById('teamSheet');
     const target = content.querySelector('.next');
-    if (target)
-        target.scrollIntoView({ block: 'center' });
-    else
-        document.getElementById('teamSheet').scrollTop = 0;
+    sheet.scrollTop = 0;
+    if (target) {
+        const rows = [...content.querySelectorAll('.score-row')];
+        const first = rows[Math.max(0, rows.indexOf(target) - 5)];
+        const head = first.closest('.tm-section').querySelector('.tm-head');
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        sheet.scrollTop = first.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 5.975 * rem - head.offsetHeight;
+    }
 }
 
 /* Lig sayfası: sezon menüsünde ligin kaydedilmiş sezonları; haftalar ilk maçlarının tarihine göre sıralı */
