@@ -3780,7 +3780,7 @@ body.has-layer .ac-kapa svg {
 
 /* Muhtemel 11'in üstündeki açıklama */
 .pre-guess {
-    margin: .5em .75em 0;
+    margin: .5em .75em;
     text-align: center;
     font-size: .5625rem;
     color: #6b7385;
@@ -17130,6 +17130,7 @@ function renderLineupContent(shown, box) {
 
     const match = shown.base || shown;
     let missing = null;
+    let note = null;
     if (match.status === 'upcoming') {
         const pre = preInfo(match);
         needPreFiles([pre.path], match, 'lineup');
@@ -17140,14 +17141,16 @@ function renderLineupContent(shown, box) {
                 shown = Object.assign({}, match, { lineup: guess.map(t => t ? [t[0], '', t[1], t[2]] : null), base: match });
         }
         if (shown.base) {
-            const note = document.createElement('p');
+            note = document.createElement('p');
             note.className = 'pre-guess';
-            note.textContent = 'Muhtemel 11: son lig maçının ilk 11\'i, eksikler çıkarılarak';
-            box.appendChild(note);
+            note.textContent = '* Muhtemel 11: son lig maçının ilk 11\'i, eksikler çıkarılarak';
         }
     }
 
     renderLineupBody(shown, box);
+    /* Muhtemel 11 notu sahanın (ya da listenin) altında, yedeklerin üstünde */
+    if (note)
+        box.insertBefore(note, box.querySelector('.benches'));
     if (match.status === 'upcoming')
         renderMissing(box, match, missing);
 }
