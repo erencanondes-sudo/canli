@@ -4071,6 +4071,11 @@ body.has-layer .ac-kapa svg {
     cursor: pointer;
 }
 
+.st-modes button:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
 .st-modes button.active {
     border-color: #1f6ff2;
     background: linear-gradient(180deg, #3d86f7, #1f6ff2);
@@ -16828,7 +16833,15 @@ function renderPreStats(match, box) {
     preTriple(list, 'Ofsayt İstatistikleri', ['Yaptığı', 'Rakip Ofsayt'], sums, 'offsides');
 }
 
+/* İstatistik sekmesinde seçili yarı: 0 genel, 1 ilk yarı, 2 ikinci yarı (başka maç açılınca genele döner) */
+let statsHalf = 0;
+let statsHalfMatch = null;
+
 function renderStats(match) {
+    if (statsHalfMatch !== match.id) {
+        statsHalfMatch = match.id;
+        statsHalf = 0;
+    }
 
     const box = document.getElementById('statsBox');
     box.textContent = '';
@@ -16845,14 +16858,43 @@ function renderStats(match) {
         return;
     }
 
-    /* Sıra: sunucu/VERITABANI.md → "İstatistik sırası" */
-    const [h, a] = match.stats.map(list => list.map(value => value || 0));
+    /*
+     * Genel / 1. Yarı / 2. Yarı (Puan'daki haplar gibi). Yarılar maç içeriğinin yari alanından: [1. yarı, 2. yarı | null];
+     * 2. yarı yoksa (maç sürüyor) toplamdan 1. yarı çıkarılır (yüzdeler — topla oynama, pas isabeti — çıkarılamaz, gösterilmez).
+     * 1. yarı sürerken 1. Yarı genelle aynı; 2. yarı başlamadıysa 2. Yarı basılamaz.
+     */
+    const detail = matchDetails.get(match.id);
+    const halves = detail && detail.doc && Array.isArray(detail.doc.yari) ? detail.doc.yari : null;
+    const firstHalf = match.code === '1H' ? match.stats : halves && halves[0];
+    const secondHalf = halves && (halves[1] || (halves[0] && match.code !== 'HT' &&
+        match.stats.map((list, side) => list.map((value, i) => [9, 15].includes(i) || value == null || halves[0][side][i] == null
+            ? null : Math.round((value - halves[0][side][i]) * 100) / 100))));
+    const half = statsHalf === 1 && firstHalf ? 1 : statsHalf === 2 && secondHalf ? 2 : 0;
+    const source = [match.stats, firstHalf, secondHalf][half];
 
-    /* Korner ve kırmızı kart hızlı kaynaktan da (saniyeler içinde); API'ninki büyükse o */
+    const modes = document.createElement('div');
+    modes.className = 'st-modes';
+    [['Genel', true], ['1. Yarı', !!firstHalf], ['2. Yarı', !!secondHalf]].forEach(([label, ready], i) => {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.disabled = !ready;
+        button.classList.toggle('active', half === i);
+        button.addEventListener('click', () => {
+            statsHalf = i;
+            renderStats(match);
+        });
+        modes.appendChild(button);
+    });
+    box.appendChild(modes);
+
+    /* Sıra: sunucu/VERITABANI.md → "İstatistik sırası" */
+    const [h, a] = source.map(list => list.map(value => value || 0));
+
+    /* Genelde korner ve kırmızı kart hızlı kaynaktan da (saniyeler içinde); API'ninki büyükse o */
     const corners = fastCorners.get(match.id);
-    if (corners)
+    if (corners && !half)
         [h[7], a[7]] = corners.split('-').map((value, side) => Math.max([h, a][side][7], Number(value)));
-    if (match.reds)
+    if (match.reds && !half)
         [h[11], a[11]] = [Math.max(h[11], match.reds[0] || 0), Math.max(a[11], match.reds[1] || 0)];
 
     const head = document.createElement('div');
@@ -16861,12 +16903,12 @@ function renderStats(match) {
     box.appendChild(head);
 
     /* Gol beklentisi (xG) yalnızca veren liglerde; ondalık virgülle. Opta sayıları (19–21) yalnızca veren liglerde */
-    const xg = match.stats[0][16] != null || match.stats[1][16] != null;
-    const has = i => match.stats[0][i] != null || match.stats[1][i] != null;
+    const has = i => source[0][i] != null || source[1][i] != null;
+    const xg = has(16);
     const decimal = value => Number(value).toFixed(2).replace('.', ',');
 
     [
-        ['Topla Oynama', '%' + h[9], '%' + a[9], h[9], a[9]],
+        has(9) && ['Topla Oynama', '%' + h[9], '%' + a[9], h[9], a[9]],
         xg && ['Gol Beklentisi', decimal(h[16]), decimal(a[16]), h[16], a[16]],
         ['Şut', h[2], a[2]],
         ['İsabetli Şut', h[0], a[0]],

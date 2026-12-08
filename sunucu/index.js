@@ -233,7 +233,51 @@ function icerik(k, f, bitti) {
     dokuman.istatistik = opta.icerigeEkle(k.f.fixture.id, espn.istatistik(k, dokuman.istatistik));
     k.istatistik = dokuman.istatistik;
     if (k.momentum) dokuman.momentum = k.momentum;
+    /* Devre arasındaki istatistik 1. yarı sayılır (devre arası boyunca son çekilen) */
+    if (dokuman.durum === 'HT' && k.istatistik && k.istatistik[0] && k.istatistik[1])
+        k.iy = k.istatistik.map(x => x.slice());
+    const yari = k.yari || (k.iy && [k.iy, null]);
+    if (yari) dokuman.yari = yari;
     return dokuman;
+}
+
+/*
+ * YARILAR (maç içeriği yari: [1. yarı, 2. yarı | null], her biri [ev, dep] İstatistik sırasında): canlıda 1. yarı devre arasındaki
+ * istatistik (k.iy), 2. yarı null (site toplamdan çıkarır). Maç bitince bir kez API'nin yarı istatistiği istenir
+ * (/fixtures/statistics?half=true; 2024 sezonundan beri): ikisi de oradan (Opta 19–21: 1. yarı devre arasındakinden, 2. yarı
+ * toplamdan çıkarılarak). Sunucu açılınca momentumYukle ile odadan geri okunur. Opta ve ESPN birleşmesi bundan etkilenmez.
+ */
+async function yariCek(k) {
+    const no = k.f.fixture.id;
+    try {
+        const r = await api.istek('/fixtures/statistics?fixture=' + no + '&half=true');
+        const taraflar = [k.f.teams.home.id, k.f.teams.away.id].map(id => (r || []).find(x => x.team && x.team.id === id));
+        if (!taraflar[0] || !taraflar[1]) return;
+        /* Yarı listelerinin alan adı: "1h" / "2h" geçen dizi (toplam "statistics") */
+        const liste = (t, y) => {
+            const ad = Object.keys(t).find(a => a !== 'statistics' && Array.isArray(t[a]) && a.includes(y + 'h'));
+            return ad ? B.istatistikDizisi(t[ad]) : null;
+        };
+        const yari = [1, 2].map(y => taraflar.map(t => liste(t, y)));
+        if (!yari[0][0] || !yari[0][1] || !yari[1][0] || !yari[1][1]) {
+            console.warn('Yarı istatistiği yok (' + no + '): ' + Object.keys(taraflar[0]).join(', '));
+            return;
+        }
+        [0, 1].forEach(t => [19, 20, 21].forEach(i => {
+            const toplam = k.istatistik && k.istatistik[t] && k.istatistik[t][i];
+            const ilk = k.iy && k.iy[t] && k.iy[t][i];
+            if (toplam == null) return;
+            yari[0][t][i] = ilk == null ? null : ilk;
+            yari[1][t][i] = ilk == null ? null : toplam - ilk;
+        }));
+        k.yari = yari;
+        if (k.detayF) {
+            const dokuman = icerik(k, k.detayF, true);
+            macGunleri(k).forEach(gun => oda.mac(gun, no, dokuman));
+        }
+    } catch (e) {
+        console.error('Yarı istatistiği alınamadı (' + no + '): ' + e.message);
+    }
 }
 
 /*
@@ -256,6 +300,10 @@ async function momentumYukle(gun) {
         for (const [no, d] of Object.entries(hepsi || {})) {
             const k = maclar.get(Number(no));
             if (k && !k.momentum && d && Array.isArray(d.momentum)) k.momentum = d.momentum;
+            if (k && d && Array.isArray(d.yari) && !k.iy) {
+                k.iy = d.yari[0];
+                if (d.yari[1]) k.yari = d.yari;
+            }
         }
         momentumOkunan.add(gun);
     } catch (e) {
@@ -413,6 +461,10 @@ async function detayCek(nolar) {
                     if (k.momentum) dokuman.momentum = k.momentum;
                     macGunleri(k).forEach(gun => oda.mac(gun, f.fixture.id, dokuman));
                     if (bitti) takimDosyasiYaz(k, dokuman);
+                    if (bitti && !k.yariIstendi && k.istatistik && k.istatistik[0]) {
+                        k.yariIstendi = true;
+                        yariCek(k);
+                    }
                 } catch (e) {
                     console.error('Maç ' + f.fixture.id + ' yazılamadı: ' + e.message);
                 }

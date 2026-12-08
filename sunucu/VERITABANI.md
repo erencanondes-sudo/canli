@@ -336,6 +336,10 @@ Kadro ve istatistik veren liglerde maç öncesi ve canlıyken maçın gün odas�
 | `oran` | Maçın oranları (aşağıda "Oranlar"); yoksa alan yok |
 | `momentum` | Canlı izlenen maçta `[[dakika, uzatma dakikası, ev − dep baskı puanı], ...]`, her API ayrıntısında (2 dk) bir parça; istatistik artışından hesaplanır (`sunucu/index.js` → `momentumAdim`: şut, korner, ofsayt, isabetli pas, Opta sayıları; topla oynama çok az). Yoksa alan yok. Site: Özet'in en üstünde grafik |
 
+### Yarı istatistikleri (maç içeriği `yari`)
+
+`yari: [1. yarı, 2. yarı | null]`, her biri `[ev, dep]` (aşağıdaki sırada). Canlıda 1. yarı devre arasındaki istatistik (sunucu devre arası boyunca son çekileni alır), 2. yarı `null` (site toplamdan çıkarır; topla oynama ve pas isabeti yüzdesi çıkarılamadığı için 2. yarıda gösterilmez). Maç bitince sunucu bir kez `/fixtures/statistics?fixture=…&half=true` ister (2024 sezonundan beri); ikisi de oradan yazılır (Opta 19–21: 1. yarı devre arasındakinden, 2. yarı toplamdan çıkarılarak). Sunucu açılınca odadaki içerikten geri okunur. Sitede İstatistik sekmesinde Genel / 1. Yarı / 2. Yarı.
+
 ### İstatistik sırası
 
 | Sıra | Ne | Sıra | Ne |

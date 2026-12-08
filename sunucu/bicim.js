@@ -30,6 +30,13 @@ const ISTATISTIK = [
     'goals_prevented', 'Free Kicks'
 ];
 
+/* API'nin [{ type, value }, ...] istatistik listesi → İstatistik sırasındaki dizi */
+function istatistikDizisi(liste) {
+    const d = {};
+    (liste || []).forEach(s => { d[s.type] = s.value; });
+    return ISTATISTIK.map(k => sayi(d[k]));
+}
+
 /* "46%" → 46, "1.20" → 1.2, boş → null */
 /* Oyuncu istatistiklerinin sırası (API-Football'un oyuncu kaydındaki [grup, alan]); site aynı sırayla okur */
 const OYUNCU_ALANLARI = [
@@ -173,10 +180,7 @@ function macDokumani(f, olay) {
 
     const istatistik = taraflar.map(id => {
         const t = taraf(f.statistics, id);
-        if (!t) return null;
-        const d = {};
-        (t.statistics || []).forEach(s => { d[s.type] = s.value; });
-        return ISTATISTIK.map(k => sayi(d[k]));
+        return t ? istatistikDizisi(t.statistics) : null;
     });
 
     const kadro = taraflar.map(id => {
@@ -243,4 +247,4 @@ function macDokumani(f, olay) {
     return dokuman;
 }
 
-module.exports = { olaylar, kadroAdlari, kisaOlay, satir, macDokumani, ad, hafta, saat };
+module.exports = { olaylar, kadroAdlari, kisaOlay, satir, macDokumani, istatistikDizisi, ad, hafta, saat };
