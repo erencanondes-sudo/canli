@@ -57,14 +57,14 @@ function sonBes(maclar) {
 }
 
 /*
- * Puan durumuna geçmemiş biten maçlar: tek tablolu ligde takımın bitmiş lig maçı (tur "Regular Season") sayısı puan durumundaki
+ * Puan durumuna geçmemiş biten maçlar: tek tablolu ligde takımın bitmiş lig maçı (tur "Regular Season"; Avrupa kupalarında "League Stage") sayısı puan durumundaki
  * oynadığından fazlaysa en yeni fazlası (en fazla 3; fazlası sayım hatası sayılır). Yoksa null.
  */
 function eksikler(cevap, maclar) {
     const tablolar = ((cevap[0] || {}).league || {}).standings || [];
     if (tablolar.length !== 1) return null;
     const takimMaclari = {};
-    maclar.filter(f => BITTI.has(f.fixture.status.short) && f.goals.home !== null && /Regular Season/i.test(f.league.round || ''))
+    maclar.filter(f => BITTI.has(f.fixture.status.short) && f.goals.home !== null && /Regular Season|League Stage/i.test(f.league.round || ''))
         .sort((a, b) => a.fixture.timestamp - b.fixture.timestamp)
         .forEach(f => {
             (takimMaclari[f.teams.home.id] = takimMaclari[f.teams.home.id] || []).push([f.fixture.id, 1, f.goals.home, f.goals.away]);
