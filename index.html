@@ -17236,12 +17236,10 @@ function renderLineupContent(shown, box) {
     const match = shown.base || shown;
     let missing = null;
     let note = null;
-    /* Eksikler günün maç bilgisi dosyasında (bugün ve sonraki günler; başlamış maçta da) */
-    if (match.day >= TODAY) {
-        const pre = preInfo(match);
-        needPreFiles([pre.path], match, 'lineup');
-        missing = pre.info && pre.info[4];
-    }
+    /* Eksikler günün maç bilgisi dosyasında (başlamış maçta da; geçmiş günlerde dosyanın son yazılmış hali) */
+    const pre = preInfo(match);
+    needPreFiles([pre.path], match, 'lineup');
+    missing = pre.info && pre.info[4];
     if (match.status === 'upcoming') {
         if (!shown.base && (!match.lineup || !match.lineup.some(Boolean))) {
             const guess = predictLineup(match, missing);
