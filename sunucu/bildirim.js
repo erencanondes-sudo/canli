@@ -80,8 +80,11 @@ function kontrol(f, olaylar, gonder) {
 
     if (!once || !gonder) return;
 
-    if (BASLAMADI.has(once.durum) && durum === '1H')
+    /* Hızlı kaynak başlamayı zaten bildirdiyse tekrar gönderilmez */
+    if (BASLAMADI.has(once.durum) && durum === '1H' && !durumBildirildi('basla')) {
+        bildirilenDurum.set(no, (bildirilenDurum.get(no) || new Set()).add('basla'));
         gonderMesaj(no, 'Maç başladı', ev + ' - ' + dep);
+    }
 
     [0, 1].forEach(t => {
         const goller = oyuncular(olaylar, t, 'g');
@@ -141,7 +144,8 @@ function hizliSkor(no, deger, gonder) {
 
 /*
  * Hızlı kaynağın kırmızı kartı ("0-1") API'nin bildirdiğinden ilerideyse kırmızı kart bildirimi.
- * Hızlı kaynağın durumu IY / MS olunca devre arası / maç sonu bildirimi. Yalnızca API'de canlı görünen maçlarda.
+ * Hızlı kaynağın durumu 1Y / IY / 2Y / MS olunca maç başladı / devre arası / ikinci yarı başladı / maç sonu bildirimi.
+ * Maç başladı API'de başlamamış görünen maçta da gider; diğerleri yalnızca API'de canlı görünen maçlarda.
  */
 function hizliKirmizi(no, deger, gonder) {
 
@@ -166,8 +170,8 @@ function hizliKirmizi(no, deger, gonder) {
 function hizliDurum(no, deger, gonder) {
 
     const d = durumlar.get(no);
-    const ad = deger === 'IY' ? 'devre' : deger === 'MS' ? 'son' : null;
-    if (!d || !ad || !CANLI.has(d.durum)) return;
+    const ad = { '1Y': 'basla', IY: 'devre', '2Y': 'ikinci', MS: 'son' }[deger];
+    if (!d || !ad || (ad === 'basla' ? !BASLAMADI.has(d.durum) : !CANLI.has(d.durum))) return;
 
     const bildirilenler = bildirilenDurum.get(no) || new Set();
     bildirilenDurum.set(no, bildirilenler);
@@ -176,8 +180,11 @@ function hizliDurum(no, deger, gonder) {
 
     if (!gonder) return;
 
+    if (ad === 'basla')
+        return gonderMesaj(no, 'Maç başladı', d.takim[0] + ' - ' + d.takim[1]);
     const skor = bildirilen.get(no) || d.skor;
-    gonderMesaj(no, ad === 'devre' ? 'Devre arası' : 'Maç sonu', d.takim[0] + ' ' + skor[0] + ' - ' + skor[1] + ' ' + d.takim[1]);
+    gonderMesaj(no, { devre: 'Devre arası', ikinci: 'İkinci yarı başladı', son: 'Maç sonu' }[ad],
+        d.takim[0] + ' ' + skor[0] + ' - ' + skor[1] + ' ' + d.takim[1]);
 }
 
 /* Hızlı kaynağın durumunun API'deki karşılığı (ilki yazılan kod): sunucunun gün dosyası ve karşılaştırma için */
