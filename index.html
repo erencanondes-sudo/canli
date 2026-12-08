@@ -4108,7 +4108,21 @@ body.has-layer .ac-kapa svg {
 }
 
 .stat-line {
-    padding: .5375em .9em .6375em;
+    padding: .4em .9em .5em;
+}
+
+/* Genel / 1. Yarı / 2. Yarı: başlığın altında, eşit genişlikte (en genişi kadar), ortada */
+.st-modes.stat-halves {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    width: fit-content;
+    margin: .1rem auto .3rem;
+}
+
+.st-modes.stat-halves button {
+    padding-left: 1rem;
+    padding-right: 1rem;
 }
 
 /* Ad her zaman satırın tam ortasında: iki yandaki sütun eşit genişlikte */
@@ -16872,8 +16886,13 @@ function renderStats(match) {
     const half = statsHalf === 1 && firstHalf ? 1 : statsHalf === 2 && secondHalf ? 2 : 0;
     const source = [match.stats, firstHalf, secondHalf][half];
 
+    const head = document.createElement('div');
+    head.className = 'stat-head';
+    head.textContent = 'MAÇ İSTATİSTİKLERİ';
+    box.appendChild(head);
+
     const modes = document.createElement('div');
-    modes.className = 'st-modes';
+    modes.className = 'st-modes stat-halves';
     [['Genel', true], ['1. Yarı', !!firstHalf], ['2. Yarı', !!secondHalf]].forEach(([label, ready], i) => {
         const button = document.createElement('button');
         button.textContent = label;
@@ -16896,11 +16915,6 @@ function renderStats(match) {
         [h[7], a[7]] = corners.split('-').map((value, side) => Math.max([h, a][side][7], Number(value)));
     if (match.reds && !half)
         [h[11], a[11]] = [Math.max(h[11], match.reds[0] || 0), Math.max(a[11], match.reds[1] || 0)];
-
-    const head = document.createElement('div');
-    head.className = 'stat-head';
-    head.textContent = 'MAÇ İSTATİSTİKLERİ';
-    box.appendChild(head);
 
     /* Gol beklentisi (xG) yalnızca veren liglerde; ondalık virgülle. Opta sayıları (19–21) yalnızca veren liglerde */
     const has = i => source[0][i] != null || source[1][i] != null;
