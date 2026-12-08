@@ -170,7 +170,7 @@ Dosya: `{ t: takım no, m: { "maç no": satır } }`. Satır takımın gözünden
 
 ## Aralarındaki maçlar
 
-`h2h/{küçük takım no}-{büyük}.json` (sunucu/karsilasma.js): `{ g: yazma anı (ms), m: [[başlama (sn), lig no, lig adı (API'nin), ev, dep, ev gol, dep gol, durum?], ...] }`, yalnızca bitmiş maçlar, en yeni önce, en fazla 5; durum yalnızca uzatmada (`AET`) ya da penaltılarla (`PEN`) bitende. API'nin verdiği bütün turnuvalar (hazırlık maçları da).
+`h2h/{küçük takım no}-{büyük}.json` (sunucu/karsilasma.js): `{ g: yazma anı (ms), m: [[başlama (sn), lig no, lig adı (API'nin), ev, dep, ev gol, dep gol, durum, maç no], ...] }`, yalnızca bitmiş maçlar, en yeni önce, en fazla 5; durum yalnızca uzatmada (`AET`) ya da penaltılarla (`PEN`) bitende, yoksa `""`. Maç numarası olmayan eski dosya yeniden çekilir (site satıra dokununca maçı açar; R2'de `mac/{no}` yoksa sekmelerde "Bu maçın ayrıntısı yok"). API'nin verdiği bütün turnuvalar (hazırlık maçları da).
 
 - Fikstürde (bugün ve sonraki 7 gün) başlamamış maç ilk görülünce ikilinin dosyasına bakılır; yoksa ya da `H2H_YENILE`'den (30 gün) eskiyse API'den çekilir (1 istek). Yakın günler önce.
 - İkili aralarında oynayınca (sonraki maçları fikstürdeyse) yeniden çekilir.

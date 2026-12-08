@@ -2,8 +2,9 @@
  * ARALARINDAKİ MAÇLAR: başlamamış maçların iki takımının son 5 karşılaşması (API-Football /fixtures/headtohead), R2 h2h/{küçük takım no}-{büyük}.json
  * (yalnızca sunucu okur: yeniden açılınca API'ye sorulmasın diye). Site günün maç bilgisi dosyasından (bilgi/{gün}.json) alır.
  * sunucu/VERITABANI.md → "Aralarındaki maçlar".
- *   Dosya: { g: yazma anı (ms), m: [[başlama (sn), lig no, lig adı, ev, dep, ev gol, dep gol, durum?], ...] }: yalnızca bitmiş maçlar,
- *          en yeni önce; durum yalnızca uzatmada (AET) ya da penaltılarla (PEN) bitende.
+ *   Dosya: { g: yazma anı (ms), m: [[başlama (sn), lig no, lig adı, ev, dep, ev gol, dep gol, durum, maç no], ...] }: yalnızca bitmiş
+ *          maçlar, en yeni önce; durum yalnızca uzatmada (AET) ya da penaltılarla (PEN) bitende, yoksa "". Maç numarası olmayan eski dosya
+ *          (sitede satıra dokununca maç açılsın diye) yeniden çekilir.
  *   Ne zaman: maç fikstürde ilk görülünce (bugün ve sonraki 7 gün). İkilinin dosyası H2H_YENILE'den yeniyse istek atılmaz;
  *   ikilinin aralarındaki maç bitince (sonraki maçları da fikstürdeyse) yeniden çekilir.
  *   Her turda en fazla H2H_TUR_ISTEK istek ve H2H_TUR_OKUMA dosya okuması; API hakkı azaldıysa hiç (canlı skoru bekletmez).
@@ -37,9 +38,8 @@ async function cek(k) {
     const m = liste.filter(f => BITTI.has(f.fixture.status.short) && f.goals.home !== null)
         .sort((a, b) => b.fixture.timestamp - a.fixture.timestamp).slice(0, 5)
         .map(f => {
-            const satir = [f.fixture.timestamp, f.league.id, f.league.name, f.teams.home.id, f.teams.away.id, f.goals.home, f.goals.away];
-            if (f.fixture.status.short !== 'FT') satir.push(f.fixture.status.short);
-            return satir;
+            return [f.fixture.timestamp, f.league.id, f.league.name, f.teams.home.id, f.teams.away.id, f.goals.home, f.goals.away,
+                f.fixture.status.short !== 'FT' ? f.fixture.status.short : '', f.fixture.id];
         });
     listeler.set(k, m);
     depo.yaz('h2h/' + k + '.json', JSON.stringify({ g: Date.now(), m }));
@@ -62,7 +62,8 @@ async function adim() {
             try {
                 const dosya = await depo.oku('h2h/' + k + '.json');
                 if (dosya) listeler.set(k, dosya.m);
-                ikililer.set(k, dosya && Date.now() - dosya.g < A.H2H_YENILE ? 'tamam' : 'cek');
+                const numarali = dosya && dosya.m.every(m => m.length >= 9);
+                ikililer.set(k, numarali && Date.now() - dosya.g < A.H2H_YENILE ? 'tamam' : 'cek');
             } catch (e) {
                 console.error('Aralarındaki maçlar okunamadı (' + k + '): ' + e.message);
             }

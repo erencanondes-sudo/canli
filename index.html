@@ -9216,8 +9216,16 @@ function contentFromFile(id) {
         noMatchOdds(id);
         return;
     }
-    readFile('mac/' + id).then(doc => doc ? takeContent(id, doc, doc.g) : noMatchOdds(id), () => noMatchOdds(id));
+    readFile('mac/' + id).then(doc => {
+        if (doc)
+            return takeContent(id, doc, doc.g);
+        NO_DETAIL.add(id);
+        noMatchOdds(id);
+    }, () => noMatchOdds(id));
 }
+
+/* R2'de içerik dosyası olmayan maçlar (Aralarındaki Son Maçlar'dan açılan eski maçlarda sekmeler "Bu maçın ayrıntısı yok" yazar) */
+const NO_DETAIL = new Set();
 
 /* Gün odasından gelen içerik mesajı ("mm", "mp", "my"); dinlenmeyen maçınki bırakılır */
 function contentMessage(day, message) {
@@ -15891,7 +15899,10 @@ function renderPreSummary(box, match) {
     box.appendChild(grid);
 }
 
-/* Aralarındaki son 5 maç (İstatistik'in en altında): [başlama (sn), lig no, lig adı, ev, dep, ev gol, dep gol, durum?] */
+/*
+ * Aralarındaki son 5 maç (İstatistik'in en altında): [başlama (sn), lig no, lig adı, ev, dep, ev gol, dep gol, durum?, maç no?].
+ * Maç numarası varsa satıra dokununca maç sayfası açılır (ayrıntısı yoksa sekmelerde "Bu maçın ayrıntısı yok")
+ */
 function renderHeadToHead(box, list) {
 
     if (!list || !list.length)
@@ -15901,10 +15912,16 @@ function renderHeadToHead(box, list) {
     card.className = 'league-block h2h-block';
     card.innerHTML = '<div class="league-head">Aralarındaki Son Maçlar</div>';
 
-    list.forEach(([time, league, leagueName, home, away, hg, ag, state]) => {
+    list.forEach(([time, league, leagueName, home, away, hg, ag, state, id]) => {
         const date = new Date(time * 1000);
-        const row = scoreRow({ id: '', status: 'done', code: state || 'FT', home: teamInfo(home), away: teamInfo(away), score: [hg, ag] },
-            false, false, { end: document.createElement('span'), open: () => {} });
+        const match = rowToMatch(dayKey(new Date(time * 1000 - 4 * 3600000)), id ? String(id) : '',
+            [league, '', home, away, '0000', state || 'FT', hg, ag].join(','), null);
+        match.date = date;
+        match.morning = false;
+        match.h2h = true;
+        if (!LEAGUE_BY_ID.has(league))
+            match.league = Object.assign({}, match.league, { name: leagueName });
+        const row = scoreRow(match, false, false, { end: document.createElement('span'), open: id ? openSeasonMatch : () => {} });
         /* Üstte tarih (yıllı) ve lig; penaltılarla / uzatmada bittiyse sonunda */
         const meta = document.createElement('span');
         meta.className = 'score-date';
@@ -17805,7 +17822,14 @@ function renderDetailTab(tab, match) {
     }
     const page = detailTrack.querySelector('.tab-page[data-page="' + tab + '"]');
     const top = page ? page.scrollTop : 0;
-    DETAIL_RENDER[tab](match);
+    if (match.h2h && NO_DETAIL.has(match.id)) {
+        const box = document.getElementById(tab + 'Box');
+        box.className = '';
+        box.textContent = '';
+        box.appendChild(emptyHero('list', 'Bu maçın ayrıntısı yok.', 'Bu maçın olayları, istatistikleri ve kadrosu kayıtlarımızda bulunmuyor.'));
+    } else {
+        DETAIL_RENDER[tab](match);
+    }
     if (page && page.scrollTop !== top)
         page.scrollTop = top;
 }
