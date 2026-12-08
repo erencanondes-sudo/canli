@@ -8342,6 +8342,7 @@ const fastScores = new Map();   /* maç no → "2-1" */
 const fastWarns = new Map();    /* maç no → "2-2" | "k" */
 const fastStates = new Map();   /* maç no → ["2Y", an] */
 const fastReds = new Map();     /* maç no → "0-1" */
+const fastCorners = new Map();  /* maç no → "3-2" (İstatistik'te ve Canlı kartında korner; API'ninki büyükse o) */
 const fastStarts = new Map();   /* maç no → devrenin başlama anı (ms) */
 const fastGoals = new Map();    /* maç no → [[taraf, dakika, uzatma], ...] */
 const fastAdded = new Map();    /* maç no → { "45": 4, "90": 5 } */
@@ -8416,6 +8417,13 @@ function applyFast(match) {
     if (fastIsNewer(source.red, match.reds.join('-')) && reds)
         match.reds = reds.split('-').map(Number);
 
+    /* Korner (Canlı kartındaki şerit): hızlı kaynağınki, API'ninki büyükse o */
+    const corners = fastCorners.get(match.id);
+    if (corners && match.liveStats)
+        corners.split('-').forEach((value, side) => {
+            match.liveStats[6 + side] = Math.max(match.liveStats[6 + side] || 0, Number(value));
+        });
+
     /* Skor (penaltı atışlarında hızlı kaynağın skoru alınmaz: atışları da gol sayıyor; skor API'nin, uzatmalar dahil) */
     const fast = fastScores.get(match.id);
     if (match.code !== 'P' && fastIsNewer(source, match.score ? match.score.join('-') : null) && fast)
@@ -8464,6 +8472,10 @@ function takeFast(fast, initial) {
     });
     take(fast.hd, fastStates, 'state', (a, b) => a[0] === b[0] && a[1] === b[1]);
     take(fast.hk, fastReds, 'red', (a, b) => a === b);
+    Object.entries(fast.hc || {}).forEach(([id, value]) => {
+        if (value === null) fastCorners.delete(id);
+        else fastCorners.set(id, value);
+    });
     Object.entries(fast.hb || {}).forEach(([id, value]) => {
         if (value === null) fastStarts.delete(id);
         else fastStarts.set(id, value);
@@ -9127,7 +9139,7 @@ function openDay(day) {
 
         if (message.t === 'l') {
             /* Liste: hızlı kaynağın bu günün maçlarındaki değerleri de baştan */
-            const fast = { h: {}, u: {}, hd: {}, hk: {}, hb: {}, hg: {}, hu: {} };
+            const fast = { h: {}, u: {}, hd: {}, hk: {}, hc: {}, hb: {}, hg: {}, hu: {} };
             Object.keys(message.r || {}).forEach(no => {
                 Object.keys(fast).forEach(kind => {
                     fast[kind][no] = (message[kind] || {})[no] ?? null;
@@ -16835,6 +16847,13 @@ function renderStats(match) {
 
     /* Sıra: sunucu/VERITABANI.md → "İstatistik sırası" */
     const [h, a] = match.stats.map(list => list.map(value => value || 0));
+
+    /* Korner ve kırmızı kart hızlı kaynaktan da (saniyeler içinde); API'ninki büyükse o */
+    const corners = fastCorners.get(match.id);
+    if (corners)
+        [h[7], a[7]] = corners.split('-').map((value, side) => Math.max([h, a][side][7], Number(value)));
+    if (match.reds)
+        [h[11], a[11]] = [Math.max(h[11], match.reds[0] || 0), Math.max(a[11], match.reds[1] || 0)];
 
     const head = document.createElement('div');
     head.className = 'stat-head';
