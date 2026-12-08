@@ -725,7 +725,7 @@ button {
     user-select: none;
 }
 
-/* Zil menüsü: zile basılı tutunca zilin solunda açılır (ana sayfadaki menü gibi açılıp kapanır); Genel / Korner, seçili olanın yanında ✓ */
+/* Zil menüsü: zile basılı tutunca zilin solunda açılır (ana sayfadaki menü gibi açılıp kapanır); Genel / Korner işaret kutulu */
 #bellMenu {
     position: fixed;
     z-index: 60;
@@ -763,13 +763,25 @@ button {
 
 #bellMenu button::before {
     content: '';
-    width: 1em;
-    color: #1a73e8;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;
+    height: 1rem;
+    border: .125rem solid #b6bcc8;
+    border-radius: .25rem;
+    box-sizing: border-box;
+    font-size: .75rem;
     font-weight: 800;
+    line-height: 1;
+    color: white;
 }
 
 #bellMenu button.on::before {
     content: '✓';
+    border-color: #1a73e8;
+    background: #1a73e8;
 }
 
 .score-bell.on svg path:nth-child(2) {
@@ -9511,7 +9523,7 @@ function toggleSaved(id) {
     return savedIds.has(id);
 }
 
-/* Zil menüsü (basılı tutunca). Kapalı maçta seçilen seçenek maçı kaydeder (Genel her zaman seçili başlar) */
+/* Zil menüsü (basılı tutunca). Kapalı maçta ikisi de boş açılır; seçilen seçenek maçı yalnızca onunla kaydeder */
 const bellMenu = document.createElement('div');
 bellMenu.id = 'bellMenu';
 bellMenu.innerHTML = '<button type="button" data-k="genel">Genel</button><button type="button" data-k="korner">Korner</button>';
@@ -9547,8 +9559,10 @@ bellMenu.addEventListener('click', event => {
     const key = button.dataset.k;
     if (!savedIds.has(id)) {
         toggleSaved(id);
-        if (key === 'korner')
+        if (key === 'korner') {
+            genelOff.add(id);
             cornerIds.add(id);
+        }
     } else if (key === 'genel') {
         if (genelOff.has(id))
             genelOff.delete(id);
@@ -9578,10 +9592,10 @@ bellMenu.addEventListener('click', event => {
     };
     document.addEventListener('pointerdown', event => {
         longFired = false;
-        /* Menü açıkken dışarı dokunmak yalnızca menüyü kapatır (zile dokunulduysa zil değişmez) */
+        /* Menü açıkken dışarı dokunmak yalnızca menüyü kapatır: o dokunuşun tıklaması hiçbir şeyi açmaz (maç, zil…) */
         if (bellMenu.classList.contains('open') && !event.target.closest('#bellMenu')) {
             closeBellMenu();
-            longFired = !!event.target.closest('.score-bell');
+            longFired = true;
             return;
         }
         const bell = event.target.closest('.score-bell[data-id]');
@@ -9601,7 +9615,7 @@ bellMenu.addEventListener('click', event => {
     }, true);
     ['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, cancel, true));
     document.addEventListener('click', event => {
-        if (longFired && event.target.closest('.score-bell')) {
+        if (longFired && !event.target.closest('#bellMenu')) {
             event.stopPropagation();
             event.preventDefault();
         }
