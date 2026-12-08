@@ -4090,7 +4090,7 @@ body.has-layer .ac-kapa svg {
 }
 
 /* Altta çizgi yok */
-#statsBox:has(.stat-line) {
+.stat-card {
     overflow: hidden;
     border: 1px solid #1f3c6e;
     border-bottom: 0;
@@ -16790,7 +16790,9 @@ function renderPreStats(match, box) {
         return;
     }
 
-    const [home, away] = paths.map((path, i) => preTeam((cachedPreFile(path) || {}).m || {}, match.league.id, i));
+    /* Bu maç hariç (bittikten sonra takım dosyasına girer; maç öncesi bölümü maç öncesindeki gibi kalsın) */
+    const [home, away] = paths.map((path, i) => preTeam(Object.fromEntries(Object.entries((cachedPreFile(path) || {}).m || {})
+        .filter(([id]) => id !== String(match.id))), match.league.id, i));
 
     if (!home.all.n && !away.all.n) {
         box.appendChild(emptyHero('stats', 'Bu sezon bu turnuvada oynanmış maç yok.',
@@ -16857,20 +16859,24 @@ function renderStats(match) {
         statsHalf = 0;
     }
 
-    const box = document.getElementById('statsBox');
-    box.textContent = '';
+    const page = document.getElementById('statsBox');
+    page.textContent = '';
 
-    if (match.status === 'upcoming') {
-        renderPreMatch(match, box);
+    if (match.status !== 'upcoming' && !leagueHasDetail(match.league.id)) {
+        page.appendChild(emptyHero('stats', 'İstatistik verisi yok.', 'Bu lig için maç istatistikleri sağlanmıyor.'));
         return;
     }
 
-    if (!match.stats || !match.stats[0] || !match.stats[1]) {
-        box.appendChild(leagueHasDetail(match.league.id)
-            ? emptyHero('stats', 'İstatistikler henüz yok.', 'Topla oynama, şut ve korner gibi istatistikler maç başlayınca burada görünecek.')
-            : emptyHero('stats', 'İstatistik verisi yok.', 'Bu lig için maç istatistikleri sağlanmıyor.'));
+    /* Maç başlamadıysa ya da istatistiği henüz yoksa yalnızca maç öncesi bölümü */
+    if (match.status === 'upcoming' || !match.stats || !match.stats[0] || !match.stats[1]) {
+        renderPreMatch(match, page);
         return;
     }
+
+    /* Maç istatistikleri kartta; maç öncesi bölümü (maç öncesindeki gibi) kartın altında */
+    const box = document.createElement('div');
+    box.className = 'stat-card';
+    page.appendChild(box);
 
     /*
      * Genel / 1. Yarı / 2. Yarı (Puan'daki haplar gibi). Yarılar maç içeriğinin yari alanından: [1. yarı, 2. yarı | null];
@@ -16969,6 +16975,12 @@ function renderStats(match) {
         note.textContent = 'Son güncelleme: ' + formatTime(match.updated);
         box.appendChild(note);
     }
+
+    /* Altta maç öncesi bölümü; boş / yükleniyor uyarıları burada gösterilmez */
+    const pre = document.createElement('div');
+    renderPreMatch(match, pre);
+    pre.querySelectorAll('.empty-hero, .tab-empty').forEach(el => el.remove());
+    page.append(...pre.childNodes);
 }
 
 /* KADRO: sunucu/VERITABANI.md → "Kadro" */

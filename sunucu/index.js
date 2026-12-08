@@ -661,9 +661,12 @@ function gunYaz(gun) {
             while (b.length && (!b[b.length - 1] || !b[b.length - 1].length)) b.pop();
             if (b.length) bilgi[no] = b;
         } else {
-            /* Başlamış maçta yalnızca eksikler (bellekte varsa): Kadro'da yedeklerin altında gösterilir */
-            const e = eksik.liste(no, k.f.teams.home.id, k.f.teams.away.id);
-            if (e) bilgi[no] = ['', '', '', '', e];
+            /* Başlamış maçta aralarındaki maçlar (bu maç hariç: İstatistik'te maç öncesi bölümü altta kalır) ve eksikler
+               (bellekte varsa: Kadro'da yedeklerin altında) */
+            const h2h = (karsilasma.liste(k.f.teams.home.id, k.f.teams.away.id) || []).filter(m => m[8] !== no);
+            const b = ['', '', '', h2h.length ? h2h : '', eksik.liste(no, k.f.teams.home.id, k.f.teams.away.id) || ''];
+            while (b.length && (!b[b.length - 1] || !b[b.length - 1].length)) b.pop();
+            if (b.length) bilgi[no] = b;
         }
 
         /* R2 dosyasında canlı maçta hızlı kaynağın skoru, durumu ve kırmızı kartı (varsa) */
