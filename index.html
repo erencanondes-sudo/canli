@@ -3649,17 +3649,24 @@ body.has-layer .ac-kapa svg {
     font-size: .8125rem;
 }
 
-.pre-h2h-card {
+/* Aralarındaki maçlar: ana sayfadaki lig kartı gibi (lig satırı başlık, satırlar takım sayfasındaki gibi) */
+.h2h-block {
     margin: .75em .5em;
-    overflow: hidden;
+    border-radius: .6rem;
 }
 
-/* Başlık ana sayfadaki lig satırı gibi (kartın üst kenarında, tam genişlikte) */
-.pre-h2h-card > .league-head {
-    margin: -.55em -.8em .35em;
-    padding: .3125rem .73125rem;
+.h2h-block > .league-head {
+    padding: .17825rem .73125rem;
     font-size: .6875rem;
 }
+
+.h2h-block .score-row {
+    padding-top: .34em;
+    padding-bottom: .34em;
+}
+
+.h2h-block .score-date { font-size: .5rem; font-weight: 500; }
+.h2h-block .score-team > .tlogo { width: calc(1.25em + .125rem); height: calc(1.25em + .125rem); }
 
 /* Muhtemel 11'in üstündeki açıklama */
 .pre-guess {
@@ -3707,66 +3714,6 @@ body.has-layer .ac-kapa svg {
 
 .pre-st-head > span:last-child {
     font-weight: 700;
-}
-
-.pre-team {
-    display: flex;
-    align-items: center;
-    gap: .4em;
-    min-width: 0;
-}
-
-.pre-team > span {
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.pre-team.won {
-    font-weight: 750;
-}
-
-.pre-h2h {
-    padding: .4em 0;
-    border-top: 1px solid #eef0f4;
-}
-
-.pre-h2h-meta {
-    display: block;
-    margin-bottom: .2em;
-    font-size: .5rem;
-    color: #1d2340;
-}
-
-.pre-h2h-line {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    gap: .5em;
-}
-
-.pre-h2h-line > .pre-team:first-child {
-    flex-direction: row-reverse;
-}
-
-.pre-h2h-score {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    font-weight: 850;
-    white-space: nowrap;
-}
-
-.pre-h2h-card > .league-head + .pre-h2h {
-    border-top: 0;
-}
-
-/* Penaltılarla / uzatmada biten maç: skorun altında küçük */
-.pre-h2h-score small {
-    font-size: .7em;
-    font-weight: 700;
-    line-height: 1.1;
 }
 
 /*
@@ -3898,22 +3845,36 @@ body.has-layer .ac-kapa svg {
     vertical-align: .1em;
 }
 
+/* Eşleşme satırı: ana sayfadaki maç satırı gibi (logolar dışta, adlar skora yaslı, skor gri kutuda); durum hapı ve zil yok */
 .st-tie {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    gap: .2em .6em;
-    padding: .5em .7em;
+    gap: .2em .3rem;
+    padding: .45em .6em;
     border-top: 1px solid #e6e8ef;
-    font-size: .75rem;
+    font-size: .84375rem;
+    font-weight: 500;
     color: #1d2340;
 }
 
 .st-tie.st-mine { background: #e8f0ff; }
-.st-tie .st-x { text-align: right; }
-.st-tie .st-win { font-weight: 800; }
-.st-tie .st-agg { min-width: 3.2em; text-align: center; font-weight: 800; }
-.st-tie .st-agg.live { color: #e53935; }
+.st-tie .st-team { display: flex; align-items: center; gap: .2rem; min-width: 0; }
+.st-tie .st-team > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; font-size: .78125rem; }
+.st-tie .st-x > span { text-align: right; }
+.st-tie .st-y > span { order: -1; }
+.st-tie .st-win { font-weight: 750; }
+.st-tie .st-agg {
+    min-width: 2.4em;
+    padding: .2em .3em;
+    border-radius: .4rem;
+    background: #f7f8fa;
+    text-align: center;
+    font-size: .78125rem;
+    font-weight: 850;
+    white-space: nowrap;
+}
+.st-tie .st-agg.live { background: #fff6f6; color: #d93025; }
 .st-tie small {
     grid-column: 1 / -1;
     text-align: center;
@@ -15935,38 +15896,20 @@ function renderHeadToHead(box, list) {
         return;
 
     const card = document.createElement('div');
-    card.className = 'pre-card pre-h2h-card';
+    card.className = 'league-block h2h-block';
     card.innerHTML = '<div class="league-head">Aralarındaki Son Maçlar</div>';
 
-    const side = (id, won) => {
-        const el = document.createElement('span');
-        el.className = 'pre-team' + (won ? ' won' : '');
-        const name = document.createElement('span');
-        name.textContent = teamInfo(id).mid || teamInfo(id).name;
-        el.append(teamMark(teamInfo(id)), name);
-        return el;
-    };
-
     list.forEach(([time, league, leagueName, home, away, hg, ag, state]) => {
-        const row = document.createElement('div');
-        row.className = 'pre-h2h';
         const date = new Date(time * 1000);
+        const row = scoreRow({ id: '', status: 'done', code: state || 'FT', home: teamInfo(home), away: teamInfo(away), score: [hg, ag] },
+            false, false, { end: document.createElement('span'), open: () => {} });
+        /* Üstte tarih (yıllı) ve lig; penaltılarla / uzatmada bittiyse sonunda */
         const meta = document.createElement('span');
-        meta.className = 'pre-h2h-meta';
-        meta.textContent = String(date.getDate()).padStart(2, '0') + '.' + String(date.getMonth() + 1).padStart(2, '0') + '.' +
-            date.getFullYear() + ' · ' + (LEAGUE_BY_ID.has(league) ? LEAGUE_BY_ID.get(league).name : leagueName);
-        const line = document.createElement('div');
-        line.className = 'pre-h2h-line';
-        const score = document.createElement('span');
-        score.className = 'pre-h2h-score';
-        score.textContent = hg + ' - ' + ag;
-        if (state === 'PEN' || state === 'AET') {
-            const note = document.createElement('small');
-            note.textContent = state === 'PEN' ? '(pen.)' : '(uz.)';
-            score.appendChild(note);
-        }
-        line.append(side(home, hg > ag), score, side(away, ag > hg));
-        row.append(meta, line);
+        meta.className = 'score-date';
+        meta.textContent = [String(date.getDate()).padStart(2, '0') + '.' + String(date.getMonth() + 1).padStart(2, '0') + '.' + date.getFullYear(),
+            LEAGUE_BY_ID.has(league) ? LEAGUE_BY_ID.get(league).name : leagueName,
+            state === 'PEN' ? 'pen.' : state === 'AET' ? 'uz.' : ''].filter(Boolean).join(' · ');
+        row.prepend(meta);
         card.appendChild(row);
     });
     box.appendChild(card);

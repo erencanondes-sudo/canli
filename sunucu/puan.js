@@ -36,6 +36,8 @@ function macBitti(lig, sezon) {
 
 /* Kupanın eleme turları (lig / grup aşaması ve ön elemeler dışında) */
 const ELEME_DISI = /Regular Season|League Stage|Group|Qualifying|Preliminary/i;
+/* Avrupa kupalarında lig aşamasından önceki eleme play-off'u ("Play-offs"; lig aşamasından sonraki "Knockout Round Play-offs" kalır) */
+const AVRUPA_ELEME_PO = new Set([2, 3, 848]);
 
 const BITTI = new Set(['FT', 'AET', 'PEN']);
 
@@ -79,7 +81,8 @@ function eksikler(cevap, maclar) {
 
 function eslesmeler(maclar) {
     const t = {};
-    const eslesme = maclar.filter(f => !ELEME_DISI.test(f.league.round || '')).map(f => {
+    const eslesme = maclar.filter(f => !ELEME_DISI.test(f.league.round || '') &&
+        !(AVRUPA_ELEME_PO.has(f.league.id) && f.league.round === 'Play-offs')).map(f => {
         t[f.teams.home.id] = B.ad(f.teams.home.name);
         t[f.teams.away.id] = B.ad(f.teams.away.name);
         const pen = (f.score && f.score.penalty) || {};
