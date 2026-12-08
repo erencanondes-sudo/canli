@@ -5,6 +5,7 @@
  * - Gol ve gol iptali hızlı kaynaktan (gün odasındaki h) da gelir: hangi kaynak önce görürse o gönderir,
  *   diğeri aynı skor için tekrar göndermez (bildirilen skor ortak tutulur).
  * - Kırmızı kart (hk), devre arası ve maç sonu (hd) da öyle: önce gören gönderir, bildirilenler ortak tutulur.
+ * - Korner (hc) yalnızca hızlı kaynaktan; ayrı konuya (mac-k{no}): sitede zile basılı tutunca açılan menüde Korner seçilen maçlar.
  * Her olay yalnızca bir kez gönderilir; ilk görülen maç yalnızca not edilir.
  */
 
@@ -232,6 +233,35 @@ function hizliKirmiziAl(degerler, gonder) {
     return hizliKaydet(hizliKirmiziKayit, kirmiziFark, degerler, (no, deger) => hizliKirmizi(no, deger, gonder), (a, b) => a === b);
 }
 
+/*
+ * Gün odasından gelen hızlı kornerler ({ maç no: "3-2" }): bir takımınki artınca korner bildirimi (yalnızca korneri açan
+ * zillere: konu mac-k{no}). İlk gelen değer (program yeni açıldı, sunucu yeni bağlandı) yalnızca kaydedilir.
+ * Yalnızca API'de canlı görünen maçlarda. Sitede korner gösterilmediği için değişen maç döndürmez.
+ */
+function hizliKornerAl(degerler, gonder) {
+    for (const [anahtar, deger] of Object.entries(degerler || {})) {
+        const no = Number(anahtar);
+        const once = hizliKornerKayit.get(no);
+        const m = /^(\d+)-(\d+)$/.exec(deger || '');
+        if (!m) {
+            hizliKornerKayit.delete(no);
+            continue;
+        }
+        const korner = [Number(m[1]), Number(m[2])];
+        hizliKornerKayit.set(no, korner);
+        const d = durumlar.get(no);
+        if (!once || !gonder || !d || !CANLI.has(d.durum)) continue;
+        const skor = bildirilen.get(no) || d.skor;
+        const sonuc = d.takim[0] + ' ' + skor[0] + ' - ' + skor[1] + ' ' + d.takim[1];
+        [0, 1].forEach(t => {
+            if (korner[t] > once[t])
+                gonderMesaj(no, '🚩 Korner: ' + d.takim[t], d.dakika + sonuc + ' · Korner ' + korner[0] + '-' + korner[1], 'k' + no);
+        });
+    }
+    return new Set();
+}
+const hizliKornerKayit = new Map();   /* maç no → hızlı kaynağın korneri [ev, dep] */
+
 function hizliKaydet(kayit, fark, degerler, yeniGeldi, ayni) {
     const degisen = new Set();
     for (const [anahtar, deger] of Object.entries(degerler || {})) {
@@ -292,7 +322,8 @@ function penaltilarda(no, apiDurum) {
 const hizliDurumu = no => hizliDurumKayit.get(no);
 const hizliKirmizisi = no => hizliKirmiziKayit.get(no);
 
-function gonderMesaj(no, baslik, metin) {
+/* konuNo: bildirimin konusu (verilmezse maç no; korner bildiriminde "k" + maç no) */
+function gonderMesaj(no, baslik, metin, konuNo = no) {
     let mesajci;
     try {
         mesajci = getMessaging();
@@ -301,7 +332,7 @@ function gonderMesaj(no, baslik, metin) {
         return;
     }
     mesajci.send({
-        topic: konu(no),
+        topic: konu(konuNo),
         webpush: {
             notification: {
                 title: baslik,
@@ -379,4 +410,4 @@ async function eskiZilSil() {
     }
 }
 
-module.exports = { kontrol, penaltilarda, hizliAl, hizliDurumAl, hizliKirmiziAl, hizliKontrol, hizliSkoru, hizliDurumu, hizliKirmizisi, HIZLI_API, abone, tokenlaraGonder, eskiZilSil };
+module.exports = { kontrol, penaltilarda, hizliAl, hizliDurumAl, hizliKirmiziAl, hizliKornerAl, hizliKontrol, hizliSkoru, hizliDurumu, hizliKirmizisi, HIZLI_API, abone, tokenlaraGonder, eskiZilSil };

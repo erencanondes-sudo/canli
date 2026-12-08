@@ -45,7 +45,7 @@ const HIZLI_DURUM = /^(1Y|IY|2Y|UZB|UZ1|UZIY|UZ2|PENB|PEN|MS|DUR|YARIDA|ERT|IPTA
 const JSON_TUR = new Set(['hd', 'hg', 'hu']);
 const veriMetni = (tur, deger) => JSON_TUR.has(tur) ? JSON.stringify(deger) : String(deger);
 const veriOku = (tur, metin) => JSON_TUR.has(tur) ? JSON.parse(metin) : tur === 'v' || tur === 'hb' ? Number(metin) : metin;
-const HIZLI_TURLER = ['h', 'u', 'hd', 'hk', 'hb', 'hg', 'hu', 'v'];
+const HIZLI_TURLER = ['h', 'u', 'hd', 'hk', 'hc', 'hb', 'hg', 'hu', 'v'];
 
 /* Hızlı devrenin başladığı ve bittiği dakika (gol dakikası için): 1Y 0–45, 2Y 45–90, UZ1 90–105, UZ2 105–120 */
 const DEVRE_DAKIKA = { '1Y': [0, 45], '2Y': [45, 90], UZ1: [90, 105], UZ2: [105, 120] };
@@ -257,7 +257,7 @@ class Oda extends DurableObject {
  * bilgi tablosunda "liste": günün satırları { maç no: satır } (tek satır, JSON metni); gun (odanın günü), kopya (kopyada numarası),
  *   hazir (kopya ana odadan doldu), kopyalar (ana odada: çalışan kopyaların numaraları, JSON)
  * veri tablosu: tur h (hızlı skor "2-1"), u (hızlı uyarı "2-2" / "k"), hd (hızlı durum ["2Y", değiştiği an ms]; JSON),
- *   hk (hızlı kırmızı kart "0-1"), hb (programın gönderdiği, şu anki devrenin başlama anı ms; sayı),
+ *   hk (hızlı kırmızı kart "0-1"), hc (hızlı korner "3-2"; sunucu korner bildirimi için), hb (programın gönderdiği, şu anki devrenin başlama anı ms; sayı),
  *   hg (hızlı skordan gol dakikaları [[taraf 0/1, dakika, uzatma | null], ...]; JSON; oda yazar),
  *   hu (hakemin gösterdiği eklenen süreler { "45": 4, "90": 5 }; JSON; oda programın e'sinden yazar, devre bitince silinmez), v (sürümler: takim, analiz; sayı)
  * gunluk tablosu: değişiklikler (sıra → mesaj), son 300; bellekte de (oda uyanıkken eksikler oradan gider)
@@ -272,9 +272,9 @@ class Oda extends DurableObject {
  * Liste, hızlı kaynak ve sürümler bellekte tutulur; oda uyanınca bir kez okunur. Maç içeriği bellekte tutulmaz.
  *
  * Telefona giden mesajlar:
- *   { t: "l", k, s, z, r, h, u, hd, hk, hb, hg, hu, v }  liste (satırlar, hızlı kaynak, sürümler), ilk bağlanışta ya da 100'den fazla değişiklik kaçırıldıysa
+ *   { t: "l", k, s, z, r, h, u, hd, hk, hc, hb, hg, hu, v }  liste (satırlar, hızlı kaynak, sürümler), ilk bağlanışta ya da 100'den fazla değişiklik kaçırıldıysa
  *   { t: "h", k, s, z, n }         yeniden bağlanış: ardından kaçırılan n değişiklik ("d") gelir (0: telefon güncel)
- *   { t: "d", s, r?, o?, h?, u?, hd?, hk?, hb?, hg?, hu?, v? }  değişiklik: yalnızca değişenler; null = silindi
+ *   { t: "d", s, r?, o?, h?, u?, hd?, hk?, hc?, hb?, hg?, hu?, v? }  değişiklik: yalnızca değişenler; null = silindi
  *   { t: "oz", s, o }              telefonun { a: "oz", s } isteğine: s'den sonraki Özet değişiklikleri birleşik
  *                                  (o: null = günlükte yok, telefon R2 dosyasıyla yetinir)
  *   { t: "mm", no, g, d }          telefonun { a: "mac", no } isteğine: maçın içeriğinin tamamı (g: son değişme anı)
@@ -303,12 +303,12 @@ export class GunOdasi extends Oda {
         this.bozuk = this.bozuk || new Set();
     }
 
-    /* Bellekteki hal (yoksa okunur): { r, h, u, hd, hk, hb, hg, hu, v, metin: listenin hazır JSON parçası } */
+    /* Bellekteki hal (yoksa okunur): { r, h, u, hd, hk, hc, hb, hg, hu, v, metin: listenin hazır JSON parçası } */
     hal() {
         if (!this.bellek) {
             const hal = { r: JSON.parse(this.bilgi('liste') || '{}'), metin: null };
             HIZLI_TURLER.forEach(tur => { hal[tur] = {}; });
-            for (const { tur, no, v } of this.sql.exec("SELECT tur, no, v FROM veri WHERE tur IN ('h', 'u', 'hd', 'hk', 'hb', 'hg', 'hu', 'v')"))
+            for (const { tur, no, v } of this.sql.exec("SELECT tur, no, v FROM veri WHERE tur IN ('h', 'u', 'hd', 'hk', 'hc', 'hb', 'hg', 'hu', 'v')"))
                 hal[tur][no] = veriOku(tur, v);
             this.bellek = hal;
         }
@@ -542,18 +542,21 @@ export class GunOdasi extends Oda {
 
     /*
      * Hızlı kaynak yazar: { h?: { no: "2-1" | null }, u?: { no: "2-2" | "k" | null }, t?: 1 } ya da (ayrı istekte)
-     * { d?: { no: "2Y" | null }, k?: { no: "0-1" | null }, b?: { no: başlama anı ms | null }, e?: { no: 4 | null } };
+     * { d?: { no: "2Y" | null }, k?: { no: "0-1" | null }, b?: { no: başlama anı ms | null }, e?: { no: 4 | null },
+     *   c?: { no: "3-2" | null } };
      * yalnızca değişenler (null = sil). e: hakemin gösterdiği eklenen süre (1–30 dakika); oda o anki devrenin (hd)
      * bitiş dakikasıyla hu'ya yazar ({ "45": 4 }); program devre bitince null gönderir ama hu Özet için kalır.
-     * d (durum) odada hd olarak [durum, değiştiği an] saklanır (telefon, API geride kalınca dakikayı bu andan sayar); k odada hk.
+     * d (durum) odada hd olarak [durum, değiştiği an] saklanır (telefon, API geride kalınca dakikayı bu andan sayar); k odada hk,
+     * c (korner) odada hc.
      * b: şu anki devrenin (d) başlama anı, odada hb; telefon dakikayı bundan sayar (yoksa d'nin geldiği andan).
      * Hızlı skor (h) bir takım için artınca oda golün dakikasını hg'ye yazar (o anki devre ve başlama anından; düşünce
      * o takımın son golü silinir). Skor ilk kez geliyorsa (önceki yok) dakika yazılmaz.
      * t: programın çalıştığını gösteren işaret (zamanı saklanır, telefonlara gitmez). Biçime uymayan istek hiç yazılmaz (null döner).
      */
     hizli(govde, gun) {
-        const ALANLAR = { h: 'h', u: 'u', d: 'hd', k: 'hk', b: 'hb' };
-        const BICIMLER = { h: /^\d+-\d+$/, u: /^(k|\d+-\d+)$/, d: HIZLI_DURUM, k: /^\d+-\d+$/, b: /^\d{13}$/, e: /^([1-9]|[12]\d|30)$/ };
+        const ALANLAR = { h: 'h', u: 'u', d: 'hd', k: 'hk', b: 'hb', c: 'hc' };
+        const BICIMLER = { h: /^\d+-\d+$/, u: /^(k|\d+-\d+)$/, d: HIZLI_DURUM, k: /^\d+-\d+$/, b: /^\d{13}$/, e: /^([1-9]|[12]\d|30)$/,
+            c: /^\d{1,2}-\d{1,2}$/ };
         if (!govde || typeof govde !== 'object')
             return null;
         for (const alanAdi of Object.keys(BICIMLER)) {
@@ -715,7 +718,7 @@ export class GunOdasi extends Oda {
         /* Liste bellekteki hazır metinden (değişince bir kez yeniden hazırlanır) */
         const hal = this.hal();
         if (!hal.metin)
-            hal.metin = JSON.stringify({ r: hal.r, h: hal.h, u: hal.u, hd: hal.hd, hk: hal.hk, hb: hal.hb, hg: hal.hg, hu: hal.hu, v: hal.v }).slice(1);
+            hal.metin = JSON.stringify({ r: hal.r, h: hal.h, u: hal.u, hd: hal.hd, hk: hal.hk, hc: hal.hc, hb: hal.hb, hg: hal.hg, hu: hal.hu, v: hal.v }).slice(1);
         ws.send('{"t":"l","k":' + JSON.stringify(kimlik) + ',"s":' + sira + ',"z":' + z + ',' + hal.metin);
     }
 
@@ -938,6 +941,7 @@ export class GunOdasi extends Oda {
             u: hal.u,
             hd: hal.hd,
             hk: hal.hk,
+            hc: hal.hc,
             hb: hal.hb,
             hg: hal.hg,
             hu: hal.hu,
@@ -1217,7 +1221,8 @@ export class BildirimOdasi extends Oda {
     zil(govde, ip, kisi) {
         const cihaz = String((govde || {}).cihaz || '');
         const token = String((govde || {}).token || '');
-        const maclar = Array.isArray(govde.maclar) ? [...new Set(govde.maclar.map(String).filter(no => BICIM.mac.test(no)))].slice(-ZIL_MAC_EN) : null;
+        /* Maç no: genel bildirimler; "k" + maç no: korner bildirimi (ayrı konu, sunucuda mac-k{no}) */
+        const maclar = Array.isArray(govde.maclar) ? [...new Set(govde.maclar.map(String).filter(no => /^k?\d{1,10}$/.test(no)))].slice(-ZIL_MAC_EN) : null;
         if (!/^[0-9a-f]{16,64}$/.test(cihaz) || !token || token.length > 400 || !maclar)
             return { hata: 'bicim' };
 

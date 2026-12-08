@@ -719,6 +719,59 @@ button {
     color: #f5b301;
 }
 
+/* Basılı tutunca telefonun kendi menüsü / seçimi çıkmasın (zil menüsü açılır) */
+.score-bell {
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+/* Zil menüsü: zile basılı tutunca zilin solunda açılır (ana sayfadaki menü gibi açılıp kapanır); Genel / Korner, seçili olanın yanında ✓ */
+#bellMenu {
+    position: fixed;
+    z-index: 60;
+    display: none;
+    flex-direction: column;
+    min-width: 8.5rem;
+    background: white;
+    border-radius: .75rem;
+    box-shadow: 0 .3125rem 1.5625rem rgba(0,0,0,.25);
+    overflow: hidden;
+}
+
+#bellMenu.open {
+    display: flex;
+}
+
+#bellMenu button {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .7rem 1rem;
+    border: 0;
+    border-bottom: 1px solid #eee;
+    border-radius: 0;
+    background: none;
+    font: inherit;
+    font-size: .875rem;
+    color: #222;
+    text-align: left;
+}
+
+#bellMenu button:last-child {
+    border-bottom: 0;
+}
+
+#bellMenu button::before {
+    content: '';
+    width: 1em;
+    color: #1a73e8;
+    font-weight: 800;
+}
+
+#bellMenu button.on::before {
+    content: '✓';
+}
+
 .score-bell.on svg path:nth-child(2) {
     fill: currentColor;
 }
@@ -8111,7 +8164,9 @@ function deviceId() {
 
 /* Gönderilecek kayıt ve karşılaştırma anahtarı (token bilinmiyorsa null) */
 function zilKaydi(token) {
-    const list = Array.from(savedIds).filter(id => /^\d+$/.test(id)).slice(-100);
+    /* Kayıtlı maç: genel bildirimler maç no ile (menüde Genel kapatılmadıysa), korner "k" + maç no ile (menüde Korner seçildiyse) */
+    const list = Array.from(savedIds).filter(id => /^\d+$/.test(id))
+        .flatMap(id => [genelOff.has(id) ? null : id, cornerIds.has(id) ? 'k' + id : null]).filter(Boolean).slice(-100);
     const body = { cihaz: deviceId(), token: token, maclar: list, tur: 'site' };
     if (accountUid && zilGoogle)
         body.google = zilGoogle;
@@ -9404,6 +9459,21 @@ function loadSaved() {
 
 const savedIds = loadSaved();
 
+/*
+ * Zil menüsü (zile basılı tutunca): Genel (maç başladı, gol, kırmızı kart, devre…; zil açılınca seçili) ve Korner.
+ * genelOff: Genel'i kapatılmış kayıtlı maçlar; cornerIds: Korner'i açılmış kayıtlı maçlar (ikisi de yalnızca kayıtlı maçta geçerli).
+ * İkisi de kapanırsa maç kayıttan çıkar.
+ */
+const GENEL_OFF_KEY = 'canliSkorGenelKapali';
+const CORNER_KEY = 'canliSkorKorner';
+const genelOff = new Set(readJSON(GENEL_OFF_KEY, []));
+const cornerIds = new Set(readJSON(CORNER_KEY, []));
+
+function saveBellChoices() {
+    writeJSON(GENEL_OFF_KEY, [...genelOff].filter(id => savedIds.has(id)));
+    writeJSON(CORNER_KEY, [...cornerIds].filter(id => savedIds.has(id)));
+}
+
 function isSaved(id) {
     return savedIds.has(id);
 }
@@ -9414,6 +9484,10 @@ function toggleSaved(id) {
         savedIds.delete(id);
     else
         savedIds.add(id);
+    /* Zile dokunmak: açılınca yalnızca Genel, kapanınca hepsi */
+    genelOff.delete(id);
+    cornerIds.delete(id);
+    saveBellChoices();
 
     try {
         localStorage.setItem(SAVED_KEY, JSON.stringify(Array.from(savedIds)));
@@ -9436,6 +9510,112 @@ function toggleSaved(id) {
 
     return savedIds.has(id);
 }
+
+/* Zil menüsü (basılı tutunca). Kapalı maçta seçilen seçenek maçı kaydeder (Genel her zaman seçili başlar) */
+const bellMenu = document.createElement('div');
+bellMenu.id = 'bellMenu';
+bellMenu.innerHTML = '<button type="button" data-k="genel">Genel</button><button type="button" data-k="korner">Korner</button>';
+document.body.appendChild(bellMenu);
+let bellMenuId = null;
+
+function refreshBellMenu() {
+    const id = bellMenuId;
+    bellMenu.querySelector('[data-k="genel"]').classList.toggle('on', savedIds.has(id) && !genelOff.has(id));
+    bellMenu.querySelector('[data-k="korner"]').classList.toggle('on', savedIds.has(id) && cornerIds.has(id));
+}
+
+function openBellMenu(bell) {
+    bellMenuId = bell.dataset.id;
+    refreshBellMenu();
+    bellMenu.classList.add('open');
+    const rect = bell.getBoundingClientRect();
+    const top = rect.top + rect.height / 2 - bellMenu.offsetHeight / 2;
+    bellMenu.style.top = Math.max(4, Math.min(top, window.innerHeight - bellMenu.offsetHeight - 4)) + 'px';
+    bellMenu.style.right = (window.innerWidth - rect.left + 4) + 'px';
+}
+
+function closeBellMenu() {
+    bellMenu.classList.remove('open');
+    bellMenuId = null;
+}
+
+bellMenu.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    const id = bellMenuId;
+    if (!button || !id)
+        return;
+    const key = button.dataset.k;
+    if (!savedIds.has(id)) {
+        toggleSaved(id);
+        if (key === 'korner')
+            cornerIds.add(id);
+    } else if (key === 'genel') {
+        if (genelOff.has(id))
+            genelOff.delete(id);
+        else
+            genelOff.add(id);
+    } else if (cornerIds.has(id)) {
+        cornerIds.delete(id);
+    } else {
+        cornerIds.add(id);
+    }
+    /* İkisi de kapandıysa maç kayıttan çıkar */
+    if (savedIds.has(id) && genelOff.has(id) && !cornerIds.has(id))
+        toggleSaved(id);
+    saveBellChoices();
+    zilDegisti(savedIds.has(id));
+    refreshBellMenu();
+});
+
+/* Basılı tutma: 0,45 sn; parmak kayarsa (kaydırma) ya da erken kalkarsa sayılmaz. Açılınca o dokunuşun tıklaması zili değiştirmez */
+(() => {
+    let timer = null;
+    let start = null;
+    let longFired = false;
+    const cancel = () => {
+        clearTimeout(timer);
+        timer = null;
+    };
+    document.addEventListener('pointerdown', event => {
+        longFired = false;
+        /* Menü açıkken dışarı dokunmak yalnızca menüyü kapatır (zile dokunulduysa zil değişmez) */
+        if (bellMenu.classList.contains('open') && !event.target.closest('#bellMenu')) {
+            closeBellMenu();
+            longFired = !!event.target.closest('.score-bell');
+            return;
+        }
+        const bell = event.target.closest('.score-bell[data-id]');
+        if (!bell)
+            return;
+        start = [event.clientX, event.clientY];
+        cancel();
+        timer = setTimeout(() => {
+            timer = null;
+            longFired = true;
+            openBellMenu(bell);
+        }, 450);
+    }, true);
+    document.addEventListener('pointermove', event => {
+        if (timer && Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 10)
+            cancel();
+    }, true);
+    ['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, cancel, true));
+    document.addEventListener('click', event => {
+        if (longFired && event.target.closest('.score-bell')) {
+            event.stopPropagation();
+            event.preventDefault();
+        }
+        longFired = false;
+    }, true);
+    document.addEventListener('contextmenu', event => {
+        if (event.target.closest('.score-bell'))
+            event.preventDefault();
+    }, true);
+    document.addEventListener('scroll', () => {
+        if (bellMenu.classList.contains('open'))
+            closeBellMenu();
+    }, true);
+})();
 
 const ANIM_CLASSES = ['a1-add', 'a1-remove', 'a3-add', 'a3-remove'];
 

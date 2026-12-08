@@ -674,7 +674,7 @@ function hizliDinle(gunler) {
 }
 
 function hizliMesaj(gun, mesaj) {
-    /* h skor, hd durum, hk kırmızı kart; "l" gelince bu günün maçlarında kaydı olmayanlar silinmiş sayılır */
+    /* h skor, hd durum, hk kırmızı kart, hc korner; "l" gelince bu günün maçlarında kaydı olmayanlar silinmiş sayılır */
     const al = tur => {
         if (mesaj.t === 'd') return mesaj[tur];
         if (mesaj.t !== 'l') return null;
@@ -694,6 +694,8 @@ function hizliMesaj(gun, mesaj) {
     isle('h', bildirim.hizliAl);
     isle('hd', bildirim.hizliDurumAl);
     isle('hk', bildirim.hizliKirmiziAl);
+    /* Korner yalnızca bildirim için (sitede gösterilmez, hızlı kaydın gününü etkilemez) */
+    bildirim.hizliKornerAl(al('hc'), gonder);
     /* Hızlı kaydı kalmayan maç bu günden çıkar */
     degisen.forEach(no => {
         if (hizliGunleri.get(no) === gun && bildirim.hizliSkoru(no) === undefined &&
