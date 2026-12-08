@@ -9776,9 +9776,14 @@ function renderDays(keepScroll) {
  */
 let dayGhost = null;
 
+/* Ana sayfa listesinin günlere göre kaydırma yeri: başka güne geçince liste en üstten, bugüne dönünce bırakıldığı yerden */
+const dayScrolls = new Map();
+
 function selectDay(key, keepScroll) {
 
     const old = selectedDay;
+    if (key !== old)
+        dayScrolls.set(old, livePage.scrollTop);
     const list = document.getElementById('liveList');
     if (dayGhost)
         dayGhost.remove();
@@ -9807,6 +9812,8 @@ function selectDay(key, keepScroll) {
     watchDay(key);
     renderDays(keepScroll);
     renderLive();
+    if (key !== old)
+        livePage.scrollTop = key === TODAY ? dayScrolls.get(TODAY) || 0 : 0;
 
     /* Günler "YYYY-AA-GG": yazı sırası = tarih sırası */
     if (dayGhost) {
