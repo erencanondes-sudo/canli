@@ -1,7 +1,7 @@
 /*
  * LOGOLAR: takım ve lig logoları iki boyda (64 ve 128 piksel, WebP) paket dosyaları olarak R2'ye (sunucu/VERITABANI.md → "Logolar").
  *
- *   R2 logo/dizin.json         : { s: paket sürümü, z: hazırlandığı an (ms), l: { "t645": { h: özet, v: eklendiği/değiştiği sürüm } } }
+ *   R2 logo/dizin.json         : { s: paket sürümü, z: hazırlandığı an (ms), i: işleme sürümü (ISLEM), l: { "t645": { h: özet, v: eklendiği/değiştiği sürüm } } }
  *   R2 logo/64-{s}.bin, 128-{s}.bin       : bütün logolar (site ilk girişte indirir)
  *   R2 logo/ek64-{s}.bin, ek128-{s}.bin   : yalnızca bu sürümde eklenen ya da değişen logolar (APK gömülü sürümünden sonrakileri sırayla indirir)
  *   R2 logo/kapali.json        : { s: sürüm, t: [takım no] } logosu gösterilmeyen takımlar (şikâyet); yönetim sayfasından
@@ -20,6 +20,8 @@ const ADRES = 'https://media.api-sports.io/football/';
 const BOYLAR = [64, 128];
 const PAKET_ARALIK = 90 * 864e5;   /* 3 ay */
 const BEKLE = 250;                 /* iki resim isteği arası (ms) */
+/* İşleme biçiminin sürümü: değişince (ör. boş kenar kırpma eklendi) bütün logolar yeniden hazırlanır */
+const ISLEM = 2;
 
 let dizin = null;
 let kapali = null;
@@ -38,7 +40,10 @@ async function yukle() {
     if (!kapali) kapali = await depo.oku('logo/kapali.json') || { s: 0, t: [] };
 }
 
-/* Bir logo: PNG indirilir, iki boya küçültülür (kare, saydam kenarlı) */
+/*
+ * Bir logo: PNG indirilir, etrafındaki boş (saydam ya da düz renk) kenar kırpılır (logolar kutuyu aynı oranda doldursun),
+ * iki boya küçültülür: kare, saydam kenarlı, her yanda %4 boşluk.
+ */
 async function indir(yol) {
     const cevap = await fetch(ADRES + yol, { signal: AbortSignal.timeout(15000) });
     if (cevap.status === 404) return null;
@@ -46,9 +51,18 @@ async function indir(yol) {
     const ham = Buffer.from(await cevap.arrayBuffer());
     const h = crypto.createHash('sha1').update(ham).digest('hex').slice(0, 12);
     const boylar = {};
-    for (const b of BOYLAR)
-        boylar[b] = await sharp(ham).resize(b, b, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    let kirpik = ham;
+    try {
+        kirpik = await sharp(ham).trim().png().toBuffer();
+    } catch (e) {}
+    const saydam = { r: 0, g: 0, b: 0, alpha: 0 };
+    for (const b of BOYLAR) {
+        const ic = Math.round(b * .92);
+        const kenar = (b - ic) / 2;
+        boylar[b] = await sharp(kirpik).resize(ic, ic, { fit: 'contain', background: saydam })
+            .extend({ top: Math.floor(kenar), bottom: Math.ceil(kenar), left: Math.floor(kenar), right: Math.ceil(kenar), background: saydam })
             .webp({ quality: 80, alphaQuality: 90 }).toBuffer();
+    }
     return { h, boylar };
 }
 
@@ -85,7 +99,7 @@ function adim(takimlar) {
     hazirlaniyor = true;
     (async () => {
         await yukle();
-        if (dizin.s && Date.now() - dizin.z < PAKET_ARALIK) return;
+        if (dizin.s && Date.now() - dizin.z < PAKET_ARALIK && dizin.i === ISLEM) return;
         await hazirla(takimlar);
     })().catch(e => console.error('Logolar: ' + e.message)).finally(() => { hazirlaniyor = false; });
 }
@@ -117,7 +131,7 @@ async function hazirla(takimlar) {
         await new Promise(r => setTimeout(r, BEKLE));
         if (!logo) continue;
         const once = dizin.l[ad];
-        const degisti = !once || once.h !== logo.h;
+        const degisti = !once || once.h !== logo.h || dizin.i !== ISLEM;
         l[ad] = { h: logo.h, v: degisti ? yeni : once.v };
         for (const b of BOYLAR) {
             tam[b].push([ad, logo.boylar[b]]);
@@ -129,7 +143,7 @@ async function hazirla(takimlar) {
         await depo.yukle('logo/' + b + '-' + yeni + '.bin', paket(tam[b]));
         await depo.yukle('logo/ek' + b + '-' + yeni + '.bin', paket(ek[b]));
     }
-    dizin = { s: yeni, z: Date.now(), l };
+    dizin = { s: yeni, z: Date.now(), i: ISLEM, l };
     await depo.yukle('logo/dizin.json', JSON.stringify(dizin));
     console.log('Logolar hazır: sürüm ' + yeni + ', ' + tam[64].length + ' logo (' + ek[64].length + ' yeni ya da değişen, ' +
         hata + ' indirilemedi); 64 paketi ' + Math.round(paket(tam[64]).length / 1024) + ' KB, 128 paketi ' +
