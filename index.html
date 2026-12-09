@@ -9417,9 +9417,9 @@ function watchDetail(match) {
             if (!detailWatch || detailWatch.id !== id)
                 return;
             if (doc)
-                takeContent(id, doc, doc.g);
-            else
-                noMatchOdds(id);
+                return takeContent(id, doc, doc.g);
+            NO_DETAIL.add(id);
+            noMatchOdds(id);
         }, () => noMatchOdds(id));
 }
 
