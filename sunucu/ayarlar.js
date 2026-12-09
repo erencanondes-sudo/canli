@@ -10,7 +10,6 @@ module.exports = {
     /* Ligler (sitedeki sırayla aynı) */
     LIGLER: [
         /* Millî maçlar */
-        { no: 10, ad: 'Hazırlık Maçları' },
         { no: 1, ad: 'Dünya Kupası' },
         { no: 4, ad: 'Avrupa Şampiyonası' },
         { no: 5, ad: 'Uluslar Ligi' },
@@ -31,12 +30,15 @@ module.exports = {
         { no: 3, ad: 'Avrupa Ligi' },
         { no: 848, ad: 'Konferans Ligi' },
         /* 1. ligler */
-        { no: 140, ad: 'La Liga' },
         { no: 203, ad: 'Süper Lig' },
         { no: 39, ad: 'Premier League' },
-        { no: 61, ad: 'Ligue 1' },
-        { no: 135, ad: 'Serie A' },
         { no: 78, ad: 'Bundesliga' },
+        { no: 140, ad: 'La Liga' },
+        { no: 135, ad: 'Serie A' },
+        { no: 61, ad: 'Ligue 1' },
+        /* Millî hazırlık maçları: büyük 6 ligin ardından */
+        { no: 10, ad: 'Hazırlık Maçları' },
+        /* Diğer 1. ligler */
         { no: 88, ad: 'Eredivisie' },
         { no: 144, ad: 'Pro League' },
         { no: 197, ad: 'Super League' },
@@ -62,12 +64,12 @@ module.exports = {
         { no: 169, ad: 'Super League' },
         { no: 419, ad: 'Premyer Liqa' },
         /* 2. ligler */
-        { no: 141, ad: 'Segunda División' },
         { no: 204, ad: '1. Lig' },
         { no: 40, ad: 'Championship' },
-        { no: 62, ad: 'Ligue 2' },
-        { no: 136, ad: 'Serie B' },
         { no: 79, ad: '2. Bundesliga' },
+        { no: 141, ad: 'Segunda División' },
+        { no: 136, ad: 'Serie B' },
+        { no: 62, ad: 'Ligue 2' },
         { no: 89, ad: 'Eerste Divisie' },
         { no: 145, ad: 'Challenger Pro League' },
         { no: 494, ad: 'Super League 2' },
