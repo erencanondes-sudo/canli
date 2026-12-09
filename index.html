@@ -7916,6 +7916,10 @@ function minuteText(match) {
     if (match.code === 'BT') return 'UA';
     if (match.code === 'P') return 'PEN';
     if (!match.minute) return '';
+    /* Uzatma sınırı: hakemin gösterdiği eklenen süre (hızlı kaynak) + 5, bilinmiyorsa 15; aşınca (API maçı bitirmeyi geciktirdi) "90+'" */
+    const added = (fastAdded.get(match.id) || {})[match.minute];
+    if (match.extra > (added ? added + 5 : 15))
+        return match.minute + "+'";
     return match.minute + (match.extra ? '+' + match.extra : '') + "'";
 }
 
