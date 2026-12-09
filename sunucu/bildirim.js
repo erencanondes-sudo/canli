@@ -262,7 +262,7 @@ function hizliKornerAl(degerler, gonder) {
         const sonuc = d.takim[0] + ' ' + skor[0] + ' - ' + skor[1] + ' ' + d.takim[1];
         [0, 1].forEach(t => {
             if (korner[t] > once[t])
-                gonderMesaj(no, '🚩 Korner: ' + d.takim[t], d.dakika + sonuc + ' · Korner ' + korner[0] + '-' + korner[1], 'k' + no);
+                gonderMesaj(no, '🚩 Korner: ' + d.takim[t], d.dakika + 'Korner ' + korner[0] + '-' + korner[1] + ' · ' + sonuc, 'k' + no);
         });
     }
     return new Set();
