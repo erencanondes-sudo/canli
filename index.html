@@ -18033,6 +18033,13 @@ function showDetail(id, tab = 'summary') {
     detailTab = tab;
     setDetailMode(false);
 
+    /* Maç sayfası her açılışta bütün sekmeleriyle en üstten (sekmeler arası geçişte yer korunur; maç üstünde maçtan geri
+       dönülünce popPage önceki yeri ayrıca geri koyar) */
+    [detailSheet, ...detailSheet.querySelectorAll('*')].forEach(el => {
+        if (el.scrollTop)
+            el.scrollTop = 0;
+    });
+
     if (match) {
         detailWaiting = false;
         fillDetail(match);
