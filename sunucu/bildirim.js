@@ -1,7 +1,7 @@
 /*
  * BİLDİRİMLER (Firebase Cloud Messaging)
  * - Bildirim odasından gelen işlerle cihazı zili açık maçların konusuna (mac-{no}) abone eder / çıkarır.
- * - Maçta gol, VAR iptali, kırmızı kart, başlama, devre ve maç sonunda konuya tek mesaj gönderir.
+ * - Maçta gol, VAR iptali, kırmızı kart, kaçan penaltı (yalnızca API), başlama, devre ve maç sonunda konuya tek mesaj gönderir.
  * - Gol ve gol iptali hızlı kaynaktan (gün odasındaki h) da gelir: hangi kaynak önce görürse o gönderir,
  *   diğeri aynı skor için tekrar göndermez (bildirilen skor ortak tutulur).
  * - Kırmızı kart (hk), devre arası ve maç sonu (hd) da öyle: önce gören gönderir, bildirilenler ortak tutulur.
@@ -55,6 +55,9 @@ function kontrol(f, olaylar, gonder) {
     const skor = [f.goals.home || 0, f.goals.away || 0];
     const once = durumlar.get(no);
     const kirmizi = olaylar ? kirmizilar(olaylar) : (once ? once.kirmizi : [0, 0]);
+    /* Kaçan penaltılar (maç içinde; penaltı atışları sayılmaz): [[dakika, oyuncu], ...] taraf başına */
+    const kacan = olaylar ? [0, 1].map(t => olaylar.filter(e => e[2] === t && e[3] === 'g' && e[4] === 'kp')
+        .map(e => [e[0] + (e[1] ? '+' + e[1] : '') + "' ", e[5] || ''])) : (once && once.kacan) || [[], []];
 
     const ev = B.ad(f.teams.home.name);
     const dep = B.ad(f.teams.away.name);
@@ -62,7 +65,7 @@ function kontrol(f, olaylar, gonder) {
     const dakika = f.fixture.status.elapsed ? f.fixture.status.elapsed + (f.fixture.status.extra ? '+' + f.fixture.status.extra : '') + "' " : '';
     const sonuc = ev + ' ' + skor[0] + ' - ' + skor[1] + ' ' + dep;
 
-    durumlar.set(no, { skor, durum, kirmizi, takim, dakika });
+    durumlar.set(no, { skor, durum, kirmizi, takim, dakika, kacan });
 
     /* Bildirilen skor ve kırmızı kart: API'de değişen taraf ilerler (hızlı kaynak öndeyse geri gitmez); iptalde iner */
     const ilerlet = (harita, deger, onceki) => {
@@ -101,6 +104,10 @@ function kontrol(f, olaylar, gonder) {
             const oyuncu = oyuncular(olaylar, t, 'k').pop() || '';
             gonderMesaj(no, '🟥 Kırmızı kart: ' + takim[t], dakika + (oyuncu ? oyuncu + ' · ' : '') + sonuc);
         }
+        /* Kaçan penaltı (yalnızca API'den; penaltı atışlarında gönderilmez) */
+        if (!['P', 'PEN'].includes(durum) && once.kacan)
+            kacan[t].slice(once.kacan[t].length).forEach(([dk, oyuncu]) =>
+                gonderMesaj(no, '❌ Penaltı kaçtı: ' + takim[t], dk + (oyuncu ? oyuncu + ' · ' : '') + sonuc));
     });
 
     const durumGonder = (ad, baslik) => {
