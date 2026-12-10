@@ -140,7 +140,8 @@ module.exports = {
         { no: 88, kod: 'ned.1' },   /* Eredivisie */
         { no: 40, kod: 'eng.2' },   /* Championship */
         { no: 2, kod: 'uefa.champions' },  /* Şampiyonlar Ligi */
-        { no: 3, kod: 'uefa.europa' }      /* Avrupa Ligi */
+        { no: 3, kod: 'uefa.europa' },     /* Avrupa Ligi */
+        { no: 848, kod: 'uefa.europa.conf' } /* Konferans Ligi */
     ],
     ESPN_ARALIK: 1000,              /* ESPN'e iki istek arası en az (ms); espn.js ve opta.js ortak sıra */
     OPTA_CANLI: 2 * 60000,          /* canlı maçın Opta istatistikleri bu aralıkla */
