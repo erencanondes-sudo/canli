@@ -613,6 +613,27 @@ button {
     color: #8a8f9c;
 }
 
+/* Canlı Skor ve Oranlar'ın Ligler menüsü: ana sayfadaki gibi bayrak ve "Ülke · Lig"; uzunsa kendi içinde kayar (sayfa kaymaz) */
+.tools-league {
+    width: min(21em, 90vw);
+    max-height: 60vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.tools-league label {
+    white-space: normal;
+}
+
+.tools-league .flag {
+    font-size: .8125rem;
+}
+
+.tools-league small {
+    margin-left: 0;
+    font-size: 1em;
+}
+
 /* Oranlar araması: araç satırının altında, tam genişlik */
 #oddsSearchBox {
     margin: 0 0 .625rem;
@@ -10559,7 +10580,7 @@ function buildTools(row, state, options) {
     leagueBtn.innerHTML = 'Ligler <span class="caret">▾</span>';
 
     const menu = document.createElement('div');
-    menu.className = 'league-menu';
+    menu.className = 'league-menu tools-league';
 
     LEAGUES.forEach(league => {
 
@@ -10569,8 +10590,9 @@ function buildTools(row, state, options) {
         const country = document.createElement('small');
 
         input.type = 'checkbox';
-        name.textContent = league.name;
-        country.textContent = league.country;
+        country.textContent = league.country + ' · ';
+        name.appendChild(country);
+        name.appendChild(document.createTextNode(league.name));
 
         input.addEventListener('change', () => {
             if (input.checked)
@@ -10581,8 +10603,8 @@ function buildTools(row, state, options) {
         });
 
         label.appendChild(input);
+        label.insertAdjacentHTML('beforeend', league.flag);
         label.appendChild(name);
-        label.appendChild(country);
         menu.appendChild(label);
     });
 
