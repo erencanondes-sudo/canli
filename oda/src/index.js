@@ -19,7 +19,7 @@
  *   DELETE /yaz/gun/{gün}                gün odası (kopyalarıyla) boşaltılır
  *   GET    /bak/gun/{gün}?anahtar=...&kopya=, /bak/mac/{no}?anahtar=...   odanın şu anki hali (yalnızca sen; tarayıcıda açılır)
  *   GET    /oda/bildirim?anahtar=...     sunucu bildirim odasına bağlanır (WebSocket, ODA_ANAHTAR)
- *   POST   /hesap/zil                    site zil kaydını gönderir { cihaz, token, maclar, n, tur, google?, cikis? }
+ *   POST   /hesap/zil                    site zil kaydını gönderir { cihaz, token, maclar, n, tur, google, cikis? } (Google girişi şart; çıkışta cikis)
  *   GET    /bak/bildirim?anahtar=...     bildirim odasının özeti (zil kaydı sayısı, bekleyen işler)
  *   GET, POST /hesap/...                 hesap işlemleri (hesap.js)
  *
@@ -102,12 +102,12 @@ export default {
             if (!govde || typeof govde !== 'object')
                 return izinEkle(istek, bos(400));
             const kim = govde.google ? await dogrula(String(govde.google), env).catch(() => null) : null;
-            const sonuc = await bildirimOdasi().zil(govde, istek.headers.get('CF-Connecting-IP') || '', kim && kim.google ? kim.uid : null);
-            return izinEkle(istek, Response.json(sonuc, { status: sonuc.hata === 'sinir' ? 429 : sonuc.hata ? 400 : 200 }));
+            const sonuc = await bildirimOdasi().zil(govde, kim && kim.google ? kim.uid : null);
+            return izinEkle(istek, Response.json(sonuc, { status: sonuc.hata === 'sinir' ? 429 : sonuc.hata === 'giris' ? 401 : sonuc.hata ? 400 : 200 }));
         }
 
         if (bolum === 'hesap')
-            return izinEkle(istek, istek.method === 'OPTIONS' ? bos(204) : await hesap(istek, env, tur, macOdasi));
+            return izinEkle(istek, istek.method === 'OPTIONS' ? bos(204) : await hesap(istek, env, tur, macOdasi, bildirimOdasi));
 
         if (bolum === 'bak' && tur === 'bildirim' && istek.method === 'GET')
             return yetkili(istek, url, env.ODA_ANAHTAR) ? Response.json(await bildirimOdasi().bak()) : bos(403);
@@ -1177,8 +1177,11 @@ export class MacOdasi extends Oda {
  *   ve yapar (sunucu/zil.js). Oda onay beklemez, onay yazmaz.
  *   Sunucu bağlanınca { zil_son: z } der (diskine yazdığı, aldığı son z); oda z'si bundan büyük satırları sırayla gönderir, ardından
  *   { t: "zs", z } (buraya kadar hepsi gitti). Oda yeniden başlasa ya da bağlantı kopsa da kayıp olmaz.
- * İnternet adresi başına dakikada en fazla 300 istek ve günde en fazla 250 yeni cihaz (fazlası reddedilir).
- * kisi yalnızca geçerli Google girişiyle yazılır; { cikis: true } ile silinir (giriş kimliği gelmezse eskisi kalır).
+ * Zil için Google girişi şart: kayıt yalnızca geçerli Google giriş kimliğiyle kabul edilir (kisi). Kişi başına sınırlar:
+ *   en fazla 5 cihaz (6. bağlanınca en eskisinin listesi boşaltılır, kişiden ayrılır); günde en fazla 5 yeni cihaz (kalıcı sayaç);
+ *   dakikada en fazla 50, günde en fazla 200 değişiklik (bellekte; yalnızca yazılan değişiklikler sayılır). Sınırda { hata: "sinir", tur }.
+ * Çıkış ({ cikis: true }, giriş kimliği olmadan) ve hesap silme (kisiSil): cihazın listesi boşaltılır, kişiden ayrılır (sunucu
+ *   aboneliklerden çıkar). Girişsiz eski kayıtlar da bir kez böyle boşaltılır.
  *
  * Sunucuya giden işler:
  *   { t: "z", cihaz, z, token, maclar }   cihazın son hali (kuyruğa yazılmaz)
@@ -1186,9 +1189,13 @@ export class MacOdasi extends Oda {
  *   { t: "i", id, tokenlar, baslik, metin, link }   yanıt bildirimi (kuyrukta; kişinin bütün cihazlarına; 10 dk'dan eskisi gitmez)
  * Sunucudan gelen: { zil_son: z }, { ack: no } (kuyruktaki iş), { gecersiz: token } (cihaz anahtarı geçersizleşti: kayıtları silinir).
  */
-const ZIL_DAKIKA = 300;           /* internet adresi başına dakikada en fazla istek */
-const ZIL_YENI_GUNLUK = 250;      /* internet adresi başına günde en fazla yeni cihaz */
+const ZIL_DAKIKA = 50;            /* kişi başına dakikada en fazla değişiklik */
+const ZIL_GUNLUK = 200;           /* kişi başına günde en fazla değişiklik */
+const ZIL_CIHAZ_EN = 5;           /* kişi başına en fazla cihaz */
+const ZIL_YENI_GUNLUK = 5;        /* kişi başına günde en fazla yeni cihaz */
 const ZIL_MAC_EN = 100;           /* bir kayıtta en fazla maç */
+/* Gün no (Türkiye saatiyle) */
+const gunNo = () => Math.floor((Date.now() + 3 * 3600000) / 86400000);
 
 export class BildirimOdasi extends Oda {
 
@@ -1205,9 +1212,30 @@ export class BildirimOdasi extends Oda {
         if (sutunlar.includes('bekliyor')) this.sql.exec("DELETE FROM kuyruk WHERE t = 'z'");
         this.sql.exec('CREATE INDEX IF NOT EXISTS zil_kisi ON zil (kisi)');
         this.sql.exec('CREATE INDEX IF NOT EXISTS zil_token ON zil (token)');
-        this.sql.exec('CREATE TABLE IF NOT EXISTS yeni_cihaz (ip TEXT, gun INTEGER, n INTEGER, PRIMARY KEY (ip, gun))');
-        this.dakikalik = new Map();   /* ip → { dk, n } (bellekte) */
+        this.sql.exec('DROP TABLE IF EXISTS yeni_cihaz');
+        this.sql.exec('CREATE TABLE IF NOT EXISTS yeni_kisi (kisi TEXT, gun INTEGER, n INTEGER, PRIMARY KEY (kisi, gun))');
+        this.sayaclar = new Map();   /* kişi → { dk, dn, gun, gn } (dakikalık ve günlük değişiklik; bellekte) */
         this.sonZ = this.sql.exec('SELECT MAX(z) AS z FROM zil').one().z || 0;
+        /* Girişsiz eski kayıtlar boşaltılır (bir kez; sunucu bağlanınca aboneliklerden çıkar) */
+        for (const { cihaz } of this.sql.exec("SELECT cihaz FROM zil WHERE kisi IS NULL AND maclar != '[]'").toArray())
+            this.bosalt(cihaz);
+    }
+
+    /* Cihazın listesi boşaltılır ve kişiden ayrılır; sunucuya iletilir (aboneliklerden çıkar) */
+    bosalt(cihaz) {
+        const k = this.sql.exec('SELECT token, kisi FROM zil WHERE cihaz = ?', cihaz).toArray()[0];
+        if (!k)
+            return;
+        const z = this.sonZ = Math.max(Date.now(), this.sonZ + 1);
+        this.sql.exec("UPDATE zil SET maclar = '[]', z = ?" + (k.kisi !== null ? ', kisi = NULL' : '') + ' WHERE cihaz = ?', z, cihaz);
+        this.herkese({ t: 'z', cihaz, z, token: k.token, maclar: [] });
+    }
+
+    /* Hesap silindi: kişinin bütün cihazları */
+    kisiSil(kisi) {
+        for (const { cihaz } of this.sql.exec('SELECT cihaz FROM zil WHERE kisi = ?', kisi).toArray())
+            this.bosalt(cihaz);
+        this.sql.exec('DELETE FROM yeni_kisi WHERE kisi = ?', kisi);
     }
 
     /* Yanıt bildirimi kuyruğa eklenir, sunucu bağlıysa hemen gönderilir */
@@ -1225,8 +1253,8 @@ export class BildirimOdasi extends Oda {
         this.kuyruga({ tokenlar, baslik: is.baslik, metin: is.metin, link: is.link });
     }
 
-    /* Site zil kaydını gönderir. Cevap { ok } ya da { hata } */
-    zil(govde, ip, kisi) {
+    /* Site zil kaydını gönderir (kisi: doğrulanmış Google girişi). Cevap { ok } ya da { hata } */
+    zil(govde, kisi) {
         const cihaz = String((govde || {}).cihaz || '');
         const token = String((govde || {}).token || '');
         /* Maç no: genel bildirimler; "k" + maç no: korner bildirimi (ayrı konu, sunucuda mac-k{no}) */
@@ -1235,35 +1263,54 @@ export class BildirimOdasi extends Oda {
         if (!/^[0-9a-f]{16,64}$/.test(cihaz) || !token || token.length > 400 || !maclar)
             return { hata: 'bicim' };
 
-        /* İnternet adresi başına dakikada en fazla 300 istek */
-        const dk = Math.floor(Date.now() / 60000);
-        const sayac = this.dakikalik.get(ip);
-        if (sayac && sayac.dk === dk && sayac.n >= ZIL_DAKIKA)
-            return { hata: 'sinir' };
-        this.dakikalik.set(ip, sayac && sayac.dk === dk ? { dk, n: sayac.n + 1 } : { dk, n: 1 });
-        if (this.dakikalik.size > 10000)
-            this.dakikalik.clear();
-
         const once = this.sql.exec('SELECT token, maclar, kisi, tur, n FROM zil WHERE cihaz = ?', cihaz).toArray()[0];
-        const yeniKisi = kisi || (govde.cikis ? null : once ? once.kisi : null);
+
+        /* Çıkış: cihazın listesi boşaltılır */
+        if (!kisi && govde.cikis) {
+            if (once && (once.kisi !== null || once.maclar !== '[]'))
+                this.bosalt(cihaz);
+            return { ok: true };
+        }
+        if (!kisi)
+            return { hata: 'giris' };
+
         const tur = govde.tur === 'uygulama' ? 'uygulama' : 'site';
         const metin = JSON.stringify(maclar);
-
         if (once) {
             /* Ters sırada gelen eski kayıt ya da aynı hal: yazılmaz */
             if (n !== null && once.n !== null && n <= once.n)
                 return { ok: true };
-            if (once.token === token && once.maclar === metin && once.kisi === yeniKisi && once.tur === tur)
+            if (once.token === token && once.maclar === metin && once.kisi === kisi && once.tur === tur)
                 return { ok: true };
-        } else {
-            /* Yeni cihaz: internet adresi başına günde en fazla 250 */
-            const gun = Math.floor(Date.now() / 86400000);
-            const sayi = (this.sql.exec('SELECT n FROM yeni_cihaz WHERE ip = ? AND gun = ?', ip, gun).toArray()[0] || {}).n || 0;
-            if (sayi >= ZIL_YENI_GUNLUK)
-                return { hata: 'sinir' };
-            this.sql.exec('INSERT OR REPLACE INTO yeni_cihaz (ip, gun, n) VALUES (?, ?, ?)', ip, gun, sayi + 1);
-            this.sql.exec('DELETE FROM yeni_cihaz WHERE gun < ?', gun - 1);
         }
+
+        /* Kişi başına dakikalık ve günlük değişiklik sınırı */
+        const dk = Math.floor(Date.now() / 60000);
+        const gun = gunNo();
+        const say = this.sayaclar.get(kisi) || { dk, dn: 0, gun, gn: 0 };
+        if (say.dk !== dk) { say.dk = dk; say.dn = 0; }
+        if (say.gun !== gun) { say.gun = gun; say.gn = 0; }
+        if (say.dn >= ZIL_DAKIKA)
+            return { hata: 'sinir', tur: 'dakika' };
+        if (say.gn >= ZIL_GUNLUK)
+            return { hata: 'sinir', tur: 'gun' };
+
+        /* Cihaz kişiye yeni bağlanıyor: günde en fazla 5; 5 cihazı varsa en eskisi ayrılır */
+        if (!once || once.kisi !== kisi) {
+            const yeni = (this.sql.exec('SELECT n FROM yeni_kisi WHERE kisi = ? AND gun = ?', kisi, gun).toArray()[0] || {}).n || 0;
+            if (yeni >= ZIL_YENI_GUNLUK)
+                return { hata: 'sinir', tur: 'cihaz' };
+            this.sql.exec('INSERT OR REPLACE INTO yeni_kisi (kisi, gun, n) VALUES (?, ?, ?)', kisi, gun, yeni + 1);
+            this.sql.exec('DELETE FROM yeni_kisi WHERE gun < ?', gun - 1);
+            const cihazlar = this.sql.exec('SELECT cihaz FROM zil WHERE kisi = ? ORDER BY z', kisi).toArray();
+            cihazlar.slice(0, Math.max(0, cihazlar.length - ZIL_CIHAZ_EN + 1)).forEach(x => this.bosalt(x.cihaz));
+        }
+
+        say.dn++;
+        say.gn++;
+        this.sayaclar.set(kisi, say);
+        if (this.sayaclar.size > 50000)
+            this.sayaclar.clear();
 
         /* z bütün odada hep artar (aynı milisaniyede iki kayıt gelse de) */
         const z = this.sonZ = Math.max(Date.now(), this.sonZ + 1);
@@ -1271,12 +1318,12 @@ export class BildirimOdasi extends Oda {
             /* Dizinli sütunlar (token, kisi) yalnızca değiştiyse yazılır: aynı değer de yazılsa dizin satırları yeniden yazılır (+2 satır) */
             const alanlar = { maclar: metin, tur, z, n };
             if (once.token !== token) alanlar.token = token;
-            if (once.kisi !== yeniKisi) alanlar.kisi = yeniKisi;
+            if (once.kisi !== kisi) alanlar.kisi = kisi;
             this.sql.exec('UPDATE zil SET ' + Object.keys(alanlar).map(a => a + ' = ?').join(', ') + ' WHERE cihaz = ?',
                 ...Object.values(alanlar), cihaz);
         } else {
             this.sql.exec('INSERT INTO zil (cihaz, token, maclar, kisi, tur, z, n) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                cihaz, token, metin, yeniKisi, tur, z, n);
+                cihaz, token, metin, kisi, tur, z, n);
         }
         this.herkese({ t: 'z', cihaz, z, token, maclar });
         return { ok: true };

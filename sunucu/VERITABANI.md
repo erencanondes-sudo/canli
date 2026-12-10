@@ -458,19 +458,19 @@ Maç sayfasındaki Yorumlar. Okuma herkese açık; yazmak, oy ve şikayet için 
 
 ## Zil kayıtları (bildirim odası)
 
-Kullanıcı bir maçın zilini açınca / kapatınca, Google ile giriş / çıkış yapınca (bildirim izni verdiyse) site `POST /hesap/zil` ile bildirim odasına gönderir (`oda/src/index.js` → BildirimOdasi, tablo `zil`). Kullanıcı hissetmez: zil değişince 2 sn beklenir (birçok değişiklik tek seferde), sayfadan çıkarken beklemeden gönderilir. Son gönderilen telefonda saklanır; değişmediyse gönderilmez. Bitmiş maçlar (sitede MS) kayda girmez: kaldırılınca ya da maç bitince gönderim olmaz, bir sonraki gönderimde listeden düşer. Açılışta, bütün dosyalar indikten sonra (en son) bildirim anahtarı ve kayıt kontrol edilir, değiştiyse (ya da sayfadan çıkarken gönderilen onaylanmadıysa) gönderilir. Görünmez giriş kullanılmaz.
+Bildirim için Google girişi şart. Girişsizken zil açılınca maç Kayıtlı Maçlarım'a eklenir, oturumda bir kez "Bildirim almak için Google ile giriş yapmalısın" penceresi çıkar; giriş yapınca kayıt gönderilir. Kullanıcı bir maçın zilini açınca / kapatınca, Google ile giriş / çıkış yapınca (bildirim izni verdiyse) site `POST /hesap/zil` ile bildirim odasına gönderir (`oda/src/index.js` → BildirimOdasi, tablo `zil`). Kullanıcı hissetmez: zil değişince 2 sn beklenir (birçok değişiklik tek seferde), sayfadan çıkarken beklemeden gönderilir. Son gönderilen telefonda saklanır; değişmediyse gönderilmez. Bitmiş maçlar (sitede MS) kayda girmez: kaldırılınca ya da maç bitince gönderim olmaz, bir sonraki gönderimde listeden düşer. Açılışta, bütün dosyalar indikten sonra (en son) bildirim anahtarı ve kayıt kontrol edilir, değiştiyse (ya da sayfadan çıkarken gönderilen onaylanmadıysa) gönderilir. Görünmez giriş kullanılmaz.
 
 | Alan | Açıklama |
 |---|---|
 | `cihaz` | Cihazın telefonda saklanan rastgele numarası (kaydın anahtarı; bir kişinin her cihazı ayrı kayıt) |
 | `token` | Cihazın bildirim anahtarı (Firebase verir) |
 | `maclar` | Zili açık maçların numaraları, en fazla 100 |
-| `kisi` | O cihazda Google ile giriş yapan kişinin kimliği: yalnızca geçerli Google giriş kimliğiyle yazılır, çıkışta silinir. Yanıt bildirimleri kişinin bütün cihazlarına gider |
+| `kisi` | O cihazda Google ile giriş yapan kişinin kimliği: yalnızca geçerli Google giriş kimliğiyle yazılır. Çıkışta ve hesap silinince cihazın listesi boşaltılır, kişi silinir (sunucu aboneliklerden çıkar). Yanıt bildirimleri kişinin bütün cihazlarına gider |
 | `tur` | `site` (ileride uygulama: `uygulama`) |
 | `z` | Değişme sırası (oda verir; bütün odada hep artar) |
 | `n` | Telefonun kayıt numarası (her gönderimde artar; oda satırdakinden küçük ya da eşit numaralı kaydı yok sayar: ters sırada gelen eski kayıt yenisini ezmez) |
 
-Kötüye kullanıma karşı: internet adresi başına dakikada en fazla 300 istek, günde en fazla 250 yeni cihaz (fazlası reddedilir).
+Kötüye kullanıma karşı, kişi başına (Google hesabı): en fazla 5 cihaz (6. bağlanınca en eskisinin listesi boşaltılır, kişiden ayrılır); günde en fazla 5 yeni cihaz (kalıcı sayaç, tablo `yeni_kisi`); dakikada en fazla 50, günde en fazla 200 zil değişikliği (bellekte: ek yazma olmasın diye; oda yeniden başlayınca sıfırlanır; yalnızca yazılan değişiklikler sayılır). Sınırda oda `429 { hata: "sinir", tur: "dakika" | "gun" | "cihaz" }` döner; telefon zili son kabul edilen haline döndürür (kayıtlı maçlar, Genel / Korner; telefonda saklanır), uyarı gösterir, yeniden denemez. Girişsiz istek `401 { hata: "giris" }`. Girişsiz eski kayıtlar oda bir kez boşaltır.
 
 **Kayıt başına 1 satır yazma, kayıpsız:**
 - Kayıt gelince cihazın satırının üstüne son hal yazılır (1 satır; aynı hal ya da eski numaralı kayıt gelirse hiç yazılmaz). Dizinli sütunlar (`token`, `kisi`) yalnızca değiştiyse yazılır (aynı değer yazılsa da dizin satırları yeniden yazılıyor). Anahtar değişince 2, yeni cihazda ~6 satır.

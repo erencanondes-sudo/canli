@@ -5,7 +5,7 @@
  *   POST /hesap/bildirim      { kapali }    yanıt bildirimleri
  *   POST /hesap/engel         { ekle: [uid] }
  *   POST /hesap/sessiz        { mac, mesaj, sessiz }  kendi yorumunun yanıtlarından bildirim alma
- *   POST /hesap/sil           yorumlar, rumuz ve hesap bilgileri silinir (sayaç, rumuz zamanı ve şikayetler kalır)
+ *   POST /hesap/sil           yorumlar, rumuz, hesap bilgileri ve zil kayıtları silinir (sayaç, rumuz zamanı ve şikayetler kalır)
  * Cevap: { ok: true, ... } ya da { hata: "kod" } (kodlar: giris, bicim, uygunsuz, kabul, alinmis, hafta).
  */
 
@@ -15,7 +15,7 @@ import { uygunsuz } from './filtre.js';
 
 const HAFTA = 7 * 86400000;
 
-export async function hesap(istek, env, islem, macOdasi) {
+export async function hesap(istek, env, islem, macOdasi, bildirimOdasi) {
     const kim = await dogrula((istek.headers.get('Authorization') || '').replace(/^Bearer /, ''), env);
     if (!kim || !kim.google)
         return Response.json({ hata: 'giris' }, { status: 403 });
@@ -118,6 +118,7 @@ export async function hesap(istek, env, islem, macOdasi) {
         if (kisi.r)
             isler.push(db.prepare('DELETE FROM rumuz WHERE ad = ? AND uid = ?').bind(rumuzAnahtari(kisi.r), uid));
         await db.batch(isler);
+        await bildirimOdasi().kisiSil(uid);
         return Response.json({ ok: true });
     }
 

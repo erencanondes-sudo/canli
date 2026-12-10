@@ -8148,6 +8148,12 @@ function zilDegisti(acildi) {
     if (!bildirimVar())
         return;
 
+    /* Bildirim için Google girişi şart: girişsizken zil açılınca (oturumda bir kez) giriş penceresi; maç yine kaydedilir */
+    if (acildi && accountUid === null && !zilGirisSoruldu) {
+        zilGirisSoruldu = true;
+        askConfirm('Bildirim almak için Google ile giriş yapmalısın. Maç Kayıtlı Maçlarım\'a eklendi.', 'Giriş yap', googleLogin);
+    }
+
     if (Notification.permission === 'granted') {
         zilYazSonra();
         return;
@@ -8168,10 +8174,14 @@ function zilDegisti(acildi) {
  * tek seferde), sayfadan çıkarken (arka plana geçince, kapanınca) beklemeden gönderilir. Son gönderilen telefonda saklanır;
  * değişen bir şey yoksa gönderilmez. Sayfadan çıkarken gönderilenin cevabı alınamaz: onaylanmamış sayılır, açılıştaki
  * kontrolde (en son, bizim dosyalar indikten sonra) yeniden gönderilir.
- * Kayıt: { cihaz (telefonda saklanan rastgele numara), token (cihazın bildirim anahtarı), maclar, n (kayıt numarası), tur, google? (giriş kimliği:
- * kişi yazılır, yanıt bildirimleri kişinin bütün cihazlarına), cikis? (Google'dan çıkıldı: kişi silinir) }
+ * Kayıt: { cihaz (telefonda saklanan rastgele numara), token (cihazın bildirim anahtarı), maclar, n (kayıt numarası), tur, google (giriş kimliği:
+ * Google girişi şart; yanıt bildirimleri kişinin bütün cihazlarına), cikis? (Google'dan çıkıldı: cihazın bildirimleri kapanır) }
+ * Oda sınıra takılırsa (kişi başına dakikada 50 / günde 200 değişiklik, günde 5 yeni cihaz) kayıt alınmaz: zil son kabul edilen
+ * haline döner (telefonda), uyarı çıkar, yeniden denenmez.
  */
 const ZIL_BEKLE = 2000;
+const ZIL_ONAY_KEY = 'canliSkorZilOnay'; /* son kabul edilen zil hali { s: kayıtlı, g: Genel kapalı, k: korner } (sınırda geri dönmek için) */
+let zilGirisSoruldu = false;
 let zilCikis = false;      /* Google'dan çıkıldı, kayıtta kişi silinecek (gönderilene kadar) */
 let zilGoogle = null;      /* son alınan Google giriş kimliği (sayfadan çıkarken beklemeden kullanılır) */
 
@@ -8265,7 +8275,7 @@ async function zilGonder(cikiyor) {
             if (!token)
                 return;
             const { body, key } = zilKaydi(token);
-            if (!zilAyni(key)) {
+            if ((body.google || body.cikis) && !zilAyni(key)) {
                 body.n = zilSira();
                 navigator.sendBeacon(HESAP_ADRES + '/zil', new Blob([JSON.stringify(body)], { type: 'text/plain' }));
             }
@@ -8275,7 +8285,7 @@ async function zilGonder(cikiyor) {
         if (accountUid)
             zilGoogle = await idToken().catch(() => zilGoogle);
         const { body, key } = zilKaydi(token);
-        if (zilAyni(key) && !zilCikis)
+        if ((zilAyni(key) && !zilCikis) || (!body.google && !body.cikis))
             return;
         body.n = zilSira();
         const response = await fetch(HESAP_ADRES + '/zil', {
@@ -8283,14 +8293,44 @@ async function zilGonder(cikiyor) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
         });
+        if (response.status === 429) {
+            const cevap = await response.json().catch(() => ({}));
+            zilGeriAl(cevap.tur);
+            return;
+        }
         if (!response.ok)
             throw new Error('Zil kaydı: ' + response.status);
         if (body.cikis)
             zilCikis = false;
         writeJSON(ZIL_SON_KEY, key);
+        writeJSON(ZIL_ONAY_KEY, { s: [...savedIds], g: [...genelOff], k: [...cornerIds] });
     } catch (error) {
         console.error('Bildirim kaydı yapılamadı:', error);
     }
+}
+
+/* Sınır: zil son kabul edilen haline döner (kayıtlı maçlar, Genel / Korner seçimleri), uyarı çıkar */
+function zilGeriAl(tur) {
+    const onay = readJSON(ZIL_ONAY_KEY, null);
+    if (onay) {
+        const degisen = new Set([...savedIds, ...onay.s].filter(id => savedIds.has(id) !== onay.s.includes(id)));
+        savedIds.clear();
+        onay.s.forEach(id => savedIds.add(id));
+        genelOff.clear();
+        onay.g.forEach(id => genelOff.add(id));
+        cornerIds.clear();
+        onay.k.forEach(id => cornerIds.add(id));
+        saveBellChoices();
+        writeJSON(SAVED_KEY, [...savedIds]);
+        degisen.forEach(id => document.querySelectorAll('.score-bell[data-id="' + id + '"]').forEach(bell => {
+            bell.classList.toggle('on', savedIds.has(id));
+        }));
+        refreshLeagueBells();
+        renderSavedLater();
+    }
+    askConfirm(tur === 'dakika' ? 'Çok hızlı zil değişikliği yaptın, bu değişiklik kaydedilmedi. Biraz sonra dene.'
+        : tur === 'cihaz' ? 'Bugün bu hesaba en fazla 5 yeni cihaz eklenebilir, bu cihazın bildirimleri kaydedilmedi.'
+        : 'Bugünkü zil sınırına ulaştın, bu değişiklik kaydedilmedi.', 'Tamam', () => {}, true);
 }
 
 /* Sayfadan çıkarken bekleyen kayıt beklemeden gönderilir */
@@ -11109,9 +11149,10 @@ document.querySelectorAll('#savedTools [data-order]').forEach(button => {
 const confirmBox = document.getElementById('confirmBox');
 let confirmAction = null;
 
-function askConfirm(text, yesText, action) {
+function askConfirm(text, yesText, action, onlyYes) {
     document.getElementById('confirmText').textContent = text;
     document.getElementById('confirmYes').textContent = yesText;
+    document.getElementById('confirmNo').hidden = !!onlyYes;
     confirmAction = action;
     confirmBox.classList.add('open');
     layerOpened('confirm');
