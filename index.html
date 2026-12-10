@@ -1938,6 +1938,15 @@ button {
     border-bottom: 1px solid #eee;
 }
 
+/* Giriş yapılan Google hesabı (Çıkış yap'ın üstünde) */
+#menuAccount {
+    padding: .625rem 1rem;
+    font-size: .8125rem;
+    color: #8a8f9c;
+    border-bottom: 1px solid #eee;
+    overflow-wrap: anywhere;
+}
+
 #homeMenu button:last-child {
     border-bottom: 0;
 }
@@ -6807,6 +6816,7 @@ body:has(#oddsSheet.open) #homeBanner::before {
         <button id="menuLogin">Giriş yap</button>
         <button id="menuProfile" hidden></button>
         <button id="menuNotify" hidden></button>
+        <div id="menuAccount" hidden></div>
         <button id="menuLogout" hidden>Çıkış yap</button>
         <button id="menuDelete" hidden>Hesabımı sil</button>
         <button id="menuClose">Kapat</button>
@@ -14563,8 +14573,8 @@ function accountChanged(user) {
             try { localStorage.removeItem(ACCOUNT_KEY); } catch (error) {}
         } else {
             const value = (await accountRequest('', null, user)) || {};
-            me = { uid: uid, r: value.r || null, k: value.k || null, b: value.b === true };
-            writeJSON(ACCOUNT_KEY, { r: me.r });
+            me = { uid: uid, r: value.r || null, k: value.k || null, b: value.b === true, e: user.email || null };
+            writeJSON(ACCOUNT_KEY, { r: me.r, e: me.e });
             document.getElementById('cmLogin').hidden = true;
 
             /* Engelleme listesi: kayıtlı olanlar ve bu telefondakiler birleşir */
@@ -14594,6 +14604,8 @@ function accountChanged(user) {
 async function googleLogin() {
     const { lib, auth } = await authLoad();
     const provider = new lib.GoogleAuthProvider();
+    /* Hesap seçme ekranı her seferinde açılsın (tek hesap olsa da kendiliğinden girilmesin) */
+    provider.setCustomParameters({ prompt: 'select_account' });
     try {
         if (auth.currentUser && auth.currentUser.isAnonymous) {
             try {
@@ -14712,7 +14724,7 @@ document.getElementById('profileYes').addEventListener('click', async () => {
 
     me.r = answer.r;
     me.k = answer.k;
-    writeJSON(ACCOUNT_KEY, { r: me.r });
+    writeJSON(ACCOUNT_KEY, { r: me.r, e: me.e });
     renderAccountMenu();
     closeProfile();
     if (next)
@@ -14726,6 +14738,9 @@ function renderAccountMenu() {
     ['menuProfile', 'menuNotify', 'menuLogout', 'menuDelete'].forEach(id => { document.getElementById(id).hidden = !known; });
     document.getElementById('menuProfile').textContent = known && known.r ? 'Rumuz: ' + known.r : 'Rumuz seç';
     document.getElementById('menuNotify').textContent = 'Yanıt bildirimleri: ' + (me && me.b ? 'Kapalı' : 'Açık');
+    const account = document.getElementById('menuAccount');
+    account.hidden = !(known && known.e);
+    account.textContent = known && known.e ? 'Giriş: ' + known.e : '';
 }
 
 /* Yanıt bildirimleri */
