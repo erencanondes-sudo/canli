@@ -10591,7 +10591,9 @@ function buildTools(row, state, options) {
     done.addEventListener('click', closeLeagueMenu);
     menu.appendChild(done);
 
-    LEAGUES.forEach(league => {
+    /* Ana sayfanın sırasıyla; millî takım turnuvaları en altta */
+    const national = league => league.country === 'Millî';
+    LEAGUES.filter(league => !national(league)).concat(LEAGUES.filter(national)).forEach(league => {
 
         const label = document.createElement('label');
         const input = document.createElement('input');
@@ -15412,7 +15414,8 @@ function resetLivePull() {
 
 livePage.addEventListener('touchstart', event => {
 
-    livePull = event.touches.length === 1
+    /* Ligler menüsü açıkken sayfa esnemez */
+    livePull = event.touches.length === 1 && !openLeagueMenu
         ? { x: event.touches[0].clientX, y: event.touches[0].clientY, last: event.touches[0].clientY, vertical: null, edge: 0, from: 0 }
         : null;
 
