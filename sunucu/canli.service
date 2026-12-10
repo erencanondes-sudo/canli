@@ -5,6 +5,7 @@ Wants=network-online.target
 
 [Service]
 User=canli
+StateDirectory=canli
 WorkingDirectory=/opt/canli/sunucu
 EnvironmentFile=/etc/canli/anahtar.env
 ExecStart=/usr/bin/node index.js

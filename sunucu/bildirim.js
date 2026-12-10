@@ -382,9 +382,9 @@ function gonderMesaj(no, baslik, metin, konuNo = no) {
 }
 
 /* ---------- Zil kayıtları ----------
- * Kayıtlar bildirim odasında (oda/src/index.js → BildirimOdasi): site zil değişince oraya gönderir. Oda her değişiklik için
- * "bu cihaz anahtarını şu maçlara abone et / şunlardan çıkar" işini hesaplar, sunucuya iletir (oda.bildirimDinle).
- * Yanıt bildirimlerinde kişinin cihaz anahtarlarını da oda bulur. Sunucu kayıtları tutmaz.
+ * Kayıtlar bildirim odasında (oda/src/index.js → BildirimOdasi): site zil değişince oraya gönderir, oda cihazın son halini
+ * sunucuya iletir. Ekleme / çıkarma farkını zil.js hesaplar ve aşağıdaki abone() ile yapar.
+ * Yanıt bildirimlerinde kişinin cihaz anahtarlarını oda bulur.
  */
 
 /* Cihaz anahtarını maçların konusuna abone eder / çıkarır (maç başına tek istek). Anahtar geçersizse [anahtar] döner */

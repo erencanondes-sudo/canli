@@ -35,6 +35,7 @@ const takim = require('./takim');
 const logo = require('./logo');
 const karsilasma = require('./karsilasma');
 const eksik = require('./eksik');
+const zil = require('./zil');
 
 const CANLI = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE']);
 /* Duraklatılan maç (askıya alındı / kesintiye uğradı): saatlerce böyle kalabilir; ayrıntısı DURAK_ARALIK'ta bir çekilir */
@@ -943,15 +944,9 @@ async function tur() {
 
 if (require.main === module) {
     console.log('Sunucu başladı: ' + A.LIGLER.map(l => l.ad).join(', '));
-    oda.bildirimDinle({
-        /* Abonelik: önce eski anahtarlardan çıkarılır (oda hesaplar), sonra cihazın anahtarı. Eski kuyruk işlerinde eski yok */
-        z: async is => {
-            const gecersiz = [];
-            for (const e of is.eski || []) gecersiz.push(...await bildirim.abone(e.token, [], e.cikar));
-            return gecersiz.concat(await bildirim.abone(is.token, is.ekle, is.cikar));
-        },
-        i: is => bildirim.tokenlaraGonder(is.tokenlar, is.baslik, is.metin, A.SITE_ADRES + is.link)
-    });
+    zil.yukle();
+    zil.calis();
+    oda.bildirimDinle(is => bildirim.tokenlaraGonder(is.tokenlar, is.baslik, is.metin, A.SITE_ADRES + is.link), zil);
     bildirim.eskiZilSil();
     yonetimDinle();
     setInterval(ozetR2Yaz, A.OZET_R2_ARALIK);

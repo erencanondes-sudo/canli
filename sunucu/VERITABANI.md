@@ -44,7 +44,7 @@ Firestore dokümanlarında `guncellendi` alanı son yazma zamanıdır. Büyük d
 | Firestore `analiz_dizin/futbol`, `analiz_dizin/nba` | `{ gunler: { gün: sayı }, ligler: { lig: sayı } }` (`z`); futbolda ayrıca `surum` (son yüklemenin anı, saniye; sunucu dinler ve gün odasına `v.analiz` olarak aktarır), `karne` (dosyadaki `basari_karnesi`, futbol ve NBA birlikte) ve `kupon` (kupon günlerinin maç sayıları `{ tarih: [futbol, NBA] }`, AI Kuponu gün düğmelerinde) | Yönetici | Analiz sekmesi açılınca (bir kez) | Dosya yüklenince | < 1 KB |
 | Firestore `kupon_gun/{tarih}` | AI Kuponu havuzu, maçın takvim gününe (Türkiye saati) göre, futbol ve NBA birlikte (`z`, gzip: `{ "maç no": { s: "f" \| "n", ts, d: tarih, t: saat, league, home, away, prob, opts: [{ pick, odd, prob, stars, cat, why }] } }`). Analiz dosyasındaki `hazir_tercihler`'den (ya da `opts`); tercihi olmayan maç yazılmaz | Yönetici | AI Kuponu sekmesi, seçili günler (Bugün seçiliyse ertesi gün de), bir kez; telefonda analiz sürümüyle saklanır | Dosya yüklenince | yoğun gün ~35 KB (sıkıştırılmış) |
 | Firestore `sistem/durum` | Sunucunun durumu | Sunucu | Yalnızca sen | Dakikada bir | < 1 KB |
-| Bildirim odası `bildirim` | Zil kayıtları (cihaz başına `{ token, maclar, kisi?, tur }`; aşağıda "Zil kayıtları") ve sunucuya giden işler (abonelik, yanıt bildirimi) | Site (`POST /hesap/zil`), mesaj odaları | Yalnızca sunucu (işleri) | Kullanıcı zil açıp kapatınca, giriş / çıkışta | kayıt başına ~300 bayt |
+| Bildirim odası `bildirim` | Zil kayıtları (cihaz başına `{ token, maclar, kisi?, tur, z, n }`; aşağıda "Zil kayıtları") ve sunucuya giden işler (cihazın son hali, yanıt bildirimi) | Site (`POST /hesap/zil`), mesaj odaları | Yalnızca sunucu (işleri) | Kullanıcı zil açıp kapatınca, giriş / çıkışta | kayıt başına ~300 bayt |
 
 **Gün tanımı (sunucu ve site aynı):** maçın günü = başlama saati − 7 saat (00:00–06:59 başlayan maç önceki günün listesindedir); "bugün" = şu an − 4 saat (gün 04:00'te değişir). 04:00–06:59 başlayan ("sabah") maç kendi takvim gününün listesine de yazılır; site 04:00–07:00 arası önceki günün odasına da bağlı kalır. Canlı skor 12:30–07:00 arası çekilir.
 
@@ -458,7 +458,7 @@ Maç sayfasındaki Yorumlar. Okuma herkese açık; yazmak, oy ve şikayet için 
 
 ## Zil kayıtları (bildirim odası)
 
-Kullanıcı bir maçın zilini açınca / kapatınca, Google ile giriş / çıkış yapınca (bildirim izni verdiyse) site `POST /hesap/zil` ile bildirim odasına gönderir (`oda/src/index.js` → BildirimOdasi, tablo `zil`). Kullanıcı hissetmez: zil değişince 5 sn beklenir (birçok değişiklik tek seferde), sayfadan çıkarken beklemeden gönderilir. Son gönderilen telefonda saklanır; değişmediyse gönderilmez. Açılışta, bütün dosyalar indikten sonra (en son) bildirim anahtarı ve kayıt kontrol edilir, değiştiyse (ya da sayfadan çıkarken gönderilen onaylanmadıysa) gönderilir. Görünmez giriş kullanılmaz.
+Kullanıcı bir maçın zilini açınca / kapatınca, Google ile giriş / çıkış yapınca (bildirim izni verdiyse) site `POST /hesap/zil` ile bildirim odasına gönderir (`oda/src/index.js` → BildirimOdasi, tablo `zil`). Kullanıcı hissetmez: zil değişince 2 sn beklenir (birçok değişiklik tek seferde), sayfadan çıkarken beklemeden gönderilir. Son gönderilen telefonda saklanır; değişmediyse gönderilmez. Bitmiş maçlar (sitede MS) kayda girmez: kaldırılınca ya da maç bitince gönderim olmaz, bir sonraki gönderimde listeden düşer. Açılışta, bütün dosyalar indikten sonra (en son) bildirim anahtarı ve kayıt kontrol edilir, değiştiyse (ya da sayfadan çıkarken gönderilen onaylanmadıysa) gönderilir. Görünmez giriş kullanılmaz.
 
 | Alan | Açıklama |
 |---|---|
@@ -467,17 +467,18 @@ Kullanıcı bir maçın zilini açınca / kapatınca, Google ile giriş / çık�
 | `maclar` | Zili açık maçların numaraları, en fazla 100 |
 | `kisi` | O cihazda Google ile giriş yapan kişinin kimliği: yalnızca geçerli Google giriş kimliğiyle yazılır, çıkışta silinir. Yanıt bildirimleri kişinin bütün cihazlarına gider |
 | `tur` | `site` (ileride uygulama: `uygulama`) |
+| `z` | Değişme sırası (oda verir; bütün odada hep artar) |
+| `n` | Telefonun kayıt numarası (her gönderimde artar; oda satırdakinden küçük ya da eşit numaralı kaydı yok sayar: ters sırada gelen eski kayıt yenisini ezmez) |
 
-Kötüye kullanıma karşı: internet adresi başına dakikada en fazla 30 istek, günde en fazla 50 yeni cihaz (fazlası reddedilir); bir cihazın değişikliği sunucuya en fazla 5 sn'de bir iletilir (daha önce gelirse son hali saklanır, süre dolunca iletilir; değişiklik kaybolmaz).
+Kötüye kullanıma karşı: internet adresi başına dakikada en fazla 30 istek, günde en fazla 50 yeni cihaz (fazlası reddedilir).
 
-Oda her değişiklikte sunucuya "bu anahtarı şu maçların bildirim konusuna (`mac-{maç no}`) abone et / şunlardan çıkar" işini gönderir (aynı anahtar başka kayıtta varsa onun maçlarından çıkarılmaz; anahtar değişince eskisi çıkarılır). Sunucu kayıtları tutmaz.
-
-**Kayıt başına 2 satır yazma, kayıpsız** (iş ayrı kuyrukta değil, cihazın kendi satırında):
-- Kayıt gelince tek yazma (1 satır): son hal, değişme anı `z` (hep artar), `bekliyor` işareti ve `cikar` (çıkarılacaklar `{ token: [maç no] }`: eski listede olup yenide olmayanlar, anahtar değiştiyse eski anahtarın maçları; birikir). Dizinli sütunlar (`token`, `kisi`) yalnızca değiştiyse yazılır (aynı değer yazılsa da dizin satırları yeniden yazılıyor: +2 satır, ölçüldü).
-- İletim satır yazmaz: fark, `iletilen` (`{ token, maclar, z }`) + `cikar` ile son hal arasından hesaplanır; sunucuya `{ t: "z", cihaz, z, token, maclar, ekle, cikar, eski: [{ token, cikar }] }`. Cihaz başına en fazla 5 sn'de bir (`g`: son onay anı); erken gelen işaretli kalır, zamanlayıcı iletir (zamanlayıcı kurmak Cloudflare'de 1 satır yazma sayılır; yalnızca 5 sn içinde gelen kayıtta).
-- Sunucu `{ ack_zil: cihaz, z, token, maclar }` ile onaylar, tek yazma (1 satır): `iletilen` onaylanan hal (onayın z'si saklanan iletilen'inkinden küçükse yazılmaz), `g` = şimdi; z satırınkiyle aynıysa işaret kalkar ve `cikar` temizlenir.
-- Oda yeniden başlasa ya da sunucu kopsa da işaretli satırlar diskte durur; sunucu bağlanınca (beklemeden) ve zamanlayıcıda yeniden gönderilir. Aynı iş iki kez gitse zararsız. Sunucu 3 denemede yapamazsa `{ hata_zil: cihaz, z }` bildirir, oda o cihazı 10 dk sonra yeniden dener (bellekte; oda yeniden başlarsa beklemeden). İşaret sütununda dizin yok.
-- Yanıt bildirimleri (`t: "i"`) kuyruk tablosunda kalır (`{ ack: no }`). Eski kuyruktaki abonelik işleri (`t: "z"`, `id`'li) sunucu bağlanınca gönderilip `{ ack: no }` ile silinir.
+**Kayıt başına 1 satır yazma, kayıpsız:**
+- Kayıt gelince cihazın satırının üstüne son hal yazılır (1 satır; aynı hal ya da eski numaralı kayıt gelirse hiç yazılmaz). Dizinli sütunlar (`token`, `kisi`) yalnızca değiştiyse yazılır (aynı değer yazılsa da dizin satırları yeniden yazılıyor). Anahtar değişince 2, yeni cihazda ~6 satır.
+- Oda son hali hemen sunucuya gönderir: `{ t: "z", cihaz, z, token, maclar }`. Onay beklemez, onay yazmaz.
+- Ekleme / çıkarma farkını sunucu hesaplar (`sunucu/zil.js`): her cihazın istenen (odadan gelen son) ve yapılan (abone olunan) halini kendi diskinde tutar (`/var/lib/canli/zil.jsonl`, satır satır, sona eklenir; büyüyünce sıkıştırılır). Yeni maçlara abone olur, listeden çıkanlardan (bitmiş maçlar dahil) çıkar, anahtar değiştiyse eski anahtarı çıkarır; aynı anahtar başka cihaz kaydında o maçı istiyorsa çıkarmaz. Yapamazsa o cihazı 10 dk sonra yeniden dener (sunucu yeniden başlasa da diskten).
+- Sunucu bağlanınca `{ zil_son: z }` der (eksiksiz aldığı son z); oda z'si bundan büyük satırları sırayla gönderir, ardından `{ t: "zs", z }`. Bağlantı kopukken birkaç değişiklik olduysa yalnızca son hal gider; sunucu kendi kopyasıyla karşılaştırdığı için aradakiler doğru uygulanır. Sunucunun diski silinirse oda her şeyi yeniden gönderir (aynı abonelik zararsız).
+- Yanıt bildirimleri (`t: "i"`) kuyruk tablosunda kalır (`{ ack: no }`).
+- Sunucunun disk dizini systemd'den (`canli.service` → `StateDirectory=canli`). Dizin yazılamazsa sunucu bellekte sürer ve günlüğe yazar.
 
 Geçersizleşen anahtarın kayıtları sunucunun bildirmesiyle silinir. Sen bakarsın: `{ODA_ADRES}/bak/bildirim?anahtar={ODA_ANAHTAR}`.
 

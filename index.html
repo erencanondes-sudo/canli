@@ -8129,6 +8129,13 @@ let zilTimer = null;
 let izinSoruluyor = false;
 
 const ZIL_SON_KEY = 'canliSkorZil2';   /* son gönderilen kayıt (karşılaştırmak için) */
+const ZIL_SIRA_KEY = 'canliSkorZilSira'; /* kayıt numarası: her gönderimde artar (oda ters sırada gelen eski kaydı yok sayar) */
+
+function zilSira() {
+    const n = (Number(readJSON(ZIL_SIRA_KEY, 0)) || 0) + 1;
+    writeJSON(ZIL_SIRA_KEY, n);
+    return n;
+}
 
 function bildirimVar() {
     return !!BILDIRIM_ANAHTARI && !!fbApp && 'Notification' in window &&
@@ -8157,14 +8164,14 @@ function zilDegisti(acildi) {
 }
 
 /*
- * ZİL KAYDI: bildirim odasına (HESAP_ADRES/zil, Cloudflare). Kullanıcı hissetmez: zil değişince 5 sn beklenir (birçok değişiklik
+ * ZİL KAYDI: bildirim odasına (HESAP_ADRES/zil, Cloudflare). Kullanıcı hissetmez: zil değişince 2 sn beklenir (birçok değişiklik
  * tek seferde), sayfadan çıkarken (arka plana geçince, kapanınca) beklemeden gönderilir. Son gönderilen telefonda saklanır;
  * değişen bir şey yoksa gönderilmez. Sayfadan çıkarken gönderilenin cevabı alınamaz: onaylanmamış sayılır, açılıştaki
  * kontrolde (en son, bizim dosyalar indikten sonra) yeniden gönderilir.
- * Kayıt: { cihaz (telefonda saklanan rastgele numara), token (cihazın bildirim anahtarı), maclar, tur, google? (giriş kimliği:
+ * Kayıt: { cihaz (telefonda saklanan rastgele numara), token (cihazın bildirim anahtarı), maclar, n (kayıt numarası), tur, google? (giriş kimliği:
  * kişi yazılır, yanıt bildirimleri kişinin bütün cihazlarına), cikis? (Google'dan çıkıldı: kişi silinir) }
  */
-const ZIL_BEKLE = 5000;
+const ZIL_BEKLE = 2000;
 let zilCikis = false;      /* Google'dan çıkıldı, kayıtta kişi silinecek (gönderilene kadar) */
 let zilGoogle = null;      /* son alınan Google giriş kimliği (sayfadan çıkarken beklemeden kullanılır) */
 
@@ -8258,8 +8265,10 @@ async function zilGonder(cikiyor) {
             if (!token)
                 return;
             const { body, key } = zilKaydi(token);
-            if (!zilAyni(key))
+            if (!zilAyni(key)) {
+                body.n = zilSira();
                 navigator.sendBeacon(HESAP_ADRES + '/zil', new Blob([JSON.stringify(body)], { type: 'text/plain' }));
+            }
             return;
         }
         const token = await bildirimHazirla();
@@ -8268,6 +8277,7 @@ async function zilGonder(cikiyor) {
         const { body, key } = zilKaydi(token);
         if (zilAyni(key) && !zilCikis)
             return;
+        body.n = zilSira();
         const response = await fetch(HESAP_ADRES + '/zil', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

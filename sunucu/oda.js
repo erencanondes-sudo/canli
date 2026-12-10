@@ -19,10 +19,9 @@
  *   takılmaz). Her bağlanışta oda her şeyi
  *   baştan gönderir ("l"), sonra değişiklikler ("d"). Kopunca 5 sn sonra yeniden bağlanır. Kapatma fonksiyonu döner.
  * acik(no): mesaj odasına "bu maça yorum yazılabilir" bilgisi (bir kez).
- * bildirimDinle(isler): bildirim odasına bağlanır; gelen işler (abonelik "z", yanıt bildirimi "i") sırayla yapılır ve onaylanır:
- *   abonelik işi { ack_zil: cihaz, z, token, maclar } ile (oda iletilen hali bundan yazar), kuyruktaki iş { ack: no } ile.
- *   Geçersiz cihaz anahtarları odaya bildirilir. 3 denemede yapılamayan abonelik işi { hata_zil: cihaz, z } ile bildirilir
- *   (oda o cihazı 10 dk sonra yeniden dener). Kopunca 5 sn sonra yeniden bağlanır.
+ * bildirimDinle(i, zil): bildirim odasına bağlanır. Zil kayıtları ("z", "zs") zil.js'e gider (bağlanınca zil.baglandi; onay yok).
+ *   Yanıt bildirimi ("i") sırayla yapılır, { ack: no } ile onaylanır (3 denemede olmazsa onaylanmaz, yeniden bağlanınca yeniden gelir);
+ *   geçersiz cihaz anahtarları odaya bildirilir. Kopunca 5 sn sonra yeniden bağlanır.
  */
 
 const { ODA_ADRES, ODA_ANAHTAR } = process.env;
@@ -128,7 +127,7 @@ async function hizliSil(gunAdi, nolar, alanlar = ['h', 'u', 'd', 'k']) {
 }
 
 /* Odaya WebSocket ile bağlanır; mesajGeldi(mesaj, ws) */
-function dinle(gunAdi, mesajGeldi, yol = '/oda/gun/' + gunAdi + '?anahtar=' + encodeURIComponent(ODA_ANAHTAR || '')) {
+function dinle(gunAdi, mesajGeldi, yol = '/oda/gun/' + gunAdi + '?anahtar=' + encodeURIComponent(ODA_ANAHTAR || ''), acildi) {
     let ws = null;
     let kapali = false;
     let bekleme = null;
@@ -136,6 +135,10 @@ function dinle(gunAdi, mesajGeldi, yol = '/oda/gun/' + gunAdi + '?anahtar=' + en
     const baglan = () => {
         if (!ODA_ADRES) return;
         ws = new WebSocket(ODA_ADRES.replace(/\/$/, '').replace(/^http/, 'ws') + yol);
+        if (acildi) {
+            const bu = ws;
+            ws.onopen = () => acildi(bu);
+        }
         ws.onmessage = olay => {
             try {
                 mesajGeldi(JSON.parse(olay.data), ws);
@@ -158,34 +161,31 @@ function dinle(gunAdi, mesajGeldi, yol = '/oda/gun/' + gunAdi + '?anahtar=' + en
 }
 
 /*
- * Bildirim odasından gelen işler sırayla yapılır, her biri bitince onaylanır (onaylanmayan iş yeniden bağlanınca yeniden gelir).
- * isler: { z: (iş) => Promise, i: (iş) => Promise<geçersiz anahtarlar> }
+ * Bildirim odası: zil kayıtları zil.js'e (sırayla değil, gelince); yanıt bildirimleri sırayla yapılır, bitince onaylanır
+ * (onaylanmayan iş yeniden bağlanınca yeniden gelir). yanit: (iş) => Promise<geçersiz anahtarlar>
  */
-function bildirimDinle(isler) {
+function bildirimDinle(yanit, zil) {
     let zincir = Promise.resolve();
     return dinle(null, (is, ws) => {
-        if (!isler[is.t]) return;
+        if (is.t === 'z' || is.t === 'zs') return zil.al(is);
+        if (is.t !== 'i') return;
         zincir = zincir.then(async () => {
-            /* Ağ hatasında 3 kez denenir; olmazsa onaylanmaz, yeniden bağlanınca yeniden gelir */
             for (let deneme = 1; deneme <= 3; deneme++) {
                 try {
-                    const gecersiz = await isler[is.t](is);
+                    const gecersiz = await yanit(is);
                     for (const token of gecersiz || []) ws.send(JSON.stringify({ gecersiz: token }));
-                    ws.send(JSON.stringify(is.cihaz
-                        ? { ack_zil: is.cihaz, z: is.z, token: is.token, maclar: is.maclar }
-                        : { ack: is.id }));
+                    ws.send(JSON.stringify({ ack: is.id }));
                     return;
                 } catch (e) {
                     if (deneme < 3) {
                         await new Promise(r => setTimeout(r, 2000 * deneme));
                         continue;
                     }
-                    console.error('Bildirim işi yapılamadı (' + is.t + '): ' + e.message);
-                    if (is.cihaz) ws.send(JSON.stringify({ hata_zil: is.cihaz, z: is.z }));
+                    console.error('Yanıt bildirimi yapılamadı: ' + e.message);
                 }
             }
         });
-    }, '/oda/bildirim?anahtar=' + encodeURIComponent(ODA_ANAHTAR || ''));
+    }, '/oda/bildirim?anahtar=' + encodeURIComponent(ODA_ANAHTAR || ''), zil.baglandi);
 }
 
 const gun = (gunAdi, alanlar) => yaz('gun/' + gunAdi, alanlar);
