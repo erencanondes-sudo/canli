@@ -2871,32 +2871,12 @@ body.has-layer .ac-kapa svg {
     touch-action: pan-y;
 }
 
-/* Kadro: üstte görünüm düğmeleri (Saha Dizilişi / Oyuncu Listesi), Puan sekmesindeki hap düğmelerin (.st-modes) aynısı */
-/* .st-modes kuralları dosyada daha aşağıda: bunlar ancak iki sınıfla geçer.
-   İki düğme eşit genişlikte, genişi (Oyuncu Listesi) kadar; ortada */
-.st-modes.lineup-switch {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    width: fit-content;
-    margin: .6rem auto;
-}
-
-.st-modes.lineup-switch button {
-    padding-left: 1.25rem;
-    padding-right: 1.25rem;
-}
-
-.lineup-switch button:disabled {
-    opacity: .4;
-    cursor: default;
-}
-
 /* Sahanın üstünde iki takım: ev sahibi solda, deplasman sağda; adın altında diziliş */
 .pitch-teams {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: .5em;
+    margin-top: .6rem;
     margin-bottom: .6em;
 }
 
@@ -3114,11 +3094,6 @@ body.has-layer .ac-kapa svg {
 
 #detailSheet .tab-page[data-page="lineup"] .bench .lineup-player small {
     color: #6b7280;
-}
-
-/* Yedeklerde "X yerine" satırı yok */
-.bench .lineup-instead {
-    display: none;
 }
 
 /* Oyuncunun olay işaretleri: gol solda üstte, kart solda altta, değişiklik sağda altta (üstte ortada puan) */
@@ -17125,8 +17100,6 @@ function renderStats(match) {
 /* KADRO: sunucu/VERITABANI.md → "Kadro" */
 const POSITIONS = { G: 'KL', D: 'DF', M: 'OS', F: 'FV' };
 
-let lineupView = 'pitch';     /* 'pitch' saha dizilişi, 'list' oyuncu listesi */
-let lineupMatch = null;       /* görünümün seçildiği maç (başka maç açılınca saha dizilişine döner) */
 let lineupShown = null;       /* kadrosu gösterilen maç (oyuncu kartı bunun oyuncusunu açar) */
 let playerCard = null;        /* açık oyuncu kartı: { id: maç no, side, name } */
 
@@ -17456,33 +17429,11 @@ function renderLineupBody(match, box) {
         return;
     }
 
-    if (lineupMatch !== match.id) {
-        lineupMatch = match.id;
-        lineupView = 'pitch';
-    }
-
     lineupShown = match;
-    const pitchOk = hasPitch(match);
-    const view = pitchOk ? lineupView : 'list';
     const events = playerEvents(match);
 
-    const sw = document.createElement('div');
-    sw.className = 'st-modes lineup-switch';
-    [['pitch', 'Saha Dizilişi'], ['list', 'Oyuncu Listesi']].forEach(([key, text]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = text;
-        b.classList.toggle('active', view === key);
-        if (key === 'pitch' && !pitchOk) b.disabled = true;
-        b.addEventListener('click', () => {
-            lineupView = key;
-            renderLineup(match);
-        });
-        sw.appendChild(b);
-    });
-    box.appendChild(sw);
-
-    if (view === 'pitch') renderPitch(match, box, events);
+    /* Saha dizilişi; oyuncuların saha yeri gelmeyen maçlarda (bazı alt ligler) yerine oyuncu listesi */
+    if (hasPitch(match)) renderPitch(match, box, events);
     else renderPlayerList(match, box, events);
 
     /* İçerik güncellenince açık oyuncu kartı da */
