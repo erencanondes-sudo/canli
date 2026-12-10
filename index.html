@@ -929,7 +929,8 @@ button {
 .lc-match.goal-hit .lc-main { background: #c0f0cf; }
 .lc-match.goal-off .lc-main { background: #f9dcdc; }
 
-.lc-match:active .lc-main {
+/* Basınca gri (açık menüyü kapatan dokunuşta yanmaz: html.dokunus-yok) */
+html:not(.dokunus-yok) .lc-match:active .lc-main {
     background: #f4f6fa;
 }
 
@@ -1191,19 +1192,19 @@ button {
 }
 
 /* Maç satırına basınca: kapanırken yanan çok açık mavi (lig ve takım sayfasının maç satırları da) */
-.score-row:active,
-.tm-row:active {
+html:not(.dokunus-yok) .score-row:active,
+html:not(.dokunus-yok) .tm-row:active {
     background: #ebf2ff;
 }
 
 /* Canlı Skor listesinde: basınca yalnızca hafif gri (kapanırken yanma da yok: flashClosedRow) */
-#liveList .score-row:active {
+html:not(.dokunus-yok) #liveList .score-row:active {
     background: #f4f6fa;
 }
 
 /* Basınca hafif gri: puan tablosunda takım adına basınca o satır */
-.st-row:has(.st-team:active),
-.st-tie:has(.st-team:active) {
+html:not(.dokunus-yok) .st-row:has(.st-team:active),
+html:not(.dokunus-yok) .st-tie:has(.st-team:active) {
     background: #f4f6fa;
 }
 
@@ -9736,6 +9737,7 @@ bellMenu.addEventListener('click', event => {
         longFired = false;
         /* Menü açıkken dışarı dokunmak yalnızca menüyü kapatır: o dokunuşun tıklaması hiçbir şeyi açmaz (maç, zil…) */
         if (bellMenu.classList.contains('open') && !event.target.closest('#bellMenu')) {
+            dokunusuYut();
             closeBellMenu();
             longFired = true;
             return;
@@ -10968,6 +10970,7 @@ document.addEventListener('pointerdown', event => {
     if (leagueSwallow) {
         event.preventDefault();
         event.stopPropagation();
+        dokunusuYut();
         closeLeagueMenu();
     }
 
@@ -15623,6 +15626,13 @@ document.getElementById('menuSaved').addEventListener('click', () => {
 
 document.getElementById('menuClose').addEventListener('click', closeHomeMenu);
 
+/* Açık menüyü kapatan dokunuş: dokunulan satır basılma rengiyle yanmaz (parmak kalkınca eski haline döner) */
+function dokunusuYut() {
+    document.documentElement.classList.add('dokunus-yok');
+}
+['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () =>
+    setTimeout(() => document.documentElement.classList.remove('dokunus-yok')), true));
+
 /* Menü açıkken başka bir yere dokunulursa sadece menü kapanır. */
 let menuSwallow = false;
 
@@ -15635,6 +15645,7 @@ document.addEventListener('pointerdown', event => {
     if (menuSwallow) {
         event.preventDefault();
         event.stopPropagation();
+        dokunusuYut();
         closeHomeMenu();
     }
 
