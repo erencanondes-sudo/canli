@@ -470,7 +470,7 @@ Kullanıcı bir maçın zilini açınca / kapatınca, Google ile giriş / çık�
 | `z` | Değişme sırası (oda verir; bütün odada hep artar) |
 | `n` | Telefonun kayıt numarası (her gönderimde artar; oda satırdakinden küçük ya da eşit numaralı kaydı yok sayar: ters sırada gelen eski kayıt yenisini ezmez) |
 
-Kötüye kullanıma karşı: internet adresi başına dakikada en fazla 30 istek, günde en fazla 50 yeni cihaz (fazlası reddedilir).
+Kötüye kullanıma karşı: internet adresi başına dakikada en fazla 300 istek, günde en fazla 250 yeni cihaz (fazlası reddedilir).
 
 **Kayıt başına 1 satır yazma, kayıpsız:**
 - Kayıt gelince cihazın satırının üstüne son hal yazılır (1 satır; aynı hal ya da eski numaralı kayıt gelirse hiç yazılmaz). Dizinli sütunlar (`token`, `kisi`) yalnızca değiştiyse yazılır (aynı değer yazılsa da dizin satırları yeniden yazılıyor). Anahtar değişince 2, yeni cihazda ~6 satır.

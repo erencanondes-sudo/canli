@@ -1177,7 +1177,7 @@ export class MacOdasi extends Oda {
  *   ve yapar (sunucu/zil.js). Oda onay beklemez, onay yazmaz.
  *   Sunucu bağlanınca { zil_son: z } der (diskine yazdığı, aldığı son z); oda z'si bundan büyük satırları sırayla gönderir, ardından
  *   { t: "zs", z } (buraya kadar hepsi gitti). Oda yeniden başlasa ya da bağlantı kopsa da kayıp olmaz.
- * İnternet adresi başına dakikada en fazla 30 istek ve günde en fazla 50 yeni cihaz (fazlası reddedilir).
+ * İnternet adresi başına dakikada en fazla 300 istek ve günde en fazla 250 yeni cihaz (fazlası reddedilir).
  * kisi yalnızca geçerli Google girişiyle yazılır; { cikis: true } ile silinir (giriş kimliği gelmezse eskisi kalır).
  *
  * Sunucuya giden işler:
@@ -1186,8 +1186,8 @@ export class MacOdasi extends Oda {
  *   { t: "i", id, tokenlar, baslik, metin, link }   yanıt bildirimi (kuyrukta; kişinin bütün cihazlarına; 10 dk'dan eskisi gitmez)
  * Sunucudan gelen: { zil_son: z }, { ack: no } (kuyruktaki iş), { gecersiz: token } (cihaz anahtarı geçersizleşti: kayıtları silinir).
  */
-const ZIL_DAKIKA = 30;            /* internet adresi başına dakikada en fazla istek */
-const ZIL_YENI_GUNLUK = 50;       /* internet adresi başına günde en fazla yeni cihaz */
+const ZIL_DAKIKA = 300;           /* internet adresi başına dakikada en fazla istek */
+const ZIL_YENI_GUNLUK = 250;      /* internet adresi başına günde en fazla yeni cihaz */
 const ZIL_MAC_EN = 100;           /* bir kayıtta en fazla maç */
 
 export class BildirimOdasi extends Oda {
@@ -1235,7 +1235,7 @@ export class BildirimOdasi extends Oda {
         if (!/^[0-9a-f]{16,64}$/.test(cihaz) || !token || token.length > 400 || !maclar)
             return { hata: 'bicim' };
 
-        /* İnternet adresi başına dakikada en fazla 30 istek */
+        /* İnternet adresi başına dakikada en fazla 300 istek */
         const dk = Math.floor(Date.now() / 60000);
         const sayac = this.dakikalik.get(ip);
         if (sayac && sayac.dk === dk && sayac.n >= ZIL_DAKIKA)
@@ -1256,7 +1256,7 @@ export class BildirimOdasi extends Oda {
             if (once.token === token && once.maclar === metin && once.kisi === yeniKisi && once.tur === tur)
                 return { ok: true };
         } else {
-            /* Yeni cihaz: internet adresi başına günde en fazla 50 */
+            /* Yeni cihaz: internet adresi başına günde en fazla 250 */
             const gun = Math.floor(Date.now() / 86400000);
             const sayi = (this.sql.exec('SELECT n FROM yeni_cihaz WHERE ip = ? AND gun = ?', ip, gun).toArray()[0] || {}).n || 0;
             if (sayi >= ZIL_YENI_GUNLUK)
