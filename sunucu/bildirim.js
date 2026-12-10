@@ -78,7 +78,9 @@ function kontrol(f, olaylar, gonder) {
         harita.set(no, yeni);
         return duyurulan;
     };
-    const duyurulan = ilerlet(bildirilen, skor, once && once.skor);
+    /* Hızlı kaynağın 3 dk içinde iptal ettiği golü API geç getirdiyse: bildirilmez, bildirilen skor da ilerlemez */
+    const hayalet = [0, 1].map(t => !!once && skor[t] > once.skor[t] && tekrarMi(no, t, skor[t], 'api'));
+    const duyurulan = ilerlet(bildirilen, skor.map((n, t) => hayalet[t] ? once.skor[t] : n), once && once.skor);
     const duyurulanKirmizi = ilerlet(bildirilenKirmizi, kirmizi, once && once.kirmizi);
     const durumBildirildi = ad => (bildirilenDurum.get(no) || new Set()).has(ad);
 
@@ -93,7 +95,10 @@ function kontrol(f, olaylar, gonder) {
     [0, 1].forEach(t => {
         const goller = oyuncular(olaylar, t, 'g');
         /* Hızlı kaynak bu golü zaten bildirdiyse tekrar gönderilmez */
-        for (let i = Math.max(once.skor[t], duyurulan ? duyurulan[t] : 0); i < skor[t]; i++) {
+        /* API'nin iptali (bildirilmiş bir golünse) kaydedilir */
+        if (skor[t] < once.skor[t] && (!duyurulan || duyurulan[t] >= once.skor[t]))
+            iptalEt(no, t, once.skor[t], 'api');
+        for (let i = Math.max(once.skor[t], duyurulan ? duyurulan[t] : 0); i < skor[t] && !hayalet[t]; i++) {
             const oyuncu = goller[i] !== undefined ? goller[i] : goller[goller.length - 1] || '';
             gonderMesaj(no, '⚽ GOL! ' + takim[t], dakika + sonuc + (oyuncu ? ' · ' + oyuncu : ''));
         }
@@ -123,6 +128,25 @@ function kontrol(f, olaylar, gonder) {
         durumGonder('son', 'Maç sonu');
 }
 
+/*
+ * İptal edilen goller (maç no → [{ t: taraf, deger: iptal edilen gol sayısı, kaynak: 'api' | 'hizli', zaman }]): bir kaynağın
+ * iptal ettiği golü diğer kaynak 3 dk içinde getirirse (ör. API geç işledi) bildirilmez; bildirilen skor ilerlemediği için
+ * ardından gelen iptali de bildirilmez (ve iptal sayılmaz: aynı kaynağın gerçek yeni golü bastırılmaz).
+ */
+const IPTAL_SURE = 3 * 60000;
+const iptaller = new Map();
+
+function iptalEt(no, t, deger, kaynak) {
+    const liste = (iptaller.get(no) || []).filter(x => Date.now() - x.zaman < IPTAL_SURE);
+    liste.push({ t, deger, kaynak, zaman: Date.now() });
+    iptaller.set(no, liste);
+}
+
+/* Diğer kaynağın 3 dk içinde iptal ettiği gol mü */
+function tekrarMi(no, t, deger, kaynak) {
+    return (iptaller.get(no) || []).some(x => x.t === t && x.deger === deger && x.kaynak !== kaynak && Date.now() - x.zaman < IPTAL_SURE);
+}
+
 /* ---------- Hızlı kaynak (gün odasından, index.js iletir) ---------- */
 
 /*
@@ -137,12 +161,18 @@ function hizliSkor(no, deger, gonder) {
 
     const skor = [Number(m[1]), Number(m[2])];
     const duyurulan = bildirilen.get(no) || d.skor;
-    bildirilen.set(no, skor.slice());
+    /* API'nin 3 dk içinde iptal ettiği golü hızlı kaynak getirdiyse: bildirilmez, bildirilen skor da ilerlemez */
+    const hayalet = [0, 1].map(t => skor[t] > duyurulan[t] && tekrarMi(no, t, skor[t], 'hizli'));
+    bildirilen.set(no, skor.map((n, t) => hayalet[t] ? duyurulan[t] : n));
+    [0, 1].forEach(t => {
+        if (skor[t] < duyurulan[t]) iptalEt(no, t, duyurulan[t], 'hizli');
+    });
 
     if (!gonder) return;
 
     const sonuc = d.takim[0] + ' ' + skor[0] + ' - ' + skor[1] + ' ' + d.takim[1];
     [0, 1].forEach(t => {
+        if (hayalet[t]) return;
         for (let i = duyurulan[t]; i < skor[t]; i++)
             gonderMesaj(no, '⚽ GOL! ' + d.takim[t], d.dakika + sonuc);
         if (skor[t] < duyurulan[t])

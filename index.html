@@ -8365,7 +8365,9 @@ const fastScores = new Map();   /* maç no → "2-1" */
 const fastWarns = new Map();    /* maç no → "2-2" | "k" */
 const fastStates = new Map();   /* maç no → ["2Y", an] */
 const fastReds = new Map();     /* maç no → "0-1" */
-const fastCorners = new Map();  /* maç no → "3-2" (İstatistik'te ve Canlı kartında korner; API'ninki büyükse o) */
+const fastCorners = new Map();
+const fastCancels = new Map();  /* maç no → { score: iptal edilen skor "1-0", at } (API'nin geç gelen aynı golü 3 dk gösterilmez) */
+const CANCEL_KEEP = 3 * 60000;  /* maç no → "3-2" (İstatistik'te ve Canlı kartında korner; API'ninki büyükse o) */
 const fastStarts = new Map();   /* maç no → devrenin başlama anı (ms) */
 const fastGoals = new Map();    /* maç no → [[taraf, dakika, uzatma], ...] */
 const fastAdded = new Map();    /* maç no → { "45": 4, "90": 5 } */
@@ -8449,7 +8451,10 @@ function applyFast(match) {
 
     /* Skor (penaltı atışlarında hızlı kaynağın skoru alınmaz: atışları da gol sayıyor; skor API'nin, uzatmalar dahil) */
     const fast = fastScores.get(match.id);
-    if (match.code !== 'P' && fastIsNewer(source, match.score ? match.score.join('-') : null) && fast)
+    const apiScore = match.score ? match.score.join('-') : null;
+    const cancel = fastCancels.get(match.id);
+    const ghost = cancel && cancel.score === apiScore && Date.now() - cancel.at < CANCEL_KEEP;
+    if (match.code !== 'P' && fast && (ghost || fastIsNewer(source, apiScore)))
         match.score = fast.split('-').map(Number);
 
     const shown = match.score ? match.score.join('-') : '';
@@ -8512,8 +8517,12 @@ function takeFast(fast, initial) {
         else fastAdded.set(id, value);
     });
     Object.entries(fast.h || {}).forEach(([id, value]) => {
-        if ((fastScores.get(id) ?? null) === value)
+        const before = fastScores.get(id) ?? null;
+        if (before === value)
             return;
+        /* Bir taraf geri gittiyse (gol iptali): iptal edilen skor 3 dk hatırlanır (API aynı golü geç getirirse gösterilmez) */
+        if (before && value && value.split('-').some((n, t) => Number(n) < Number(before.split('-')[t])))
+            fastCancels.set(id, { score: before, at: Date.now() });
         if (value === null) fastScores.delete(id);
         else fastScores.set(id, value);
         const source = sourceOf(id);
