@@ -8148,8 +8148,9 @@ function zilDegisti(acildi) {
     if (!bildirimVar())
         return;
 
-    /* Bildirim için Google girişi şart: girişsizken zil açılınca (oturumda bir kez) giriş penceresi; maç yine kaydedilir */
-    if (acildi && accountUid === null && !zilGirisSoruldu) {
+    /* Bildirim için Google girişi şart: girişsizken zil açılınca (oturumda bir kez) giriş penceresi; maç yine kaydedilir.
+       Daha önce giriş yapılmamış cihazda giriş bölümü yüklenmez (accountUid bilinmez): girişsiz sayılır */
+    if (acildi && !accountUid && (accountUid === null || !readJSON(ACCOUNT_KEY, null)) && !zilGirisSoruldu) {
         zilGirisSoruldu = true;
         askConfirm('Bildirim almak için Google ile giriş yapmalısın. Maç Kayıtlı Maçlarım\'a eklendi.', 'Giriş yap', googleLogin);
     }
