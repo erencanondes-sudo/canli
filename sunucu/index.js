@@ -944,7 +944,12 @@ async function tur() {
 if (require.main === module) {
     console.log('Sunucu başladı: ' + A.LIGLER.map(l => l.ad).join(', '));
     oda.bildirimDinle({
-        z: is => bildirim.abone(is.token, is.ekle, is.cikar),
+        /* Abonelik: önce eski anahtarlardan çıkarılır (oda hesaplar), sonra cihazın anahtarı. Eski kuyruk işlerinde eski yok */
+        z: async is => {
+            const gecersiz = [];
+            for (const e of is.eski || []) gecersiz.push(...await bildirim.abone(e.token, [], e.cikar));
+            return gecersiz.concat(await bildirim.abone(is.token, is.ekle, is.cikar));
+        },
         i: is => bildirim.tokenlaraGonder(is.tokenlar, is.baslik, is.metin, A.SITE_ADRES + is.link)
     });
     bildirim.eskiZilSil();

@@ -1170,22 +1170,33 @@ export class MacOdasi extends Oda {
 /*
  * BİLDİRİM ODASI (tek oda): zil kayıtları ve sunucuya giden işler.
  *
- * Zil kaydı (site gönderir: POST /hesap/zil): cihaz başına { token, maclar, kisi?, tur }. zil tablosunda son hal ve sunucuya
- * en son iletilen hal (iletilen: { token, maclar }). Değişiklik sunucuya cihaz başına en fazla 5 sn'de bir iletilir: daha
- * önce gelirse son hal saklanır, süre dolunca (zamanlayıcı) iletilir; hiçbir değişiklik kaybolmaz.
+ * Zil kaydı (site gönderir: POST /hesap/zil): cihaz başına { token, maclar, kisi?, tur }. Kayıt başına 2 satır yazma, kayıpsız:
+ *   1) Kayıt gelince cihazın satırı tek yazmada güncellenir: son hal (token, maclar, kisi, tur), değişme anı z (hep artar),
+ *      "bekliyor" işareti ve "cikar" (çıkarılacaklar: { token: [maç no] }; eski listede olup yeni listede olmayan maçlar ve
+ *      anahtar değiştiyse eski anahtarın maçları, birikerek).
+ *   2) İletim (satır yazmaz): fark, sunucuya en son iletilen (iletilen: { token, maclar, z }) + çıkarılacaklar ile son hal
+ *      arasından hesaplanır, sunucuya gider. Cihaz başına en fazla 5 sn'de bir (g: son onay anı; erken geleni zamanlayıcı iletir).
+ *   3) Sunucu onaylayınca tek yazma: iletilen = onaylanan hal (onaydaki z, saklanan iletilen'inkinden küçük değilse), g = şimdi;
+ *      onaylanan z satırınkiyle aynıysa işaret kalkar ve çıkarılacaklar temizlenir (arada yeni kayıt geldiyse işaret kalır).
+ *   Her şey diskte: oda yeniden başlarsa ya da sunucu kopmuşsa işaretli satırlar sunucu bağlanınca (ac) ve zamanlayıcıda yeniden
+ *   gönderilir; aynı iş iki kez gitse de zararsız (abone olmak / çıkmak tekrarlanabilir). Bellekte yalnızca yoldaki işler
+ *   (aynı iş tekrar gönderilmesin) ve sunucunun 3 denemede yapamadığı cihazlar (10 dk sonra yeniden denenir). İşaret sütununda
+ *   dizin yok (her kayıtta değiştiği için dizin fazladan satır yazardı).
  * İnternet adresi başına dakikada en fazla 30 istek ve günde en fazla 50 yeni cihaz (fazlası reddedilir).
  * kisi yalnızca geçerli Google girişiyle yazılır; { cikis: true } ile silinir (giriş kimliği gelmezse eskisi kalır).
  *
- * Sunucuya giden işler (kuyruk; sunucu işi yapınca { ack: no } gönderir, o iş silinir):
- *   { t: "z", id, token, ekle: [maç no], cikar: [maç no] }  cihaz anahtarını maçların bildirim konusuna abone et / çıkar
- *                                                         (sunucu onaylayana kadar bekler)
- *   { t: "i", id, tokenlar, baslik, metin, link }         yanıt bildirimi (kişinin bütün cihazlarına; 10 dk'dan eskisi gitmez)
- * Sunucudan gelen: { ack: no }, { gecersiz: token } (cihaz anahtarı geçersizleşti: kayıtları silinir).
+ * Sunucuya giden işler:
+ *   { t: "z", cihaz, z, token, maclar, ekle: [maç no], cikar: [maç no], eski: [{ token, cikar }] }
+ *       cihaz anahtarını maçların bildirim konusuna abone et / çıkar (eski: başka anahtarlardan çıkarılacaklar); kuyruğa yazılmaz
+ *   { t: "i", id, tokenlar, baslik, metin, link }   yanıt bildirimi (kuyrukta; kişinin bütün cihazlarına; 10 dk'dan eskisi gitmez)
+ * Sunucudan gelen: { ack_zil: cihaz, z, token, maclar }, { hata_zil: cihaz, z } (3 denemede yapılamadı), { ack: no } (kuyruktaki iş),
+ *   { gecersiz: token } (cihaz anahtarı geçersizleşti: kayıtları silinir).
  */
 const ZIL_ARALIK = 5000;          /* bir cihazın değişikliği sunucuya en fazla bu aralıkla iletilir */
 const ZIL_DAKIKA = 30;            /* internet adresi başına dakikada en fazla istek */
 const ZIL_YENI_GUNLUK = 50;       /* internet adresi başına günde en fazla yeni cihaz */
 const ZIL_MAC_EN = 100;           /* bir kayıtta en fazla maç */
+const ZIL_HATA_BEKLE = 10 * 60000; /* sunucu 3 denemede yapamadıysa cihaz bu kadar sonra yeniden denenir */
 
 export class BildirimOdasi extends Oda {
 
@@ -1195,17 +1206,19 @@ export class BildirimOdasi extends Oda {
         try { this.sql.exec("ALTER TABLE kuyruk ADD COLUMN t TEXT NOT NULL DEFAULT 'i'"); } catch (e) {}
         this.sql.exec('CREATE TABLE IF NOT EXISTS zil (cihaz TEXT PRIMARY KEY, token TEXT NOT NULL, maclar TEXT NOT NULL, ' +
             'kisi TEXT, tur TEXT, z INTEGER NOT NULL, iletilen TEXT, g INTEGER NOT NULL DEFAULT 0, bekliyor INTEGER NOT NULL DEFAULT 0)');
+        try { this.sql.exec('ALTER TABLE zil ADD COLUMN cikar TEXT'); } catch (e) {}
         this.sql.exec('CREATE INDEX IF NOT EXISTS zil_kisi ON zil (kisi)');
         this.sql.exec('CREATE INDEX IF NOT EXISTS zil_token ON zil (token)');
         this.sql.exec('CREATE TABLE IF NOT EXISTS yeni_cihaz (ip TEXT, gun INTEGER, n INTEGER, PRIMARY KEY (ip, gun))');
         this.dakikalik = new Map();   /* ip → { dk, n } (bellekte) */
+        this.yolda = new Map();       /* cihaz → sunucuya gönderilmiş, onayı beklenen z (bellekte) */
+        this.hatali = new Map();      /* cihaz → bu andan önce yeniden denenmez (sunucu 3 denemede yapamadı; bellekte) */
     }
 
-    /* Kuyruğa iş ekler, sunucu bağlıysa hemen gönderir */
-    kuyruga(t, is) {
-        const z = Date.now();
-        const id = this.sql.exec('INSERT INTO kuyruk (v, z, t) VALUES (?, ?, ?) RETURNING id', JSON.stringify(is), z, t).one().id;
-        this.herkese({ t, id, ...is });
+    /* Yanıt bildirimi kuyruğa eklenir, sunucu bağlıysa hemen gönderilir */
+    kuyruga(is) {
+        const id = this.sql.exec("INSERT INTO kuyruk (v, z, t) VALUES (?, ?, 'i') RETURNING id", JSON.stringify(is), Date.now()).one().id;
+        this.herkese({ t: 'i', id, ...is });
     }
 
     /* Yanıt bildirimi (mesaj odası ekler): kişinin cihazlarının anahtarlarıyla */
@@ -1214,7 +1227,7 @@ export class BildirimOdasi extends Oda {
         const tokenlar = [...new Set(this.sql.exec('SELECT token FROM zil WHERE kisi = ?', is.kisi).toArray().map(x => x.token))];
         if (!tokenlar.length)
             return;
-        this.kuyruga('i', { tokenlar, baslik: is.baslik, metin: is.metin, link: is.link });
+        this.kuyruga({ tokenlar, baslik: is.baslik, metin: is.metin, link: is.link });
     }
 
     /* Site zil kaydını gönderir. Cevap { ok } ya da { hata } */
@@ -1235,7 +1248,7 @@ export class BildirimOdasi extends Oda {
         if (this.dakikalik.size > 10000)
             this.dakikalik.clear();
 
-        const once = this.sql.exec('SELECT kisi FROM zil WHERE cihaz = ?', cihaz).toArray()[0];
+        const once = this.sql.exec('SELECT token, maclar, kisi, z, cikar FROM zil WHERE cihaz = ?', cihaz).toArray()[0];
 
         /* Yeni cihaz: internet adresi başına günde en fazla 50 */
         if (!once) {
@@ -1249,46 +1262,64 @@ export class BildirimOdasi extends Oda {
 
         const yeniKisi = kisi || (govde.cikis ? null : once ? once.kisi : null);
         const tur = govde.tur === 'uygulama' ? 'uygulama' : 'site';
-        if (once)
-            this.sql.exec('UPDATE zil SET token = ?, maclar = ?, kisi = ?, tur = ?, z = ? WHERE cihaz = ?',
-                token, JSON.stringify(maclar), yeniKisi, tur, Date.now(), cihaz);
-        else
-            this.sql.exec('INSERT INTO zil (cihaz, token, maclar, kisi, tur, z) VALUES (?, ?, ?, ?, ?, ?)',
-                cihaz, token, JSON.stringify(maclar), yeniKisi, tur, Date.now());
+        /* z hep artar (aynı milisaniyede iki kayıt gelse de) */
+        const z = Math.max(Date.now(), once ? once.z + 1 : 0);
+        if (once) {
+            /* Çıkarılacaklar birikir: eski listede olup yeni listede olmayanlar; anahtar değiştiyse eski anahtarın hepsi */
+            const cikar = once.cikar ? JSON.parse(once.cikar) : {};
+            const eskiMaclar = JSON.parse(once.maclar);
+            const giden = once.token === token ? eskiMaclar.filter(no => !maclar.includes(no)) : eskiMaclar;
+            if (giden.length)
+                cikar[once.token] = [...new Set([...(cikar[once.token] || []), ...giden])];
+            /* Dizinli sütunlar (token, kisi) yalnızca değiştiyse yazılır: aynı değer de yazılsa dizin satırları yeniden yazılır (+2 satır) */
+            const alanlar = { maclar: JSON.stringify(maclar), tur, z, bekliyor: 1, cikar: Object.keys(cikar).length ? JSON.stringify(cikar) : null };
+            if (once.token !== token) alanlar.token = token;
+            if (once.kisi !== yeniKisi) alanlar.kisi = yeniKisi;
+            this.sql.exec('UPDATE zil SET ' + Object.keys(alanlar).map(a => a + ' = ?').join(', ') + ' WHERE cihaz = ?',
+                ...Object.values(alanlar), cihaz);
+        } else {
+            this.sql.exec('INSERT INTO zil (cihaz, token, maclar, kisi, tur, z, bekliyor) VALUES (?, ?, ?, ?, ?, ?, 1)',
+                cihaz, token, JSON.stringify(maclar), yeniKisi, tur, z);
+        }
         this.ilet(cihaz);
         return { ok: true };
     }
 
-    /* Cihazın değişikliği sunucuya: son iletilenden bu yana 5 sn geçtiyse hemen, geçmediyse süre dolunca */
-    ilet(cihaz) {
-        const k = this.sql.exec('SELECT token, maclar, iletilen, g FROM zil WHERE cihaz = ?', cihaz).toArray()[0];
-        if (!k)
+    /*
+     * Cihazın işi sunucuya (satır yazmaz): son onaydan bu yana 5 sn geçtiyse hemen, geçmediyse süre dolunca (zamanlayıcı).
+     * Yoldaki (onayı beklenen) aynı iş ve hata sonrası bekleyen cihaz gönderilmez. hemen: sunucu yeni bağlandı (süre beklenmez).
+     */
+    ilet(cihaz, hemen) {
+        const k = this.sql.exec('SELECT token, maclar, z, iletilen, g, cikar FROM zil WHERE cihaz = ? AND bekliyor = 1', cihaz).toArray()[0];
+        if (!k || this.yolda.get(cihaz) === k.z)
             return;
         const simdi = Date.now();
-        if (simdi - k.g < ZIL_ARALIK) {
-            this.sql.exec('UPDATE zil SET bekliyor = 1 WHERE cihaz = ?', cihaz);
-            this.zamanla(k.g + ZIL_ARALIK);
+        const bekle = Math.max(hemen ? 0 : k.g + ZIL_ARALIK, this.hatali.get(cihaz) || 0);
+        if (simdi < bekle) {
+            this.zamanla(bekle);
             return;
         }
-        const once = k.iletilen ? JSON.parse(k.iletilen) : { token: null, maclar: [] };
+        this.hatali.delete(cihaz);
+
+        const iletilen = k.iletilen ? JSON.parse(k.iletilen) : { token: null, maclar: [] };
+        const cikarilacak = k.cikar ? JSON.parse(k.cikar) : {};
         const simdiki = JSON.parse(k.maclar);
         /* Aynı anahtar başka kayıtta da varsa onun maçlarından çıkarılmaz */
         const baska = token => new Set(this.sql.exec('SELECT maclar FROM zil WHERE token = ? AND cihaz != ?', token, cihaz).toArray()
             .flatMap(x => JSON.parse(x.maclar)));
-        if (once.token && once.token !== k.token) {
-            const kalan = baska(once.token);
-            const cikar = once.maclar.filter(no => !kalan.has(no));
-            if (cikar.length)
-                this.kuyruga('z', { token: once.token, ekle: [], cikar });
-            once.maclar = [];
-        }
-        const ekle = simdiki.filter(no => !once.maclar.includes(no));
-        const kalan = baska(k.token);
-        const cikar = once.maclar.filter(no => !simdiki.includes(no) && !kalan.has(no));
-        if (ekle.length || cikar.length)
-            this.kuyruga('z', { token: k.token, ekle, cikar });
-        this.sql.exec('UPDATE zil SET iletilen = ?, g = ?, bekliyor = 0 WHERE cihaz = ?',
-            JSON.stringify({ token: k.token, maclar: simdiki }), simdi, cihaz);
+        /* Anahtar başına çıkarılacaklar: iletilen (o anahtarla) + birikenler */
+        const tokenlar = new Set([...Object.keys(cikarilacak), ...(iletilen.token ? [iletilen.token] : [])]);
+        const cikarHesap = token => {
+            const kalan = baska(token);
+            const liste = new Set([...(iletilen.token === token ? iletilen.maclar : []), ...(cikarilacak[token] || [])]);
+            return [...liste].filter(no => !(token === k.token && simdiki.includes(no)) && !kalan.has(no));
+        };
+        const eski = [...tokenlar].filter(t => t !== k.token).map(t => ({ token: t, cikar: cikarHesap(t) })).filter(x => x.cikar.length);
+        const ekle = simdiki.filter(no => !(iletilen.token === k.token && iletilen.maclar.includes(no)));
+        const cikar = cikarHesap(k.token);
+
+        this.yolda.set(cihaz, k.z);
+        this.herkese({ t: 'z', cihaz, z: k.z, token: k.token, maclar: simdiki, ekle, cikar, eski });
     }
 
     async zamanla(an) {
@@ -1297,20 +1328,19 @@ export class BildirimOdasi extends Oda {
             await this.ctx.storage.setAlarm(an);
     }
 
-    /* Süresi dolan bekleyen değişiklikler iletilir */
+    /* Süresi dolan işaretli cihazlar iletilir; sonraki zamanlayıcı ilet() içinde kurulur */
     async alarm() {
-        const simdi = Date.now();
-        for (const { cihaz } of this.sql.exec('SELECT cihaz FROM zil WHERE bekliyor = 1 AND g <= ?', simdi - ZIL_ARALIK).toArray())
+        for (const { cihaz } of this.sql.exec('SELECT cihaz FROM zil WHERE bekliyor = 1').toArray())
             this.ilet(cihaz);
-        const sonraki = this.sql.exec('SELECT MIN(g) AS g FROM zil WHERE bekliyor = 1').one().g;
-        if (sonraki)
-            await this.ctx.storage.setAlarm(Math.max(sonraki + ZIL_ARALIK, simdi + 1000));
     }
 
-    /* Sunucu bağlanınca: onaylanmamış abonelik işleri ve son 10 dakikanın yanıt bildirimleri */
+    /* Sunucu bağlanınca: işaretli bütün cihazlar (beklemeden) ve kuyruktaki işler (eski abonelik işleri ve son 10 dakikanın yanıt bildirimleri) */
     ac(ws) {
+        this.yolda.clear();
         this.sql.exec("SELECT id, v, t FROM kuyruk WHERE t = 'z' OR z >= ? ORDER BY id", Date.now() - BILDIRIM_ESKI).toArray()
             .forEach(x => ws.send(JSON.stringify({ t: x.t, id: x.id, ...JSON.parse(x.v) })));
+        for (const { cihaz } of this.sql.exec('SELECT cihaz FROM zil WHERE bekliyor = 1').toArray())
+            this.ilet(cihaz, true);
     }
 
     webSocketMessage(ws, ham) {
@@ -1318,9 +1348,38 @@ export class BildirimOdasi extends Oda {
             const m = JSON.parse(ham);
             if (Number.isInteger(m.ack))
                 this.sql.exec('DELETE FROM kuyruk WHERE id = ?', m.ack);
-            if (typeof m.gecersiz === 'string' && m.gecersiz)
+            if (typeof m.ack_zil === 'string' && Number.isFinite(m.z))
+                this.onay(m);
+            if (typeof m.hata_zil === 'string') {
+                if (this.yolda.get(m.hata_zil) === m.z)
+                    this.yolda.delete(m.hata_zil);
+                this.hatali.set(m.hata_zil, Date.now() + ZIL_HATA_BEKLE);
+                this.zamanla(Date.now() + ZIL_HATA_BEKLE);
+            }
+            if (typeof m.gecersiz === 'string' && m.gecersiz) {
+                for (const { cihaz } of this.sql.exec('SELECT cihaz FROM zil WHERE token = ?', m.gecersiz).toArray())
+                    this.yolda.delete(cihaz);
                 this.sql.exec('DELETE FROM zil WHERE token = ?', m.gecersiz);
+            }
         } catch (e) {}
+    }
+
+    /* Sunucu cihazın işini yaptı: tek yazma. Daha eski z'li onay iletilen'i ezmez; z satırınkiyle aynıysa işaret ve çıkarılacaklar temizlenir */
+    onay({ ack_zil: cihaz, z, token, maclar }) {
+        if (this.yolda.get(cihaz) === z)
+            this.yolda.delete(cihaz);
+        const k = this.sql.exec('SELECT z, iletilen FROM zil WHERE cihaz = ?', cihaz).toArray()[0];
+        if (!k || typeof token !== 'string' || !Array.isArray(maclar))
+            return;
+        const iletilen = k.iletilen ? JSON.parse(k.iletilen) : null;
+        const yeniIletilen = iletilen && iletilen.z > z ? k.iletilen : JSON.stringify({ token, maclar, z });
+        if (k.z === z)
+            this.sql.exec('UPDATE zil SET iletilen = ?, g = ?, bekliyor = 0, cikar = NULL WHERE cihaz = ?', yeniIletilen, Date.now(), cihaz);
+        else {
+            this.sql.exec('UPDATE zil SET iletilen = ?, g = ? WHERE cihaz = ?', yeniIletilen, Date.now(), cihaz);
+            /* Arada yeni kayıt geldi: o da iletilir (5 sn kuralıyla) */
+            this.ilet(cihaz);
+        }
     }
 
     async bak() {
@@ -1329,6 +1388,7 @@ export class BildirimOdasi extends Oda {
             bagli_sunucu: this.acikSayisi(),
             zil_kaydi: this.sql.exec('SELECT COUNT(*) AS n FROM zil').one().n,
             girisli_cihaz: this.sql.exec('SELECT COUNT(*) AS n FROM zil WHERE kisi IS NOT NULL').one().n,
+            bekleyen_zil: this.sql.exec('SELECT COUNT(*) AS n FROM zil WHERE bekliyor = 1').one().n,
             bekleyen_is: this.sql.exec('SELECT t, COUNT(*) AS n FROM kuyruk GROUP BY t').toArray()
         };
     }

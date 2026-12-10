@@ -19,8 +19,10 @@
  *   takılmaz). Her bağlanışta oda her şeyi
  *   baştan gönderir ("l"), sonra değişiklikler ("d"). Kopunca 5 sn sonra yeniden bağlanır. Kapatma fonksiyonu döner.
  * acik(no): mesaj odasına "bu maça yorum yazılabilir" bilgisi (bir kez).
- * bildirimDinle(isler): bildirim odasına bağlanır; gelen işler (abonelik "z", yanıt bildirimi "i") sırayla yapılır ve onaylanır
- *   (kuyruktan silinir; geçersiz cihaz anahtarları odaya bildirilir). Kopunca 5 sn sonra yeniden bağlanır.
+ * bildirimDinle(isler): bildirim odasına bağlanır; gelen işler (abonelik "z", yanıt bildirimi "i") sırayla yapılır ve onaylanır:
+ *   abonelik işi { ack_zil: cihaz, z, token, maclar } ile (oda iletilen hali bundan yazar), kuyruktaki iş { ack: no } ile.
+ *   Geçersiz cihaz anahtarları odaya bildirilir. 3 denemede yapılamayan abonelik işi { hata_zil: cihaz, z } ile bildirilir
+ *   (oda o cihazı 10 dk sonra yeniden dener). Kopunca 5 sn sonra yeniden bağlanır.
  */
 
 const { ODA_ADRES, ODA_ANAHTAR } = process.env;
@@ -169,11 +171,17 @@ function bildirimDinle(isler) {
                 try {
                     const gecersiz = await isler[is.t](is);
                     for (const token of gecersiz || []) ws.send(JSON.stringify({ gecersiz: token }));
-                    ws.send(JSON.stringify({ ack: is.id }));
+                    ws.send(JSON.stringify(is.cihaz
+                        ? { ack_zil: is.cihaz, z: is.z, token: is.token, maclar: is.maclar }
+                        : { ack: is.id }));
                     return;
                 } catch (e) {
-                    if (deneme === 3) console.error('Bildirim işi yapılamadı (' + is.t + '): ' + e.message);
-                    else await new Promise(r => setTimeout(r, 2000 * deneme));
+                    if (deneme < 3) {
+                        await new Promise(r => setTimeout(r, 2000 * deneme));
+                        continue;
+                    }
+                    console.error('Bildirim işi yapılamadı (' + is.t + '): ' + e.message);
+                    if (is.cihaz) ws.send(JSON.stringify({ hata_zil: is.cihaz, z: is.z }));
                 }
             }
         });
