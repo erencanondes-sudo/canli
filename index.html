@@ -7985,6 +7985,9 @@ function rebuildMatches() {
             const match = rowToMatch(day, no, text, matchEvents(day, no));
             const detail = matchDetails.get(match.id);
             if (detail) Object.assign(match, detail);
+            /* Hızlı kaynak: canlı maçlar, bir de API'den önce başladığını bildirdiği maçlar */
+            if (match.status === 'live' || (match.status === 'upcoming' && fastStates.has(match.id)))
+                applyFast(match);
             /* Özet okunmayan günlerde olaylar maç dokümanından */
             if (!match.events && detail && detail.olaylar && match.status !== 'upcoming')
                 match.events = rowEvents(detail.olaylar);
@@ -7992,8 +7995,6 @@ function rebuildMatches() {
                 match.events = [];
             /* 04:00–07:00: önceki günün canlı maçları bugünün listesinde de */
             match.alsoToday = morning && day === yesterday && match.status === 'live';
-            if (match.status === 'live')
-                applyFast(match);
             /* Uzun aradan sonra canlı maçın durumu eski olabilir: gün odası güncellenene kadar dakika yerine çember */
             match.minuteWait = longAway && match.status === 'live' &&
                 days.has(day) && !days.get(day).fresh;
