@@ -8221,9 +8221,23 @@ function deviceId() {
 }
 
 /* Gönderilecek kayıt ve karşılaştırma anahtarı (token bilinmiyorsa null) */
+/* Bitmiş maç: artık bildirimi gelmez, zil kaydında yer almaz (kaldırılması da kayıt göndermez) */
+function zilBitti(id) {
+    const match = MATCH_BY_ID.get(id);
+    return !!match && match.status === 'done';
+}
+
+/* Son gönderilen kayıtla aynı mı: o kayıtta olup şimdi bitmiş olan maçlar sayılmaz (maç bitince yeniden gönderilmez) */
+function zilAyni(key) {
+    const last = readJSON(ZIL_SON_KEY, '').split('|');
+    if (last.length > 3)
+        last[3] = last[3].split(',').filter(id => id && !zilBitti(id.replace('k', ''))).join(',');
+    return last.join('|') === key;
+}
+
 function zilKaydi(token) {
     /* Kayıtlı maç: genel bildirimler maç no ile (menüde Genel kapatılmadıysa), korner "k" + maç no ile (menüde Korner seçildiyse) */
-    const list = Array.from(savedIds).filter(id => /^\d+$/.test(id))
+    const list = Array.from(savedIds).filter(id => /^\d+$/.test(id) && !zilBitti(id))
         .flatMap(id => [genelOff.has(id) ? null : id, cornerIds.has(id) ? 'k' + id : null]).filter(Boolean).slice(-100);
     const body = { cihaz: deviceId(), token: token, maclar: list, tur: 'site' };
     if (accountUid && zilGoogle)
@@ -8244,7 +8258,7 @@ async function zilGonder(cikiyor) {
             if (!token)
                 return;
             const { body, key } = zilKaydi(token);
-            if (readJSON(ZIL_SON_KEY, '') !== key)
+            if (!zilAyni(key))
                 navigator.sendBeacon(HESAP_ADRES + '/zil', new Blob([JSON.stringify(body)], { type: 'text/plain' }));
             return;
         }
@@ -8252,7 +8266,7 @@ async function zilGonder(cikiyor) {
         if (accountUid)
             zilGoogle = await idToken().catch(() => zilGoogle);
         const { body, key } = zilKaydi(token);
-        if (readJSON(ZIL_SON_KEY, '') === key && !zilCikis)
+        if (zilAyni(key) && !zilCikis)
             return;
         const response = await fetch(HESAP_ADRES + '/zil', {
             method: 'POST',
