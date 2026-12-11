@@ -2879,8 +2879,8 @@ body.has-layer .ac-kapa svg {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: .5em;
-    margin-top: .6rem;
-    margin-bottom: .6em;
+    margin-top: .3rem;
+    margin-bottom: .35em;
 }
 
 .pitch-team {
@@ -17887,9 +17887,11 @@ function renderMatchOdds(match, box) {
     if (data.ms) block('MAÇ SONUCU', three('ms', ['1', 'X', '2'], data.ms));
     if (data.cs) block('ÇİFTE ŞANS', three('cs', ['1X', '12', 'X2'], data.cs));
     if (data.iy) block('İLK YARI SONUCU', three('iy', ['1', 'X', '2'], data.iy));
-    if (data.iyms) block('İLK YARI / MAÇ SONUCU', three('iyms', IYMS, data.iyms), 3);
     if (data.kg) block('KARŞILIKLI GOL', [['Var', 'kg:var', data.kg[0]], ['Yok', 'kg:yok', data.kg[1]]]);
     overUnder('GOL ALT / ÜST', 'au', data.au);
+    overUnder('KORNER ALT / ÜST', 'kor', data.kor);
+    overUnder('KART ALT / ÜST', 'kart', data.kart);
+    if (data.iyms) block('İLK YARI / MAÇ SONUCU', three('iyms', IYMS, data.iyms), 3);
     overUnder('İLK YARI GOL ALT / ÜST', 'iau', data.iau);
     if (data.tg) block('TOPLAM GOL ARALIĞI', three('tg', ['0-1', '2-3', '4-5', '6+'], data.tg));
     if (data.tc) block('TOPLAM GOL TEK / ÇİFT', [['Tek', 'tc:tek', data.tc[0]], ['Çift', 'tc:cift', data.tc[1]]]);
@@ -17899,8 +17901,6 @@ function renderMatchOdds(match, box) {
             ['1', 'X', '2'].map((label, i) => [label, 'hnd:' + line + ':' + label, data.hnd[line][i]])
         ));
     if (data.skor) block('SKOR', Object.keys(data.skor).sort(byScore).map(s => [s, 'skor:' + s, data.skor[s]]), 3);
-    overUnder('KORNER ALT / ÜST', 'kor', data.kor);
-    overUnder('KART ALT / ÜST', 'kart', data.kart);
     overUnder('OFSAYT ALT / ÜST', 'ofs', data.ofs);
 
     const note = document.createElement('p');
