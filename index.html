@@ -4118,19 +4118,21 @@ body.has-layer .ac-kapa svg {
     padding: .45em .9em .55em;
 }
 
-/* Genel / 1. Yarı / 2. Yarı: başlığın altında, eşit genişlikte (en genişi kadar), ortada */
+/* Genel / 1. Yarı / 2. Yarı / Maç öncesi: eşit genişlikte (en genişi kadar), ortada; dar ekrana sığar */
 .st-modes.stat-halves {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
     width: fit-content;
+    max-width: 100%;
     /* Üst pay Puan'daki düğmelerle aynı (aynı hizada) */
     margin: .6rem auto .3rem;
 }
 
 .st-modes.stat-halves button {
-    padding-left: 1rem;
-    padding-right: 1rem;
+    padding-left: .5rem;
+    padding-right: .5rem;
+    white-space: nowrap;
 }
 
 /* Ad her zaman satırın tam ortasında: iki yandaki sütun eşit genişlikte */
@@ -4453,7 +4455,7 @@ body.has-layer .ac-kapa svg {
 .odds-block {
     display: grid;
     grid-template-columns: minmax(0, 36%) 1fr;
-    margin-bottom: .75em;
+    margin-bottom: .5em;
     border-radius: 1rem;
     overflow: hidden;
     background: white;
@@ -16995,7 +16997,7 @@ function renderStats(match) {
         return;
     }
 
-    /* Maç istatistikleri kartta; maç öncesi bölümü (maç öncesindeki gibi) kartın altında */
+    /* Maç istatistikleri kartta; maç öncesi bölümü "Maç öncesi" düğmesinde (kartın altında) */
     const box = document.createElement('div');
     box.className = 'stat-card';
     page.appendChild(box);
@@ -17014,13 +17016,15 @@ function renderStats(match) {
     const half = statsHalf === 1 && firstHalf ? 1 : statsHalf === 2 && secondHalf ? 2 : 0;
     const source = [match.stats, firstHalf, secondHalf][half];
 
+    /* Maç öncesi: maç öncesi bölümü (istatistik satırları yerine) */
+    const pre = statsHalf === 3;
     const modes = document.createElement('div');
     modes.className = 'st-modes stat-halves';
-    [['Genel', true], ['1. Yarı', !!firstHalf], ['2. Yarı', !!secondHalf]].forEach(([label, ready], i) => {
+    [['Genel', true], ['1. Yarı', !!firstHalf], ['2. Yarı', !!secondHalf], ['Maç öncesi', true]].forEach(([label, ready], i) => {
         const button = document.createElement('button');
         button.textContent = label;
         button.disabled = !ready;
-        button.classList.toggle('active', half === i);
+        button.classList.toggle('active', pre ? i === 3 : half === i);
         button.addEventListener('click', () => {
             statsHalf = i;
             renderStats(match);
@@ -17028,6 +17032,14 @@ function renderStats(match) {
         modes.appendChild(button);
     });
     box.appendChild(modes);
+
+    if (pre) {
+        const section = document.createElement('div');
+        renderPreMatch(match, section);
+        section.querySelectorAll('.empty-hero, .tab-empty').forEach(el => el.remove());
+        page.append(...section.childNodes);
+        return;
+    }
 
     /* Sıra: sunucu/VERITABANI.md → "İstatistik sırası" */
     const [h, a] = source.map(list => list.map(value => value || 0));
@@ -17092,12 +17104,6 @@ function renderStats(match) {
         note.textContent = 'Son güncelleme: ' + formatTime(match.updated);
         box.appendChild(note);
     }
-
-    /* Altta maç öncesi bölümü; boş / yükleniyor uyarıları burada gösterilmez */
-    const pre = document.createElement('div');
-    renderPreMatch(match, pre);
-    pre.querySelectorAll('.empty-hero, .tab-empty').forEach(el => el.remove());
-    page.append(...pre.childNodes);
 }
 
 /* KADRO: sunucu/VERITABANI.md → "Kadro" */
