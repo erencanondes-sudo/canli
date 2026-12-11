@@ -4097,11 +4097,10 @@ body.has-layer .ac-kapa svg {
     color: #6b7190;
 }
 
-/* Altta çizgi yok */
+/* Yanlarda ve altta çizgi yok: zemin iki yandaki lacivert şeride kadar (Özet ve Kadro gibi tam genişlik) */
 .stat-card {
     overflow: hidden;
-    border: 1px solid #1f3c6e;
-    border-bottom: 0;
+    border-top: 1px solid #1f3c6e;
     background: #fafafb;
 }
 
@@ -4160,7 +4159,7 @@ body.has-layer .ac-kapa svg {
 /* Tek çubuk: iki renk bitişik, uçları yuvarlak */
 .stat-bars {
     display: flex;
-    height: .4375rem;
+    height: .5rem;
     border-radius: 999px;
     overflow: hidden;
 }
@@ -4523,7 +4522,7 @@ body.has-layer .ac-kapa svg {
     display: flex;
     align-items: center;
     gap: .4em;
-    margin: 0;
+    margin: 0 0 .8rem;
     padding: .55em .9em;
     font-size: .6875rem;
     color: #6b7385;
