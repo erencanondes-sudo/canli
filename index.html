@@ -2914,9 +2914,9 @@ body.has-layer .ac-kapa svg {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: .75rem;
+    font-size: .6875rem;
     font-weight: 600;
-    color: #8a8f9c;
+    color: #1d2340;
 }
 
 .pitch-team b {
@@ -2924,16 +2924,16 @@ body.has-layer .ac-kapa svg {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 1rem;
+    font-size: .875rem;
     font-weight: 800;
     color: #1d2340;
 }
 
 .pitch-team small {
     flex: none;
-    font-size: .875rem;
+    font-size: .75rem;
     font-weight: 700;
-    color: #8a8f9c;
+    color: #1d2340;
 }
 
 /* Saha yatay: ev sahibi sol yarıda, deplasman sağ yarıda */
@@ -17013,11 +17013,6 @@ function renderStats(match) {
             ? null : Math.round((value - halves[0][side][i]) * 100) / 100))));
     const half = statsHalf === 1 && firstHalf ? 1 : statsHalf === 2 && secondHalf ? 2 : 0;
     const source = [match.stats, firstHalf, secondHalf][half];
-
-    const head = document.createElement('div');
-    head.className = 'stat-head';
-    head.textContent = 'MAÇ İSTATİSTİKLERİ';
-    box.appendChild(head);
 
     const modes = document.createElement('div');
     modes.className = 'st-modes stat-halves';
