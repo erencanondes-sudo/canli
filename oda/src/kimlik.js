@@ -23,7 +23,10 @@ async function anahtar(kid) {
     return anahtarlar[kid] || null;
 }
 
-/* Kimlik geçerliyse { uid, google: Google ile giriş mi } döner, değilse null */
+/*
+ * Kimlik geçerliyse { uid, google: Google ile giriş mi, g: Google hesabının kimliği } döner, değilse null.
+ * g hesap silinip yeniden açılsa da değişmez (uid değişir): yorum sınırları ve rumuz bekleme süresi buna bağlı. Google kimliği yoksa "u:" + uid.
+ */
 export async function dogrula(token, env) {
     try {
         const [bas, govde, imza] = String(token || '').split('.');
@@ -44,7 +47,8 @@ export async function dogrula(token, env) {
         if (!k || !(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', k, metinden(imza), new TextEncoder().encode(bas + '.' + govde))))
             return null;
 
-        return { uid: veri.sub, google: !!veri.firebase && veri.firebase.sign_in_provider === 'google.com' };
+        const kimlikler = (veri.firebase && veri.firebase.identities && veri.firebase.identities['google.com']) || [];
+        return { uid: veri.sub, google: !!veri.firebase && veri.firebase.sign_in_provider === 'google.com', g: kimlikler[0] ? String(kimlikler[0]) : 'u:' + veri.sub };
     } catch (e) {
         return null;
     }

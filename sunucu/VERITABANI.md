@@ -416,7 +416,7 @@ Maç sayfasındaki Yorumlar. Okuma herkese açık; yazmak, oy ve şikayet için 
 
 | Ne | Ayrıntı |
 |---|---|
-| Yorum | `{ id, u: yazanın kimliği, r: rumuz, t: metin (≤ 100 karakter), z: zaman (ms), y?: yanıtlanan yorum, b: beğeni, d: beğenmeme }`. Değiştirilemez, yazan silebilir. Yalnızca sunucunun "açık" bildirdiği maçlara yazılır (sunucu gördüğü her maçı bildirir). Şimdilik hiç silinmez |
+| Yorum | `{ id (oda verir: yazılma anı − 1 Ocak 2026, ms; hep artar, hiç tekrar etmez), u: yazanın kimliği, r: rumuz, t: metin (≤ 100 karakter), z: zaman (ms), y?: yanıtlanan yorum, b: beğeni, d: beğenmeme }`. Değiştirilemez, yazan silebilir. Yalnızca sunucunun "açık" bildirdiği maçlara yazılır (sunucu gördüğü her maçı bildirir). Şimdilik hiç silinmez |
 | Oy | Yorum ve kişi başına `{ v: 1 beğeni, -1 beğenmeme, 0 geri alındı, n: kaç kez değişti }`. İlk oy n = 0, en fazla 2 değişiklik. Kendi yorumuna oy verilemez; sayılar oda tarafından tutulur |
 | Okuma | Canlı ve başlamamış maçta maç sayfası açılınca odaya bağlanılır (içerik). Kesinleşmiş olabilecek maçta (bitmiş, başlamasının üzerinden 5 saat geçmiş) içerik önce R2'den okunur, odaya yalnızca Yorumlar sekmesi açılınca bağlanılır (R2'de dosya yoksa hemen). Yorumlar sekmesi açılınca (ve oda yeniden bağlanınca) son 20 yorum istenir, "Daha fazla göster" ile her seferinde 20 daha (en fazla 200). Ondan sonra yeni yorum, silinen yorum ve oy sayıları anında gelir (yorumları istememiş bağlantılara gitmez) |
 | Mesajların biçimi | `oda/src/index.js` → MAÇ ODASI açıklaması (`c`, `x`, `b`, `r` mesajları; `daha`, `yaz`, `sil`, `oy`, `sikayet` istekleri) |
@@ -427,17 +427,17 @@ Maç sayfasındaki Yorumlar. Okuma herkese açık; yazmak, oy ve şikayet için 
 |---|---|
 | `kisi` | `uid, r: rumuz, k: kuralların kabul anı, b: 1 = yanıt bildirimleri kapalı` |
 | `rumuz` | Küçük harfle rumuz → sahibi (benzersizlik). 3–15 karakter: harf (Türkçe dahil), rakam, alt çizgi |
-| `rumuz_zaman` | Son rumuz değişikliği; haftada bir. Hesap silinse de kalır |
-| `sayac` | `g: gün no, n: o gün yazılan yorum`. Gün no = (zaman + 3 saat) / 1 gün. En fazla 20. Hesap silinse de kalır |
+| `rumuz_zaman` | Son rumuz değişikliği; haftada bir. Google hesabının kimliğine bağlı: hesap silinip yeniden açılsa da sürer (eski kayıtlarda uid) |
 | `engel` | Kişinin engelledikleri. Engellenenin yorumları telefonda gizlenir, ondan yanıt bildirimi gelmez. Girişte okunur, telefondaki listeyle birleşir |
 | `sessiz` | Kişinin, yanıtlarından bildirim almadığı kendi yorumları |
 | `sikayet` | Şikayetler (her kişi bir yorumu bir kez); `mac, mesaj, uid, z`. Şimdilik yalnızca Cloudflare panelinden (D1 → canli → Console) bakılır |
-| `mesajlarim` | Kişinin yorumları (hesap silinince bulmak için) |
+| `yorumlar` | Kişinin yorumları `g: Google kimliği, z: yazılma anı, mac, uid, mesaj, s: 1 = silindi` (dizinsiz tablo; yorum başına 1 satır). Günde en fazla 20 ve 30 saniyede 1 yorum buradan sayılır (Türkiye saatiyle gün; silinenler de sayılır). Hesap silinince bulmak için de. Eski kayıtlar `g = "u:" + uid` |
 | `bildirim_son` | Son yanıt bildirimi (aynı kişiden aynı kişiye 10 dakikada bir) |
 
 - Küfür ve bağlantı filtresi: depodaki `kufur.json` (kök, tam kelime, bağlantı, izinli kelimeler); oda yorumu ve rumuzu yayınlamadan önce kontrol eder (`oda/src/filtre.js`), uygunsuzsa hiç yazılmaz.
 - Yanıt bildirimi: yeni yorumda `@rumuz` (en fazla 2) geçerse oda bildirim odasına ekler; oda o kişinin zil kaydı olan cihazlarının anahtarlarını bulur, sunucu (`/oda/bildirim`'e bağlı) onlara gönderir (bağlantı `#mac={no}&yorum` Yorumlar'ı açar). Gitmez: kendine, yanıt bildirimlerini kapatana, göndereni engelleyene ya da göndericinin engellediğine, yanıtlanan yorumu için bildirimi kapatana, aynı gönderenden 10 dakika içinde ikinci kez. Kuyrukta 10 dakikadan eski iş gönderilmez. İzin ilk mesajdan sonra bir kez sorulur.
-- Hesap silinince: yorumlar, `mesajlarim`, `kisi`, `engel`, `sessiz`, rumuz ve giriş kaydı silinir; oylar, `sayac`, `rumuz_zaman` ve şikayetler kalır.
+- Yorum başına yazma: oda 1 satır (yorum), D1 1 satır (`yorumlar`). Silme: oda 1, D1 1 (silindi işareti).
+- Hesap silinince: yorumlar, `kisi`, `engel`, `sessiz`, rumuz ve giriş kaydı silinir; `yorumlar`'da eski günlerin kayıtları silinir, bugünküler kişiden ayrılıp kalır (yeniden açılan hesap kalan hakkından devam eder). Oylar, `rumuz_zaman` ve şikayetler kalır.
 - Henüz yok: eski yorumları silme (ör. her maçta son 100), yönetim sayfasında şikayetler.
 
 ---

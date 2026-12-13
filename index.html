@@ -14398,6 +14398,7 @@ const CM_ERRORS = {
     bicim: 'Mesaj 1–100 karakter olmalı.',
     uygunsuz: 'Mesajın uygunsuz bir ifade ya da bağlantı içeriyor.',
     gunluk: 'Bugün en fazla 20 mesaj yazabilirsin.',
+    hizli: 'İki mesaj arasında 30 saniye beklemelisin.',
     oy_sinir: 'Bir mesajdaki oyunu en fazla 2 kez değiştirebilirsin.',
     yok: 'Bu mesaj silinmiş.'
 };
@@ -14997,7 +14998,8 @@ async function sendComment() {
             return;
         }
         if (!answer.ok)
-            return cmNote(CM_ERRORS[answer.hata] || 'Mesaj gönderilemedi.');
+            return cmNote(answer.hata === 'hizli' && answer.kalan ? answer.kalan + ' saniye sonra yazabilirsin.'
+                : CM_ERRORS[answer.hata] || 'Mesaj gönderilemedi.');
 
         cmInput.value = '';
         cm.replyTo = null;

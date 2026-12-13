@@ -57,7 +57,11 @@ const KOPYA_EN = 9;              /* en fazla bu kadar kopya (sonuncusu dolsa da 
 const KOPYA_BOS = 10 * 60000;    /* kopya bu kadar süre bağlantısız kalınca kapanır */
 const IZLE_EN = 3;               /* bir bağlantı aynı anda en fazla bu kadar maçın içeriğini dinler */
 const YORUM_SAYFA = 20;          /* bir istekte en fazla bu kadar eski yorum */
-const YORUM_GUNLUK = 20;         /* kişi başına günde en fazla yorum */
+const YORUM_GUNLUK = 20;         /* kişi başına (Google hesabı) günde en fazla yorum */
+const YORUM_ARA = 30000;         /* kişi başına iki yorum arası en az (ms) */
+const YORUM_NO_BAS = 1767225600000; /* yorum no = yazılma anı − 1 Ocak 2026 (ms; hep artar, hiç tekrar etmez) */
+/* Türkiye saatiyle bugünün başlangıcı (ms) */
+const gunBasi = () => Math.floor((Date.now() + 3 * 3600000) / 86400000) * 86400000 - 3 * 3600000;
 const BILDIRIM_ESKI = 10 * 60000;   /* bildirim kuyruğunda bu kadar eski iş gönderilmez; aynı kişiden aynı kişiye 10 dakikada bir */
 
 /* Hesap işlemlerine Android uygulamasından (https://localhost) da izin; site aynı adresten gelir */
@@ -973,8 +977,18 @@ export class MacOdasi extends Oda {
 
     tablolar() {
         super.tablolar();
-        this.sql.exec('CREATE TABLE IF NOT EXISTS yorum (id INTEGER PRIMARY KEY AUTOINCREMENT, u TEXT NOT NULL, r TEXT NOT NULL, ' +
-            't TEXT NOT NULL, z INTEGER NOT NULL, y INTEGER, b INTEGER NOT NULL DEFAULT 0, d INTEGER NOT NULL DEFAULT 0)');
+        /* Yorum no oda tarafından verilir (AUTOINCREMENT her yorumda ayrı sayaç tablosu da yazar): eski tablo bir kez taşınır */
+        const YORUM = '(id INTEGER PRIMARY KEY, u TEXT NOT NULL, r TEXT NOT NULL, ' +
+            't TEXT NOT NULL, z INTEGER NOT NULL, y INTEGER, b INTEGER NOT NULL DEFAULT 0, d INTEGER NOT NULL DEFAULT 0)';
+        const eski = this.sql.exec("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'yorum'").toArray()[0];
+        if (eski && /AUTOINCREMENT/i.test(eski.sql)) {
+            this.sql.exec('CREATE TABLE yorum_yeni ' + YORUM);
+            this.sql.exec('INSERT INTO yorum_yeni SELECT id, u, r, t, z, y, b, d FROM yorum');
+            this.sql.exec('DROP TABLE yorum');
+            this.sql.exec('ALTER TABLE yorum_yeni RENAME TO yorum');
+        }
+        this.sql.exec('CREATE TABLE IF NOT EXISTS yorum ' + YORUM);
+        this.sonYorum = this.sql.exec('SELECT MAX(id) AS id FROM yorum').one().id || 0;
         this.sql.exec('CREATE TABLE IF NOT EXISTS oy (id INTEGER NOT NULL, u TEXT NOT NULL, v INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (id, u))');
         /* Eski maç içeriği (artık gün odasında) */
         this.sql.exec('DROP TABLE IF EXISTS sekme');
@@ -1031,16 +1045,17 @@ export class MacOdasi extends Oda {
             const kim = await dogrula(m.token, this.env);
             if (!kim || !kim.google)
                 return cevap({ hata: 'giris' });
-            cevap(await this.islem(kim.uid, m));
+            cevap(await this.islem(kim, m));
         } catch (e) {
             cevap({ hata: 'sunucu' });
         }
     }
 
-    async islem(uid, m) {
+    async islem(kim, m) {
+        const { uid, g } = kim;
         const mac = this.bilgi('no');
         const id = Number(m.id);
-        const yorum = m.a === 'yaz' ? null : this.sql.exec('SELECT u FROM yorum WHERE id = ?', id).toArray()[0];
+        const yorum = m.a === 'yaz' ? null : this.sql.exec('SELECT u, z FROM yorum WHERE id = ?', id).toArray()[0];
         const db = await d1(this.env);
 
         if (m.a === 'yaz') {
@@ -1055,24 +1070,23 @@ export class MacOdasi extends Oda {
             if (!kisi || !kisi.r)
                 return { hata: 'rumuz' };
 
-            /* Gün no: Türkiye saatine göre (zaman + 3 saat) / 1 gün */
-            const gun = Math.floor((Date.now() + 3 * 3600000) / 86400000);
-            const sayac = await db.prepare('SELECT g, n FROM sayac WHERE uid = ?').bind(uid).first();
-            const n = sayac && sayac.g === gun ? sayac.n + 1 : 1;
-            if (n > YORUM_GUNLUK)
+            /* Bugünkü yorum sayısı ve son yorum (Google hesabına göre; silinenler de sayılır): günde 20, 30 saniyede 1 */
+            const bugun = await db.prepare('SELECT COUNT(*) AS n, MAX(z) AS son FROM yorumlar WHERE g = ? AND z >= ?').bind(g, gunBasi()).first();
+            if (bugun && bugun.n >= YORUM_GUNLUK)
                 return { hata: 'gunluk' };
+            if (bugun && bugun.son && Date.now() - bugun.son < YORUM_ARA)
+                return { hata: 'hizli', kalan: Math.ceil((YORUM_ARA - (Date.now() - bugun.son)) / 1000) };
 
             const y = Number.isInteger(m.y) && this.sql.exec('SELECT 1 FROM yorum WHERE id = ?', m.y).toArray().length ? m.y : null;
             const yeni = { u: uid, r: kisi.r, t, z: Date.now() };
-            yeni.id = this.sql.exec('INSERT INTO yorum (u, r, t, z, y) VALUES (?, ?, ?, ?, ?) RETURNING id', uid, kisi.r, t, yeni.z, y).one().id;
+            yeni.id = this.sonYorum = Math.max(yeni.z - YORUM_NO_BAS, this.sonYorum + 1);
+            this.sql.exec('INSERT INTO yorum (id, u, r, t, z, y) VALUES (?, ?, ?, ?, ?, ?)', yeni.id, uid, kisi.r, t, yeni.z, y);
             if (y)
                 yeni.y = y;
             yeni.b = 0;
             yeni.d = 0;
-            await db.batch([
-                db.prepare('INSERT OR REPLACE INTO sayac (uid, g, n) VALUES (?, ?, ?)').bind(uid, gun, n),
-                db.prepare('INSERT OR IGNORE INTO mesajlarim (uid, mac, mesaj) VALUES (?, ?, ?)').bind(uid, mac, String(yeni.id))
-            ]);
+            await db.prepare('INSERT OR IGNORE INTO yorumlar (g, z, mac, uid, mesaj) VALUES (?, ?, ?, ?, ?)')
+                .bind(g, yeni.z, mac, uid, String(yeni.id)).run();
             this.yorumculara({ t: 'c', c: yeni });
             this.ctx.waitUntil(this.yanitBildir(yeni, mac, db).catch(() => {}));
             return { ok: true, id: yeni.id };
@@ -1085,6 +1099,8 @@ export class MacOdasi extends Oda {
             if (yorum.u !== uid)
                 return { hata: 'yetki' };
             await this.yorumSil([id], uid);
+            /* Kişinin kaydında silindi olarak kalır (günlük sayıdan düşmez) */
+            await db.prepare('UPDATE yorumlar SET s = 1 WHERE g = ? AND z = ? AND mac = ?').bind(g, yorum.z, mac).run();
             return { ok: true };
         }
 
@@ -1114,15 +1130,12 @@ export class MacOdasi extends Oda {
         return { hata: 'bicim' };
     }
 
-    /* Kişinin yorumları silinir (kendi isteğiyle ya da hesabı silinince) */
+    /* Kişinin yorumları odadan silinir (kendi isteğiyle ya da hesabı silinince; D1'deki kaydı çağıran düzenler) */
     async yorumSil(idler, uid) {
-        const mac = this.bilgi('no');
-        const db = await d1(this.env);
         for (const id of idler) {
             if (!this.sql.exec('DELETE FROM yorum WHERE id = ? AND u = ? RETURNING id', id, uid).toArray().length)
                 continue;
             this.sql.exec('DELETE FROM oy WHERE id = ?', id);
-            await db.prepare('DELETE FROM mesajlarim WHERE uid = ? AND mac = ? AND mesaj = ?').bind(uid, mac, String(id)).run();
             this.yorumculara({ t: 'x', id });
         }
     }
