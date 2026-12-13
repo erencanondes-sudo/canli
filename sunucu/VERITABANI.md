@@ -284,6 +284,8 @@ Kırmızı kart sayısı maçın olaylarından (kırmızı ve ikinci sarıdan k�
 | PST, CANC, ABD | Ertelendi, iptal, yarıda kaldı |
 | AWD, WO | Hükmen |
 
+**Tarihi değişen maç:** Günün fikstürü yenilenirken (bugün 30 dk'da bir) o tarihte olup artık gelmeyen başlamamış maçlar numarasıyla API'den sorulur (20 maça 1 istek). Tarihi değiştiyse maç eski gününde `PST` (API iptal / yarıda / hükmen dediyse o) olarak kalır, yeni tarihinde normal listelenir. Eski gündeki satır sunucunun belleğinde (`ertelenen`, 10 gün); sunucu yeniden açılınca kalkar.
+
 ## Özet (gün odası `o`, R2 `ozet/{gün}.json`)
 
 `{ "maç no": [olaylar], … }` (R2 dosyasında `m` alanında). Yalnızca oynanan ve biten maçlar. Olayı olmayan maçta `[]`.

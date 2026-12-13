@@ -362,9 +362,11 @@ async function kapsamCek() {
 async function fiksturCek(gun) {
     const liste = await api.istek('/fixtures?date=' + gun + SAAT);
     let sayi = 0;
+    const gelen = new Set();
     for (const f of liste) {
         if (!LIG_SIRA.has(f.league.id)) continue;
         const k = kaydet(f);
+        gelen.add(f.fixture.id);
         sayi++;
 
         /* Sunucu yeniden açıldıysa: eski maçların düzeltmesi yapılmış sayılır */
@@ -373,6 +375,41 @@ async function fiksturCek(gun) {
         }
     }
     console.log('Fikstür ' + gun + ': ' + sayi + ' maç');
+
+    /* Bu tarihte olup artık gelmeyen başlamamış maç: tarihi değişmiş (ertelenmiş) olabilir, numarasıyla sorulur */
+    const gelmeyen = [...maclar].filter(([no, k]) => !gelen.has(no) && !ertelenen.has(no) &&
+        takvimGunu(k.f.fixture.timestamp) === gun && (durumu(k) === 'NS' || durumu(k) === 'TBD')).map(([no]) => no);
+    if (gelmeyen.length) await tasinanCek(gelmeyen);
+}
+
+/*
+ * ERTELENEN MAÇ: tarihi değişen maç eski gününde "ertelendi" (API iptal / yarıda / hükmen dediyse o) olarak kalır,
+ * yeni tarihinde normal listelenir. ertelenen: maç no → { gun, gun2, f (eski tarihli, durumu değiştirilmiş) }.
+ * Bellekte tutulur (sunucu yeniden açılınca eski gündeki satır kalkar); ERTELENEN_SAKLA günden eskisi silinir.
+ */
+const ertelenen = new Map();
+const ERTELENEN_SAKLA = 10;
+
+async function tasinanCek(nolar) {
+    for (let i = 0; i < nolar.length; i += 20) {
+        const liste = await api.istek('/fixtures?ids=' + nolar.slice(i, i + 20).join('-') + SAAT);
+        for (const f of liste) {
+            const no = f.fixture.id;
+            const k = maclar.get(no);
+            if (!k) continue;
+            const eski = k.f;
+            const durum = f.fixture.status.short;
+            if (takvimGunu(f.fixture.timestamp) !== takvimGunu(eski.fixture.timestamp)) {
+                const yeniDurum = OYNANMAYACAK.has(durum) ? durum : 'PST';
+                ertelenen.set(no, { gun: k.gun, gun2: k.gun2,
+                    f: { ...eski, fixture: { ...eski.fixture, status: { ...eski.fixture.status, short: yeniDurum } } } });
+                console.log('Ertelendi: ' + no + ' ' + eski.teams.home.name + ' - ' + eski.teams.away.name + ' → ' + takvimGunu(f.fixture.timestamp));
+            }
+            kaydet(f);
+        }
+    }
+    const sinir = gunAdi(Date.now() - ERTELENEN_SAKLA * 864e5);
+    for (const [no, e] of ertelenen) if (e.gun < sinir) ertelenen.delete(no);
 }
 
 /* Canlı maç var mı, ya da birazdan başlayacak maç var mı? */
@@ -679,6 +716,12 @@ function gunYaz(gun) {
             ? B.satir(hizli ? { ...k.f, goals: { home: Number(hizli[1]), away: Number(hizli[2]) } } : k.f, ertesi,
                 hizliDevre || devre, hizliKirmizi ? [Number(hizliKirmizi[1]), Number(hizliKirmizi[2])] : kirmizi, ist)
             : satir;
+    }
+
+    /* Bu günden başka tarihe alınan maçlar: eski gününde ertelendi olarak */
+    for (const [no, e] of ertelenen) {
+        if ((e.gun !== gun && e.gun2 !== gun) || satirlar[no]) continue;
+        satirlar[no] = duz[no] = B.satir(e.f, e.gun === gun && takvimGunu(e.f.fixture.timestamp) !== gun, null, null, null);
     }
 
     const surumler = {};
