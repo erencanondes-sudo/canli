@@ -17618,7 +17618,7 @@ function renderPitch(match, box, events) {
             const n = perRow.get(r);
             /* Satır: kaleci kalenin önünde, en gerideki satır ceza sahası çizgisinde, en öndeki orta çizginin yakınında */
             const depth = r === 1 ? 4.2 : PITCH_BOX + (rows > 2 ? (r - 2) / (rows - 2) : 0) * (44 - PITCH_BOX);
-            /* Sıra 1 takımın sağıdır: soldaki (sağa oynayan) takımda ekranın altı, sağdakinde üstü */
+            /* Sıra 1 takımın soludur (API-Football): soldaki (sağa oynayan) takımda ekranın üstü, sağdakinde altı */
             const across = c / (n + 1) * 100;
 
             const color = r === 1 ? colors[side].keeper : colors[side].field;
@@ -17626,7 +17626,7 @@ function renderPitch(match, box, events) {
             el.dataset.side = side;
             el.dataset.name = name;
             el.style.left = (side === 0 ? depth : 100 - depth) + '%';
-            el.style.top = (side === 0 ? 100 - across : across) + '%';
+            el.style.top = (side === 0 ? across : 100 - across) + '%';
             pitch.appendChild(el);
         });
     });
