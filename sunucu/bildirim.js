@@ -288,11 +288,11 @@ function hizliKornerAl(degerler, gonder) {
         hizliKornerKayit.set(no, korner);
         const d = durumlar.get(no);
         if (!once || !gonder || !d || !CANLI.has(d.durum)) continue;
-        const skor = bildirilen.get(no) || d.skor;
-        const sonuc = d.takim[0] + ' ' + skor[0] + ' - ' + skor[1] + ' ' + d.takim[1];
+        /* Alt satır: dakika ve takımların korner sayıları (skor yok) */
+        const metin = d.dakika + d.takim[0] + ' ' + korner[0] + ' - ' + korner[1] + ' ' + d.takim[1];
         [0, 1].forEach(t => {
             if (korner[t] > once[t])
-                gonderMesaj(no, '🚩 Korner: ' + d.takim[t], d.dakika + 'Korner ' + korner[0] + '-' + korner[1] + ' · ' + sonuc, 'k' + no);
+                gonderMesaj(no, '🚩 Korner: ' + d.takim[t], metin, 'k' + no);
         });
     }
     return new Set();
