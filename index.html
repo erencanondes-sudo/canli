@@ -1930,25 +1930,6 @@ html:not(.dokunus-yok) .st-tie:has(.st-team:active) {
     display: flex;
 }
 
-/* Bildirimleri aç: işaret kutusu menü satırı gibi */
-#menuBildirim {
-    display: flex;
-    align-items: center;
-    gap: .6rem;
-    padding: .875rem 1rem;
-    font-size: .9375rem;
-    color: #222;
-    border-bottom: 1px solid #eee;
-    cursor: pointer;
-}
-
-#menuBildirim input {
-    width: 1.1rem;
-    height: 1.1rem;
-    margin: 0;
-    accent-color: #1d2340;
-}
-
 #homeMenu button {
     flex: none;
     background: none;
@@ -6808,7 +6789,6 @@ body:has(#oddsSheet.open) #homeBanner::before {
 <!-- ANA SAYFA -->
 <div id="homePage">
     <nav id="homeMenu">
-        <label id="menuBildirim"><input type="checkbox"> Bildirimleri aç</label>
         <button id="menuLogin">Giriş yap</button>
         <button id="menuProfile" hidden></button>
         <button id="menuNotify" hidden></button>
@@ -8135,7 +8115,6 @@ let zilTimer = null;
 let izinSoruluyor = false;
 
 const ZIL_SON_KEY = 'canliSkorZil2';   /* son gönderilen kayıt (karşılaştırmak için) */
-const BILDIRIM_KAPALI_KEY = 'canliSkorBildirimKapali'; /* menüde bildirimler kapatıldı */
 const ZIL_SIRA_KEY = 'canliSkorZilSira'; /* kayıt numarası: her gönderimde artar (oda ters sırada gelen eski kaydı yok sayar) */
 
 function zilSira() {
@@ -8262,8 +8241,7 @@ function zilAyni(key) {
 
 function zilKaydi(token) {
     /* Kayıtlı maç: genel bildirimler maç no ile (menüde Genel kapatılmadıysa), korner "k" + maç no ile (menüde Korner seçildiyse) */
-    /* Menüde bildirimler kapatıldıysa bu cihazın listesi boş */
-    const list = readJSON(BILDIRIM_KAPALI_KEY, false) ? [] : Array.from(savedIds).filter(id => /^\d+$/.test(id) && !zilBitti(id))
+    const list = Array.from(savedIds).filter(id => /^\d+$/.test(id) && !zilBitti(id))
         .flatMap(id => [genelOff.has(id) ? null : id, cornerIds.has(id) ? 'k' + id : null]).filter(Boolean).slice(-100);
     const body = { cihaz: deviceId(), token: token, maclar: list, tur: 'site' };
     if (accountUid && zilGoogle)
@@ -15606,47 +15584,8 @@ menuBtn.addEventListener('click', event => {
     const box = menuBtn.getBoundingClientRect();
     homeMenu.style.top = (box.bottom + 2) + 'px';
 
-    bildirimKutusu();
     homeMenu.classList.add('open');
     layerOpened('homeMenu');
-});
-
-/*
- * Menüde "Bildirimleri aç": bu cihazda bildirimler. İşaretlenince izin istenir (iPhone'da izin ancak böyle, kullanıcının
- * dokunuşuyla istenebilir); kaldırılınca bu cihazın zil kaydı boş gönderilir (zil açık maçlar telefonda kayıtlı kalır).
- */
-const menuBildirim = document.querySelector('#menuBildirim input');
-
-function bildirimKutusu() {
-    menuBildirim.checked = bildirimVar() && Notification.permission === 'granted' && !readJSON(BILDIRIM_KAPALI_KEY, false);
-}
-
-menuBildirim.addEventListener('change', () => {
-    if (!menuBildirim.checked) {
-        writeJSON(BILDIRIM_KAPALI_KEY, true);
-        zilYazSonra();
-        return;
-    }
-    if (!bildirimVar()) {
-        menuBildirim.checked = false;
-        askConfirm(/iPhone|iPad/.test(navigator.userAgent)
-            ? 'iPhone\'da bildirim için siteyi Paylaş → Ana Ekrana Ekle ile ana ekrana ekleyip oradan açmalısın.'
-            : 'Bu tarayıcı bildirimleri desteklemiyor.', 'Tamam', () => {}, true);
-        return;
-    }
-    if (Notification.permission === 'denied') {
-        menuBildirim.checked = false;
-        askConfirm('Bildirim izni bu cihazın ayarlarından kapatılmış. Tarayıcının site ayarlarından izin vermelisin.', 'Tamam', () => {}, true);
-        return;
-    }
-    writeJSON(BILDIRIM_KAPALI_KEY, false);
-    Notification.requestPermission().then(izin => {
-        bildirimKutusu();
-        if (izin === 'granted')
-            zilYazSonra();
-    });
-    if (accountUid === null || (!accountUid && !readJSON(ACCOUNT_KEY, null)))
-        askConfirm('Bildirim almak için Google ile giriş yapmalısın.', 'Giriş yap', googleLogin);
 });
 
 document.getElementById('menuClose').addEventListener('click', closeHomeMenu);
