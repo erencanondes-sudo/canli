@@ -17,7 +17,8 @@
  * hizliSil(gün, nolar, alanlar): maçların hızlı kaydını gün odasından siler (hızlı kaynağın yazdığı h, u, d, k; verilmezse hepsi).
  * dinle(gün, mesajGeldi): gün odasına telefon gibi bağlanır (hızlı kaynağı öğrenmek için; anahtarla, ana odaya: kopya sınırına
  *   takılmaz). Her bağlanışta oda her şeyi
- *   baştan gönderir ("l"), sonra değişiklikler ("d"). Kopunca 5 sn sonra yeniden bağlanır. Kapatma fonksiyonu döner.
+ *   baştan gönderir ("l"), sonra değişiklikler ("d"). Kopunca 5 sn sonra yeniden bağlanır; 30 sn'de bir yoklanır ("p" → "o",
+ *   oda uyanmaz), 75 sn cevap yoksa (sessiz kopma) bağlantı yeniden kurulur. Kapatma fonksiyonu döner.
  * acik(no): mesaj odasına "bu maça yorum yazılabilir" bilgisi (bir kez).
  * bildirimDinle(i, zil): bildirim odasına bağlanır. Zil kayıtları ("z", "zs") zil.js'e gider (bağlanınca zil.baglandi; onay yok).
  *   Yanıt bildirimi ("i") sırayla yapılır, { ack: no } ile onaylanır (3 denemede olmazsa onaylanmaz, yeniden bağlanınca yeniden gelir);
@@ -131,31 +132,53 @@ function dinle(gunAdi, mesajGeldi, yol = '/oda/gun/' + gunAdi + '?anahtar=' + en
     let ws = null;
     let kapali = false;
     let bekleme = null;
+    let sonCevap = 0;
 
     const baglan = () => {
         if (!ODA_ADRES) return;
-        ws = new WebSocket(ODA_ADRES.replace(/\/$/, '').replace(/^http/, 'ws') + yol);
-        if (acildi) {
-            const bu = ws;
-            ws.onopen = () => acildi(bu);
-        }
+        const bu = ws = new WebSocket(ODA_ADRES.replace(/\/$/, '').replace(/^http/, 'ws') + yol);
+        sonCevap = Date.now();
+        ws.onopen = () => {
+            sonCevap = Date.now();
+            if (acildi) acildi(bu);
+        };
         ws.onmessage = olay => {
+            sonCevap = Date.now();
+            if (olay.data === 'o') return;
             try {
-                mesajGeldi(JSON.parse(olay.data), ws);
+                mesajGeldi(JSON.parse(olay.data), bu);
             } catch (e) {
                 console.error('Oda mesajı işlenemedi (' + yol + '): ' + e.message);
             }
         };
         ws.onclose = () => {
-            if (!kapali) bekleme = setTimeout(baglan, 5000);
+            if (!kapali && ws === bu) bekleme = setTimeout(baglan, 5000);
         };
         ws.onerror = () => {};
     };
+
+    /* Yoklama: bağlantı sessizce kopabilir (kapanma haberi gelmez); 30 sn'de bir "p" gönderilir (oda uyanmadan "o" der),
+       75 sn cevap gelmezse bağlantı bırakılıp yeniden kurulur */
+    const yoklama = setInterval(() => {
+        if (kapali || !ws) return;
+        if (Date.now() - sonCevap > 75000) {
+            console.error('Oda bağlantısı cevap vermiyor, yeniden bağlanılıyor (' + yol.split('?')[0] + ')');
+            const eski = ws;
+            ws = null;
+            eski.onclose = eski.onmessage = null;
+            try { eski.close(); } catch (e) {}
+            clearTimeout(bekleme);
+            baglan();
+            return;
+        }
+        if (ws.readyState === 1) ws.send('p');
+    }, 30000);
 
     baglan();
     return () => {
         kapali = true;
         clearTimeout(bekleme);
+        clearInterval(yoklama);
         if (ws) ws.close();
     };
 }
