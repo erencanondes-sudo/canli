@@ -7802,6 +7802,13 @@ function varText(detail) {
  * "Goal Disallowed - …" olayı ekler) iptal olarak işaretlenir: aynı taraftaki, VAR dakikasına kadarki
  * son iptal edilmemiş gol (oyuncu adı varsa aynı oyuncunun).
  */
+/* Olaydaki ad kadrodaki teknik direktör mü: ad aynıysa ya da soyadı aynıysa (API bir yerde "A. Postecoglou", bir yerde
+   "Angelos Postecoglou" yazabiliyor) */
+function sameCoach(player, coach) {
+    const last = name => String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().split(/\s+/).pop();
+    return player === coach || last(player) === last(coach);
+}
+
 function rowEvents(list) {
     const at = e => (e[0] || 0) * 100 + (e[1] || 0);
     const goals = list.filter(e => e[3] === 'g' && e[4] !== 'kp');
@@ -7823,9 +7830,11 @@ function rowEvents(list) {
                 side: side === 1 ? 'away' : 'home',
                 type: type === 'v' ? 'var' : type === 'g' ? (detail === 'kp' ? 'miss' : 'goal') : detail === 's' ? 'yellow' : 'red',
                 detail: detail,
-                /* API bazen eksi dakika veriyor (ör. teknik direktöre gösterilen kart -5): artı olarak gösterilir */
-                minute: minute == null ? minute : Math.abs(minute),
-                extra: extra && Math.abs(extra),
+                /* API bazen eksi dakika veriyor (teknik direktör kartlarında -5): gerçek dakika değil, "–" gösterilir
+                   (sıralamada yeri değişmez) */
+                minute: minute,
+                extra: extra,
+                unknown: minute < 0 || extra < 0,
                 player: player,
                 /* Golde asist yapan oyuncu (varsa) */
                 assist: type === 'g' && detail !== 'kp' ? second || null : null,
@@ -16506,7 +16515,7 @@ function renderSummary(match) {
         home.className = 'home';
         const minute = document.createElement('div');
         minute.className = 'minute';
-        minute.textContent = event.minute === null ? '–' : event.minute + (event.extra ? '+' + event.extra : '') + "'";
+        minute.textContent = event.minute === null || event.unknown ? '–' : event.minute + (event.extra ? '+' + event.extra : '') + "'";
         const away = document.createElement('div');
 
         const label = document.createElement('span');
@@ -16597,8 +16606,11 @@ function renderSummary(match) {
             const icon = document.createElement('span');
             icon.className = 'card-icon' + (event.type === 'red' ? ' red' : '');
             line.appendChild(icon);
+            /* Kartı gören o takımın teknik direktörüyse (kadrodaki adla aynı) adın yanında belirtilir */
+            const coach = ((match.lineup || {})[event.side === 'home' ? 0 : 1] || [])[1];
             line.appendChild(document.createTextNode(
-                event.player || (event.type === 'red' ? 'Kırmızı kart' : 'Sarı kart')
+                (event.player || (event.type === 'red' ? 'Kırmızı kart' : 'Sarı kart')) +
+                (event.player && coach && sameCoach(event.player, coach) ? ' (Teknik Direktör)' : '')
             ));
             label.appendChild(line);
         }
