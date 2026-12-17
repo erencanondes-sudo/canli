@@ -7823,8 +7823,9 @@ function rowEvents(list) {
                 side: side === 1 ? 'away' : 'home',
                 type: type === 'v' ? 'var' : type === 'g' ? (detail === 'kp' ? 'miss' : 'goal') : detail === 's' ? 'yellow' : 'red',
                 detail: detail,
-                minute: minute,
-                extra: extra,
+                /* API bazen eksi dakika veriyor (ör. teknik direktöre gösterilen kart -5): artı olarak gösterilir */
+                minute: minute == null ? minute : Math.abs(minute),
+                extra: extra && Math.abs(extra),
                 player: player,
                 /* Golde asist yapan oyuncu (varsa) */
                 assist: type === 'g' && detail !== 'kp' ? second || null : null,
