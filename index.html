@@ -16362,8 +16362,9 @@ function momentumChart(match) {
  * lig; canlı ya da bugün bitmiş), ortada yanıp sönen kırmızı nokta
  */
 function momentumWait(match) {
-    if (matchDetails.has(match.id) || !leagueHasDetail(match.league.id) ||
-        !(match.status === 'live' || (match.status === 'done' && match.day === TODAY)))
+    /* Yer tutucu: başlamış ya da bitmiş (her gün) maçta grafik gelene kadar aynı yükseklikte boşluk (gelince içerik kaymasın) */
+    if (matchDetails.has(match.id) || NO_DETAIL.has(match.id) || !leagueHasDetail(match.league.id) ||
+        !(match.status === 'live' || match.status === 'done'))
         return null;
     const box = document.createElement('div');
     box.className = 'momentum';
