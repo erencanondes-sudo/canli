@@ -145,10 +145,13 @@ function satir(b, icerik, taraf) {
     Object.keys(o).forEach(ad => { o[ad] = kisa(o[ad], 0); });
     s.o = o;
 
-    /* Bizim kadro: [diziliş, [ilk 11: [forma, ad, mevki, yer]], [yedekler: [forma, ad, mevki]]] (kadrosu olan maçta) */
+    /* Bizim kadro: [diziliş, [ilk 11: [forma, ad, mevki, yer]], [yedekler: [forma, ad, mevki]], teknik direktör] (kadrosu olan maçta;
+       teknik direktör yoksa yazılmaz) */
     const kadro = (icerik.kadro || [])[taraf];
-    if (kadro && kadro[2] && kadro[2].length)
+    if (kadro && kadro[2] && kadro[2].length) {
         s.k = [kadro[0] || '', kadro[2].map(p => kisa([p[0], p[1], p[2], p[3]])), (kadro[3] || []).map(p => kisa([p[0], p[1], p[2]]))];
+        if (kadro[1]) s.k.push(kadro[1]);
+    }
 
     ['gl', 'rg', 'kp', 'kr'].forEach(a => { if (!s[a].length) delete s[a]; });
     if (!Object.keys(s.o).length) delete s.o;

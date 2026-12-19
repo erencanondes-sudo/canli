@@ -140,6 +140,7 @@ Depodaki `sezonlar.txt`'de yazan lig sezonlarının bütün maçları ve oynanm�
 - `sezon/takimlar.json`: her takımın bulunduğu sezon dosyaları (sezon listesi her çekildiğinde eklenir; silinmez).
 - Takım ve lig sayfasında üstte sezon menüsü (kaydedilmiş sezonlar, en yenisi seçili). Takım sayfası (maç sayfasındaki takım adına basınca): seçilen sezonda takımın kaydedilmiş bütün turnuvaları, lig adı başlığıyla; sıra: önce lig, sonra Avrupa kupaları (2, 3, 848), sonra kupalar (adında Kupa / Cup / Pokal / Shield geçen).
 - Lig sayfası (ana listede lig başlığına, maç sayfasında lig satırına basınca): seçilen sezonun dosyasından hafta hafta (oklar ve açılır liste); açılışta bugüne en yakın maçın haftası.
+- Takım sayfasında en yeni sezon seçiliyken en üstteki lig başlığında sağa yaslı teknik direktör: ek dosya okunmaz; telefonda zaten olan veriden, takım dosyasının (bu sezon, maç açılınca inmişse) en yeni kadrolu satırı, yoksa açık maç sayfasındaki maçın kadrosu. İkisi de yoksa (ör. puan tablosundan açılınca) gösterilmez.
 - Takım ve lig sayfası, maça basınca açılan maç sayfası üst üste yeni sayfa olarak açılır; mavi top ve geri tuşu yalnızca en üsttekini kapatır. Maç içeriği gün odasından / R2 maç dosyasından gelir.
 
 ## Takım dosyaları
@@ -166,7 +167,7 @@ Dosya: `{ t: takım no, m: { "maç no": satır } }`. Satır takımın gözünden
 | `rg` | Rakibin golleri [dakika, uzatma, tür] (isimsiz) |
 | `kp` | Kaçan penaltılar [dakika, uzatma, taraf (0 biz, 1 rakip), oyuncu (yalnızca bizimkiler)]; penaltı atışları hariç |
 | `kr` | Kırmızı kartlar (ikinci sarıdan dahil) [dakika, uzatma, taraf, oyuncu (yalnızca bizimkiler)] |
-| `k` | Bizim kadro `[diziliş, [ilk 11: [forma, ad, mevki, yer]], [yedekler: [forma, ad, mevki]]]` (kadrosu olan maçta; biçim "Kadro"daki gibi). Muhtemel 11 bundan |
+| `k` | Bizim kadro `[diziliş, [ilk 11: [forma, ad, mevki, yer]], [yedekler: [forma, ad, mevki]], teknik direktör]` (kadrosu olan maçta; biçim "Kadro"daki gibi; teknik direktör yoksa yazılmaz, 19 Aralık 2026'dan önce yazılan satırlarda yok). Muhtemel 11 ve takım sayfasındaki teknik direktör bundan |
 | `o` | Bizim oyuncular `{ ad: [dakika, gol, asist, sarı, kırmızı] }` (oynayanlar ve kart görenler). Dakika maç içeriğindeki oyuncu istatistiğinden; yoksa kadro ve oyuncu değişikliklerinden (ilk 11 çıkana kadar, yedek girdiği dakikadan, kırmızı kartla çıkan o dakikaya kadar; maç 90, uzatmalı 120 sayılır) |
 
 ## Aralarındaki maçlar
@@ -184,7 +185,7 @@ Telefon hesaplar (index.html → predictLineup); sunucu yalnızca eksik oyuncula
 
 - **Eksik oyuncular:** günün maç bilgisi dosyasının (`bilgi/{gün}.json`) 5. alanı `[ev, dep]`, oyuncu `[ad, "e" oynamayacak | "s" şüpheli, neden (API'nin, İngilizce)]`. Bugün ve sonraki günlerin başlamamış maçları, kadro veren ligler. Maç başlayınca da (sunucunun belleğinde varsa) dosyada yalnızca bu alan kalır: `["", "", "", "", eksikler]`; site Kadro'da yedeklerin altında gösterir. Sunucu maç başladıktan sonra yeniden başlarsa o maçın eksikleri yazılmaz. API-Football `/injuries?ids=` (20 maç bir istekte): bugünün maçları `EKSIK_BUGUN`'de (3 saat), diğerleri `EKSIK_DIGER`'de (12 saat) bir; turda en fazla `EKSIK_TUR_ISTEK` istek, API hakkı azaldıysa hiç. Eksik bilgisi her ligde yok.
 - **Tahmin (telefon):** maç açılınca inen iki takım dosyasından (bu sezon; son lig maçı yoksa geçen sezon): takımın son lig maçının (kupa olmayan turnuva: Avrupa kupaları ve adında Kupa / Cup / Pokal / Shield geçenler kupa; millî takımlarda son maç) `k` alanı. Oynamayacak eksikler ve o maçta kırmızı kart görenler çıkarılır; yerine o maçın yedeklerinden aynı mevkide (yoksa kaleci dışında herhangi) bu sezon en çok dakika almış oyuncu, çıkanın sahadaki yerine.
-- **Site (Kadro sekmesi, yalnızca başlamamış maç):** resmi kadro yoksa muhtemel 11 her zamanki kadro görünümüyle, üstünde "tahmini" açıklaması (kupa maçında "rotasyon olabilir"); sahanın altında eksik ve cezalılar (yedekler gibi iki sütun; neden kısa: Kart / Sakatlık / Diğer, şüpheliyse Şüpheli; eksiği olmayan takımda "–"), onun altında yedekler (son lig maçının yedekleri: ilk 11'e girenler ve eksikler hariç). Resmi kadro gelince o gösterilir, eksikler kalır. Maç başlayınca her zamanki kadro.
+- **Site (Kadro sekmesi, yalnızca başlamamış maç):** resmi kadro yoksa muhtemel 11 her zamanki kadro görünümüyle (teknik direktör son lig maçındaki), üstünde "tahmini" açıklaması (kupa maçında "rotasyon olabilir"); sahanın altında eksik ve cezalılar (yedekler gibi iki sütun; neden kısa: Kart / Sakatlık / Diğer, şüpheliyse Şüpheli; eksiği olmayan takımda "–"), onun altında yedekler (son lig maçının yedekleri: ilk 11'e girenler ve eksikler hariç). Resmi kadro gelince o gösterilir, eksikler kalır. Maç başlayınca her zamanki kadro.
 - Adlar kadro ve eksik listesinde aynı biçimde (bicim.js → ad) eşleştirilir; nadiren eşleşmeyen oyuncu tahminde kalabilir.
 
 ## Logolar
