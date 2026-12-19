@@ -1903,6 +1903,29 @@ html:not(.dokunus-yok) .st-tie:has(.st-team:active) {
     padding: 0 .6em;
 }
 
+/* "Canlı" açıkken araç satırının altında: İstatistikleri göster */
+#liveStats {
+    display: flex;
+    align-items: center;
+    gap: .35em;
+    width: max-content;
+    margin: -.25rem 0 .5rem .25rem;
+    font-size: .6875rem;
+    font-weight: 600;
+    color: #1d2340;
+}
+
+#liveStats[hidden] {
+    display: none;
+}
+
+#liveStats input {
+    width: 1em;
+    height: 1em;
+    margin: 0;
+    accent-color: #1d2340;
+}
+
 /* Canlı Skor araç satırı 1px (.0625rem) kısa: düğmeler ve arama */
 #toolRow .tb-live,
 #toolRow .tb-league,
@@ -6959,6 +6982,8 @@ body:has(#oddsSheet.open) #homeBanner::before {
                 </div>
 
                 <div id="toolRow" class="tool-row"></div>
+                <!-- "Canlı" açıkken: işaretliyse maç kartları (istatistikli), değilse ana sayfadaki satırlar -->
+                <label id="liveStats" hidden><input type="checkbox" checked> İstatistikleri göster</label>
             </div>
 
                 <!-- Bağlantı şeridi (Canlı, Ligler satırı ile liste arasında) -->
@@ -10815,6 +10840,11 @@ function renderLive() {
     rowsEnd('live');
 }
 
+/* "Canlı" açıkken İstatistikleri göster: her açılışta işaretli; değişince liste yeniden çizilir */
+const liveStats = document.getElementById('liveStats');
+const liveStatsBox = liveStats.querySelector('input');
+liveStatsBox.addEventListener('change', renderLive);
+
 function renderLiveRows() {
 
     const box = document.getElementById('liveList');
@@ -10838,6 +10868,11 @@ function renderLiveRows() {
     /* Aramada gün satırı soluklaşır; "Canlı" açıkken soluklaşmaz */
     liveTools.classList.toggle('no-day', searching);
     liveToolbar.refresh();
+
+    if (liveOnly && !searching && liveStats.hidden)
+        liveStatsBox.checked = true;
+    liveStats.hidden = !(liveOnly && !searching);
+    const cards = liveOnly && !searching && liveStatsBox.checked;
 
     let any = false;
 
@@ -10879,8 +10914,9 @@ function renderLiveRows() {
         const block = document.createElement('div');
         block.className = 'league-block';
 
-        /* "Canlı" seçiliyken (aramasız) maç kartları: lig başına kutu (zamana göre sıralıysa her maç kendi kutusunda) */
-        if (liveOnly && !searching) {
+        /* "Canlı" seçiliyken (aramasız, İstatistikleri göster işaretliyse) maç kartları: lig başına kutu (zamana göre sıralıysa
+           her maç kendi kutusunda) */
+        if (cards) {
             if (league)
                 box.appendChild(cardBlock('live', league, list));
             else
