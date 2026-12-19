@@ -5977,7 +5977,7 @@ body.has-layer .ac-kapa svg {
 }
 #kpLeagueMenu .kp-menu-done span,
 #kpTypeMenu .kp-menu-done span { padding: .3em 1.4em; border-radius: .6em; background: #e3f5ed; }
-/* Ligler menüsünün en üstünde Temizle ve Tamam yan yana: liste kayarken yerinde kalır */
+/* Ligler menüsünün en üstünde Tamam ve Temizle yan yana: liste kayarken yerinde kalır */
 .tools-league .lm-actions {
     position: sticky;
     top: -.3em;
@@ -5991,8 +5991,8 @@ body.has-layer .ac-kapa svg {
     border-radius: .75rem .75rem 0 0;
     background: white;
 }
-.tools-league .lm-actions button { padding: 0; border: none; background: none; font: inherit; font-size: .875rem; font-weight: 800; color: #0c7a58; }
-.tools-league .lm-actions span { display: block; padding: .3em 1.4em; border-radius: .6em; background: #e3f5ed; }
+.tools-league .lm-actions button { padding: 0; border: none; background: none; font: inherit; font-size: .75rem; font-weight: 800; color: #0c7a58; }
+.tools-league .lm-actions span { display: block; padding: .3em 1em; border-radius: .6em; background: #e3f5ed; }
 .tools-league .lm-actions .lm-clear { color: #5b6070; }
 .tools-league .lm-actions .lm-clear span { background: #eceef3; }
 #kpLeagueMenu p { margin: 0; padding: .65em .9em; font-size: .875rem; font-weight: 600; color: #8a8f9c; }
@@ -10689,7 +10689,7 @@ function buildTools(row, state, options) {
     const menu = document.createElement('div');
     menu.className = 'league-menu tools-league';
 
-    /* Üstte Temizle (bütün işaretleri kaldırır, menü açık kalır) ve Tamam */
+    /* Üstte Tamam ve Temizle (bütün işaretleri kaldırır, menü açık kalır) */
     const actions = document.createElement('div');
     actions.className = 'lm-actions';
     const clear = document.createElement('button');
@@ -10707,7 +10707,7 @@ function buildTools(row, state, options) {
     done.type = 'button';
     done.innerHTML = '<span>Tamam</span>';
     done.addEventListener('click', closeLeagueMenu);
-    actions.append(clear, done);
+    actions.append(done, clear);
     menu.appendChild(actions);
 
     /* Ana sayfanın sırasıyla; millî takım turnuvaları en altta */
