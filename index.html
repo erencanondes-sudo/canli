@@ -10870,10 +10870,15 @@ function renderLive() {
     rowsEnd('live');
 }
 
-/* "Canlı" açıkken İstatistikleri göster: her açılışta işaretli; değişince liste yeniden çizilir */
+/* "Canlı" açıkken İstatistikleri göster: seçim telefonun hafızasında (localStorage 'canliIstatistik': "0" kapalı; yoksa işaretli);
+   değişince liste yeniden çizilir */
 const liveStats = document.getElementById('liveStats');
 const liveStatsBox = liveStats.querySelector('input');
-liveStatsBox.addEventListener('change', renderLive);
+try { liveStatsBox.checked = localStorage.getItem('canliIstatistik') !== '0'; } catch (e) {}
+liveStatsBox.addEventListener('change', () => {
+    try { localStorage.setItem('canliIstatistik', liveStatsBox.checked ? '1' : '0'); } catch (e) {}
+    renderLive();
+});
 
 function renderLiveRows() {
 
@@ -10899,8 +10904,6 @@ function renderLiveRows() {
     liveTools.classList.toggle('no-day', searching);
     liveToolbar.refresh();
 
-    if (liveOnly && !searching && liveStats.hidden)
-        liveStatsBox.checked = true;
     liveStats.hidden = !(liveOnly && !searching);
     const cards = liveOnly && !searching && liveStatsBox.checked;
 
