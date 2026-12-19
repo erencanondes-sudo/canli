@@ -4570,7 +4570,7 @@ body.has-layer .ac-kapa svg {
    karta basınca açılır, "Detaylı Analiz" alttan açılan pencerede.
 ===================================================== */
 /*
- * Analiz gün satırı: solda 4 gün, sağda Ligler ve Başarı Karnesi; hepsi tek satıra sığar (kaymaz).
+ * Analiz gün satırı: solda 5 gün (dün, bugün, sonraki 3 gün), sağda Ligler ve Başarı Karnesi; hepsi tek satıra sığar (kaymaz).
  * Gün düğmesinde üstte gün adı, altta analiz sayısı.
  */
 #anDayRow {
@@ -4655,7 +4655,27 @@ body.has-layer .ac-kapa svg {
 
 #anSearchBox {
     flex: 1;
+    min-width: 0;
     height: 2.1em;
+}
+
+/* Aramanın sağında: Biten maçlar (solunda işaret kutusu) */
+#anFinished {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: .35em;
+    font-size: .6875rem;
+    font-weight: 600;
+    color: #1d2340;
+    white-space: nowrap;
+}
+
+#anFinished input {
+    width: 1em;
+    height: 1em;
+    margin: 0;
+    accent-color: #1d2340;
 }
 
 /* Analiz: Ligler düğmesi (Canlı Skor'daki gibi); menü sağa yaslı açılır, uzunsa kayar */
@@ -7086,7 +7106,7 @@ body:has(#oddsSheet.open) #homeBanner::before {
                 <div id="kpResult"></div>
             </div>
             <div class="home-page" data-page="analysis">
-                <!-- Gün satırı: bugün ve sonraki 3 gün (altında analiz sayısı), sağda Ligler ve Başarı Karnesi; hepsi tek satır -->
+                <!-- Gün satırı: dün, bugün ve sonraki 3 gün (altında analiz sayısı), sağda Ligler ve Başarı Karnesi; hepsi tek satır -->
                 <div id="anDayRow">
                     <div id="anDayBox"></div>
                     <div class="league-filter" id="anLeagueFilter">
@@ -7104,6 +7124,7 @@ body:has(#oddsSheet.open) #homeBanner::before {
                         </svg>
                         <input id="anSearch" type="search" placeholder="Arama yap" autocomplete="off">
                     </label>
+                    <label id="anFinished"><input type="checkbox"> Biten maçlar</label>
                     <div id="anSportBox">
                         <button class="sport-btn active" data-sport="football" aria-label="Futbol">
                             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -12548,7 +12569,7 @@ function storedAnDoc(path) {
     return anVersion && anStore.v === anVersion && path in anStore.docs ? anStore.docs[path] : undefined;
 }
 
-/* Okunan doküman saklanır; geçmiş günler ve 1 günden eski maçlar silinir */
+/* Okunan doküman saklanır; dünden eski günler ve 1 günden eski maçlar silinir */
 function saveAnDoc(path, data) {
     if (!anVersion || data === undefined)
         return;
@@ -12558,7 +12579,7 @@ function saveAnDoc(path, data) {
     Object.keys(anStore.docs).forEach(key => {
         const [collection, id] = key.split('/');
         const doc = anStore.docs[key] || {};
-        if (((collection === 'analiz_gun' || collection === 'analiz_nba_gun') && id < TODAY) ||
+        if (((collection === 'analiz_gun' || collection === 'analiz_nba_gun') && id < dayShift(-1)) ||
             (collection === 'kupon_gun' && id < kpClock().todayIso) ||
             ((collection === 'analiz_futbol' || collection === 'analiz_nba') && doc.ts && doc.ts * 1000 < Date.now() - 86400000))
             delete anStore.docs[key];
@@ -12592,8 +12613,8 @@ function anKarne() {
 
 /*
  * Gösterilecek analizler (okunuyorsa null): seçili günlerin maçları. Lig seçiliyse seçilen liglerin
- * dokümanlarından, değilse seçili günlerin dokümanlarından. Başlayalı 2 saati geçen maç, sonucu yoksa listelenmez
- * (sonucu geldiyse Tuttu / Tutmadı ile kalır).
+ * dokümanlarından, değilse seçili günlerin dokümanlarından. Başlayalı 2 saati geçen (biten) maç, sonucu yoksa yalnızca
+ * Biten maçlar işaretliyse listelenir (sonucu geldiyse Tuttu / Tutmadı ile hep kalır); dünün maçları hep listelenir.
  */
 function anMatches() {
 
@@ -12612,7 +12633,7 @@ function anMatches() {
     }));
 
     return Array.from(list.values()).filter(m =>
-        (m.result || m.ts * 1000 + 2 * 3600000 > Date.now()) && anDays.has(m.day));
+        (m.result || m.day < TODAY || anFinishedBox.checked || m.ts * 1000 + 2 * 3600000 > Date.now()) && anDays.has(m.day));
 }
 
 /* Analiz metinlerindeki kalın yazı (<b>) dışında hiçbir etiket çalışmaz */
@@ -12673,9 +12694,9 @@ function AN_FLAG(league) {
 /* Seçili günler: açılışta bugün; basınca eklenir, seçili olana basınca çıkar */
 const anDays = new Set([TODAY]);
 
-/* Bugün ve sonraki 3 gün */
+/* Dün, bugün ve sonraki 3 gün */
 function anDayKeys() {
-    return Array.from({ length: 4 }, (_, i) => dayShift(i));
+    return Array.from({ length: 5 }, (_, i) => dayShift(i - 1));
 }
 
 function renderAnDays() {
@@ -12692,7 +12713,7 @@ function renderAnDays() {
 
         /* Üstte gün adı, altta o günkü analiz sayısı */
         const name = document.createElement('span');
-        name.textContent = key === TODAY ? 'Bugün' : DAYS[date.getDay()];
+        name.textContent = key === TODAY ? 'Bugün' : key < TODAY ? 'Dün' : DAYS[date.getDay()];
         button.appendChild(name);
         if (index) {
             const count = document.createElement('small');
@@ -12774,6 +12795,14 @@ anLeagueBtn.addEventListener('click', () => {
 });
 
 document.getElementById('anSearch').addEventListener('input', renderAnalysis);
+
+/* Biten maçlar: açılışta işaretsiz; seçim telefonun hafızasında (localStorage 'analizBiten': "1" işaretli) */
+const anFinishedBox = document.querySelector('#anFinished input');
+try { anFinishedBox.checked = localStorage.getItem('analizBiten') === '1'; } catch (e) {}
+anFinishedBox.addEventListener('change', () => {
+    try { localStorage.setItem('analizBiten', anFinishedBox.checked ? '1' : '0'); } catch (e) {}
+    renderAnalysis();
+});
 
 /* Spor değişince ligler sıfırlanır (her sporun kendi ligleri), liste o sporun dokümanlarından */
 function anSportChanged() {
