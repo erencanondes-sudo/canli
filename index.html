@@ -5849,6 +5849,26 @@ body.has-layer .ac-kapa svg {
 .tm-section { margin-top: .6em; }
 .tm-head { position: sticky; top: 5.975rem; z-index: 2; display: flex; align-items: center; gap: .45em; margin: 0 -1rem; padding: .35em 1.2rem .45em; background: #f4f5f7; font-size: .8125rem; font-weight: 800; color: #1d2340; }
 .tm-league-logo { flex: none; width: 1.5em; height: 1.5em; object-fit: contain; }
+/* Takım sayfası sekmeleri (maç sayfasındakilerin görünümü, simgesiz) ve altında Maçlar'da sıralama */
+.tm-tabs { margin: 0 0 .6rem; }
+.tm-sort { margin: 0 0 .6rem; }
+.tm-sort[hidden] { display: none; }
+/* Kadro: mevki kartları; satır: forma no ve ad | maç | dakika | gol | asist | sarı | kırmızı */
+.sq-row {
+    display: grid;
+    grid-template-columns: 1fr repeat(6, 2em);
+    align-items: center;
+    padding: .45em .35em;
+    border-top: 1px solid #eef0f4;
+    font-size: .75rem;
+    font-weight: 700;
+    text-align: center;
+    color: #1d2340;
+}
+.sq-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.sq-row small { display: inline-block; min-width: 1.6em; color: #8a93a6; }
+.sq-row.sq-cols { border-top: 0; font-size: .625rem; color: #6b7080; }
+.sq-row .zero { color: #c3c8d2; }
 /* Lig başlığında sağa yaslı teknik direktör */
 .tm-coach { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .625rem; font-weight: 600; }
 /* Takım sayfasında maçın tarihi ve haftası küçük, ince */
@@ -12310,7 +12330,19 @@ function renderTeamHero(team) {
         });
 }
 
+/*
+ * Takım sayfası sekmeleri: Maçlar (altında Lige göre / Zamana göre; seçim telefonda, localStorage 'takimSira'), Puan Durumu
+ * (takımın güncel sezondaki liglerinin tabloları; sezon menüsü gizlenir), Kadro (seçili sezonun takım dosyasından oyuncular).
+ * Her takım açılışında Maçlar.
+ */
+let teamTab = 'matches';
+let teamTabRedraw = null;   /* Puan Durumu açıkken: puan dosyası inince yeniden çizer */
+let teamSort = 'lig';
+try { teamSort = localStorage.getItem('takimSira') === 'zaman' ? 'zaman' : 'lig'; } catch (e) {}
+
 function drawTeam(team) {
+    teamTab = 'matches';
+    teamTabRedraw = null;
     const open = openSeasonBox(team.name);
     if (!teamIndex)
         teamIndex = readFile('sezon/takimlar').catch(() => {
@@ -12323,18 +12355,88 @@ function drawTeam(team) {
         const years = Array.from(new Set(keys.map(seasonYear))).sort((a, b) => b - a);
         const options = years.map(year => [year,
             Array.from(new Set(keys.filter(key => seasonYear(key) === year).map(key => info(key).sezon || String(year)))).join(' / ')]);
+        const leaguesOf = year => keys.filter(key => seasonYear(key) === year).map(key => Number(key.split('-')[0]))
+            .sort((a, b) => leagueGroup(a) - leagueGroup(b) || LEAGUES.indexOf(leagueInfo(a)) - LEAGUES.indexOf(leagueInfo(b)));
         seasonPicker(open, options, 'Bu takımın kaydedilmiş sezon maçı yok.', (year, content, current) => {
-            const leagues = keys.filter(key => seasonYear(key) === year).map(key => Number(key.split('-')[0]))
-                .sort((a, b) => leagueGroup(a) - leagueGroup(b) || LEAGUES.indexOf(leagueInfo(a)) - LEAGUES.indexOf(leagueInfo(b)));
-            Promise.all(leagues.map(league => seasonList(league + '-' + year))).then(lists => {
-                if (!current())
-                    return;
-                const sections = leagues.map((league, i) => ({
-                    league: league,
-                    list: (lists[i] || []).filter(m => m.home.id === team.id || m.away.id === team.id)
-                })).filter(section => section.list.length);
-                drawTeamSeason(team, sections, content, year === years[0] ? teamCoach(team) : '');
+            const select = content.previousElementSibling;
+            content.textContent = '';
+            const tabs = document.createElement('div');
+            tabs.className = 'os-tabs tm-tabs';
+            const sort = document.createElement('div');
+            sort.className = 'st-modes tm-sort';
+            const inner = document.createElement('div');
+            content.append(tabs, sort, inner);
+
+            let job = 0;
+            const show = () => {
+                const mine = ++job;
+                const live = () => current() && job === mine && inner.isConnected;
+                tabs.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.tab === teamTab));
+                sort.hidden = teamTab !== 'matches';
+                sort.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.sort === teamSort));
+                select.hidden = teamTab === 'standings';
+                teamTabRedraw = null;
+                inner.innerHTML = '<p class="tab-empty">Yükleniyor…</p>';
+                if (teamTab === 'standings') {
+                    teamTabRedraw = () => { if (live()) drawTeamStandings(team, leaguesOf(years[0]), inner); };
+                    teamTabRedraw();
+                } else if (teamTab === 'squad') {
+                    drawTeamSquad(team, year, inner, () => { if (live()) show(); });
+                } else {
+                    const leagues = leaguesOf(year);
+                    Promise.all(leagues.map(league => seasonList(league + '-' + year))).then(lists => {
+                        if (!live())
+                            return;
+                        let sections = leagues.map((league, i) => ({
+                            league: league,
+                            list: (lists[i] || []).filter(m => m.home.id === team.id || m.away.id === team.id)
+                        })).filter(section => section.list.length);
+                        /* Zamana göre: bütün maçlar tarih sırasıyla; lig değiştikçe yeni başlık */
+                        if (teamSort === 'zaman') {
+                            const all = sections.flatMap(section => section.list.map(m => [section.league, m]))
+                                .sort((a, b) => a[1].date - b[1].date);
+                            sections = [];
+                            all.forEach(([league, m]) => {
+                                const last = sections[sections.length - 1];
+                                if (last && last.league === league)
+                                    last.list.push(m);
+                                else
+                                    sections.push({ league: league, list: [m] });
+                            });
+                        }
+                        drawTeamSeason(team, sections, inner, year === years[0] ? teamCoach(team) : '');
+                    });
+                }
+            };
+
+            [['matches', 'Maçlar'], ['standings', 'Puan Durumu'], ['squad', 'Kadro']].forEach(([tab, text]) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.dataset.tab = tab;
+                b.textContent = text;
+                b.addEventListener('click', () => {
+                    if (teamTab === tab)
+                        return;
+                    teamTab = tab;
+                    show();
+                });
+                tabs.appendChild(b);
             });
+            [['lig', 'Lige göre'], ['zaman', 'Zamana göre']].forEach(([value, text]) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.dataset.sort = value;
+                b.textContent = text;
+                b.addEventListener('click', () => {
+                    if (teamSort === value)
+                        return;
+                    teamSort = value;
+                    try { localStorage.setItem('takimSira', value); } catch (e) {}
+                    show();
+                });
+                sort.appendChild(b);
+            });
+            show();
         });
     });
 }
@@ -12358,6 +12460,103 @@ function teamCoach(team) {
     const match = detailId ? findMatch(detailId) : null;
     const side = match ? [match.home.id, match.away.id].indexOf(team.id) : -1;
     return side >= 0 ? ((match.lineup || [])[side] || [])[1] || '' : '';
+}
+
+/* Puan Durumu: takımın ligleri alt alta (maç sayfasındaki Puan sekmesinin görünümü, takım vurgulu); puan durumu olmayan
+   turnuva gösterilmez. Dosyalar inince teamTabRedraw ile yeniden çizilir */
+function drawTeamStandings(team, leagues, box) {
+    const datas = leagues.map(league => standingsData(league, true));
+    if (datas.some(data => data === undefined)) {
+        box.innerHTML = '<p class="tab-empty">Yükleniyor…</p>';
+        return;
+    }
+    box.textContent = '';
+    const redraw = () => drawTeamStandings(team, leagues, box);
+    leagues.forEach((league, i) => {
+        const data = datas[i];
+        const groups = (((data && data.cevap || [])[0] || {}).league || {}).standings || [];
+        if (!groups.length && !(data && data.eslesme && data.eslesme.length))
+            return;
+        const part = document.createElement('div');
+        box.appendChild(part);
+        renderStandings({ id: 'tm' + team.id + '-' + league, league: leagueInfo(league), home: team, away: team }, part, redraw);
+    });
+    if (!box.children.length)
+        box.innerHTML = '<p class="tab-empty">Takımın liglerinde puan durumu yok.</p>';
+}
+
+/*
+ * Kadro: seçili sezonun takım dosyasından (takim/{takım}-{sezon}; maç öncesindeki gibi 1 saat bellekte) oynayan oyuncular,
+ * bütün turnuvaların toplamı: maç (dakikası olan; kadro bilgisi olmayan maçta listede olan), dakika, gol, asist, sarı,
+ * kırmızı. Mevki ve forma no en son kadrodan; mevkiye göre kartlar, içinde maça sonra dakikaya göre.
+ */
+function drawTeamSquad(team, year, box, redraw) {
+    const path = 'takim/' + team.id + '-' + year;
+    const data = cachedPreFile(path);
+    if (data === undefined) {
+        loadPreFile(path).then(redraw);
+        return;
+    }
+    const rows = Object.values((data && data.m) || {}).sort((a, b) => (a.g + a.z).localeCompare(b.g + b.z));
+    const players = new Map();
+    rows.forEach(r => {
+        const spot = new Map();
+        if (r.k)
+            (r.k[1] || []).concat(r.k[2] || []).forEach(p => spot.set(p[1], [p[0], p[2]]));
+        Object.entries(r.o || {}).forEach(([name, v]) => {
+            const p = players.get(name) || { name: name, n: 0, min: 0, g: 0, a: 0, y: 0, r: 0, num: null, pos: '' };
+            if ((v[0] || 0) > 0 || !r.k)
+                p.n++;
+            p.min += v[0] || 0;
+            p.g += v[1] || 0;
+            p.a += v[2] || 0;
+            p.y += v[3] || 0;
+            p.r += v[4] || 0;
+            if (spot.has(name))
+                [p.num, p.pos] = [spot.get(name)[0], spot.get(name)[1] || p.pos];
+            players.set(name, p);
+        });
+    });
+    box.textContent = '';
+    if (!players.size) {
+        box.innerHTML = '<p class="tab-empty">Bu sezon için oyuncu bilgisi yok.</p>';
+        return;
+    }
+    const list = [...players.values()].sort((x, y) => y.n - x.n || y.min - x.min || x.name.localeCompare(y.name, 'tr'));
+    ['G', 'D', 'M', 'F', ''].forEach(pos => {
+        const group = list.filter(p => (POSITION_NAMES[p.pos] ? p.pos : '') === pos);
+        if (!group.length)
+            return;
+        const card = document.createElement('div');
+        card.className = 'st-card';
+        const head = document.createElement('div');
+        head.className = 'stat-head';
+        head.textContent = (POSITION_NAMES[pos] || 'Diğer').toLocaleUpperCase('tr');
+        card.appendChild(head);
+        const cols = document.createElement('div');
+        cols.className = 'sq-row sq-cols';
+        cols.innerHTML = '<span>Oyuncu</span><span>Maç</span><span>Dk</span><span>Gol</span><span>Asist</span>' +
+            '<span><i class="card-icon"></i></span><span><i class="card-icon red"></i></span>';
+        card.appendChild(cols);
+        group.forEach(p => {
+            const row = document.createElement('div');
+            row.className = 'sq-row';
+            const name = document.createElement('span');
+            const num = document.createElement('small');
+            num.textContent = p.num === null ? '' : p.num;
+            name.append(num, p.name);
+            row.appendChild(name);
+            [p.n, p.min, p.g, p.a, p.y, p.r].forEach(value => {
+                const cell = document.createElement('span');
+                cell.textContent = value;
+                if (!value)
+                    cell.className = 'zero';
+                row.appendChild(cell);
+            });
+            card.appendChild(row);
+        });
+        box.appendChild(card);
+    });
 }
 
 function drawTeamSeason(team, sections, content, coach) {
@@ -16015,6 +16214,8 @@ function standingsData(league, load) {
             next.loading = false;
             next.at = Date.now();
             refreshViews();
+            if (teamTabRedraw)
+                teamTabRedraw();
         });
     return next.data;
 }
@@ -16200,9 +16401,10 @@ document.addEventListener('click', event => {
         closeFormTip();
 }, true);
 
-function renderStandings(match) {
+/* box: çizileceği kutu (maç sayfasında Puan sekmesi); redraw: Genel / İç Saha / Deplasman / Form değişince (takım sayfasında
+   bütün ligler yeniden çizilir) */
+function renderStandings(match, box = document.getElementById('standingsBox'), redraw = () => renderStandings(match, box, redraw)) {
 
-    const box = document.getElementById('standingsBox');
     box.textContent = '';
     /* Balonlar tabloyla birlikte silindi; açık olan (formTipKey) Form tablosu çizilince yeniden açılır */
     formTip = null;
@@ -16239,7 +16441,7 @@ function renderStandings(match) {
             button.addEventListener('click', () => {
                 standingsMode = mode;
                 closeFormTip();
-                renderStandings(match);
+                redraw();
             });
             modes.appendChild(button);
         });
