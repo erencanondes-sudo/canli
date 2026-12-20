@@ -5850,10 +5850,18 @@ body.has-layer .ac-kapa svg {
 .tm-head { position: sticky; top: calc(5.975rem + var(--tm-bar, 0px)); z-index: 2; display: flex; align-items: center; gap: .45em; margin: 0 -1rem; padding: .35em 1.2rem .45em; background: #f4f5f7; font-size: .8125rem; font-weight: 800; color: #1d2340; }
 .tm-league-logo { flex: none; width: 1.5em; height: 1.5em; object-fit: contain; }
 /* Takım sayfası sekmeleri (maç sayfasındakilerin görünümü, simgesiz) ve altında Maçlar'da sıralama (Maçlarım'daki düğmeler).
-   İkisi birlikte bir şeritte: yukarı kaydırınca (parmak yukarı) sayfayla gider, aşağı kaydırınca / çekince kapağın altında
-   görünür (bar-pin); lig başlığı o zaman şeridin altına yapışır (--tm-bar: şeridin yüksekliği) */
-.tm-bar { margin: 0 -1rem; padding: 0 1rem; background: #f4f5f7; }
-#teamSheet.bar-pin .tm-bar { position: sticky; top: 5.975rem; z-index: 3; }
+   İkisi birlikte bir şeritte, kapağın altına yapışır: yukarı kaydırdıkça (parmak yukarı) kaydırılan kadar kapağın altına kayar,
+   aşağı kaydırdıkça geri gelir, yerine gelince durur (--tm-bar-y: kayma, 0 ile -yükseklik arası). Lig başlığı şeridin altına
+   yapışır (--tm-bar: şeridin görünen yüksekliği) */
+.tm-bar {
+    position: sticky;
+    top: 5.975rem;
+    z-index: 2;
+    margin: 0 -1rem;
+    padding: 0 1rem;
+    background: #f4f5f7;
+    transform: translateY(var(--tm-bar-y, 0px));
+}
 .tm-tabs { margin: 0 0 .6rem; }
 .tm-sort[hidden] { display: none; }
 /* Oynanacak maçtan önceki 5 maçtan eskiler gizli (sayfa en üstteyken aşağı çekince açılır) */
@@ -12202,7 +12210,7 @@ let teamOpenId = 0;
 
 function openSeasonBox(title) {
     teamReveal = null;
-    teamBarPin(false);
+    teamBarSet(0);
     document.getElementById('teamName').textContent = title;
     document.getElementById('teamBody').innerHTML = '<p class="tab-empty">Yükleniyor…</p>';
     return ++teamOpenId;
@@ -12649,7 +12657,6 @@ function drawTeamSeason(team, sections, content, coach) {
             const anchor = rows[cut];
             const before = anchor.getBoundingClientRect().top;
             hidden.concat(parts).forEach(el => el.classList.remove('tm-hidden'));
-            teamBarPin(true);
             teamScrollSkip = true;
             sheet.scrollTop += anchor.getBoundingClientRect().top - before;
         };
@@ -12659,15 +12666,18 @@ function drawTeamSeason(team, sections, content, coach) {
 /* Takım sayfasında gizli eski maçlar: sayfa en üstteyken aşağı çekince (dokunmada 1,5rem, farede yukarı tekerlek) açılır */
 let teamReveal = null;
 
-/* Sekme şeridi: aşağı kaydırınca kapağın altında görünür, yukarı kaydırınca sayfayla gider (açılırken ve kodun kaydırmasında
-   yön sayılmaz) */
+/* Sekme şeridi: kapağa yapışmışken kaydırılan kadar kayar (yukarı kaydırınca kapağın altına girer, aşağı kaydırınca yerine
+   gelir ve durur); yapışmamışken yerinde. Kodun yaptığı kaydırmada (eski maçlar açılınca) kaymaz */
 let teamScrollSkip = false;
+let teamBarY = 0;
 
-function teamBarPin(on) {
+function teamBarSet(y) {
     const sheet = document.getElementById('teamSheet');
     const bar = sheet.querySelector('.tm-bar');
-    sheet.classList.toggle('bar-pin', on);
-    sheet.style.setProperty('--tm-bar', on && bar ? bar.offsetHeight + 'px' : '0px');
+    const h = bar ? bar.offsetHeight : 0;
+    teamBarY = Math.max(-h, Math.min(0, y));
+    sheet.style.setProperty('--tm-bar-y', teamBarY + 'px');
+    sheet.style.setProperty('--tm-bar', (h + teamBarY) + 'px');
 }
 
 (() => {
@@ -12681,10 +12691,13 @@ function teamBarPin(on) {
             teamScrollSkip = false;
             return;
         }
-        if (dy > 2)
-            teamBarPin(false);
-        else if (dy < -2)
-            teamBarPin(true);
+        const bar = sheet.querySelector('.tm-bar');
+        if (!bar)
+            return;
+        /* Yapışmış mı: kaymasız yeri kapağın altındaki yapışma yerinde (ya da üstünde) */
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const place = bar.getBoundingClientRect().top - teamBarY - sheet.getBoundingClientRect().top;
+        teamBarSet(place <= 5.975 * rem + 1 ? teamBarY - dy : 0);
     }, { passive: true });
     let startY = null;
     sheet.addEventListener('touchstart', e => {
