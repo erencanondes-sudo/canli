@@ -5851,7 +5851,8 @@ body.has-layer .ac-kapa svg {
 .tm-league-logo { flex: none; width: 1.5em; height: 1.5em; object-fit: contain; }
 /* Takım sayfası sekmeleri (maç sayfasındakilerin görünümü, simgesiz) ve altında Maçlar'da sıralama (Maçlarım'daki düğmeler).
    İkisi birlikte bir şeritte, kapağın altına yapışır: yukarı kaydırınca (parmak yukarı) kısa bir geçişle kapağın altına kayar,
-   aşağı kaydırınca yerine gelir (bar-hide). Lig başlığı şeridin altına yapışır (--tm-bar: şeridin görünen yüksekliği) */
+   aşağı kaydırınca yerine gelir (bar-hide). Lig başlığı şeridin altına yapışır, onunla birlikte kayar (--tm-bar: şeridin
+   görünen yüksekliği) */
 .tm-bar {
     position: sticky;
     top: 5.975rem;
@@ -5862,6 +5863,8 @@ body.has-layer .ac-kapa svg {
     transition: transform .18s ease-out;
 }
 #teamSheet.bar-hide .tm-bar { transform: translateY(-100%); }
+/* Lig başlığı şeritle aynı sürede iner / çıkar */
+.tm-head { transition: top .18s ease-out; }
 .tm-tabs { margin: 0 0 .6rem; }
 .tm-sort[hidden] { display: none; }
 /* Oynanacak maçtan önceki 5 maçtan eskiler gizli (sayfa en üstteyken aşağı çekince açılır) */
