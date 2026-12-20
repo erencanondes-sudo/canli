@@ -5852,6 +5852,19 @@ body.has-layer .ac-kapa svg {
 /* Takım sayfası sekmeleri (maç sayfasındakilerin görünümü, simgesiz) ve altında Maçlar'da sıralama (Maçlarım'daki düğmeler) */
 .tm-tabs { margin: 0 0 .6rem; }
 .tm-sort[hidden] { display: none; }
+/* Oynanacak maçtan önceki 5 maçtan eskiler gizli; üstte açan düğme */
+.tm-hidden { display: none !important; }
+.tm-more {
+    width: 100%;
+    height: 2.4em;
+    border: 1px solid #d5d8de;
+    border-radius: .6em;
+    background: white;
+    font: inherit;
+    font-size: .75rem;
+    font-weight: 700;
+    color: #555a66;
+}
 /* Lig başlığına basınca lig sayfası */
 .tm-head { cursor: pointer; }
 /* Kadro: mevki kartları; satır: forma no ve ad | maç | dakika | gol | asist | sarı | kırmızı */
@@ -12618,8 +12631,32 @@ function drawTeamSeason(team, sections, content, coach) {
         content.appendChild(part);
     });
 
-    /* Sayfa en üstten açılır (sekmeler görünür, kaydırınca yukarı kayar); oynanacak maç açık mavi */
-    document.getElementById('teamSheet').scrollTop = 0;
+    /* Sayfa en üstten açılır (sekmeler görünür, kaydırınca yukarı kayar); oynanacak maç açık mavi. Oynanacak maçtan önceki
+       5 maçtan eskiler gizli (bütün maçı gizli bölüm de); en üstte "Önceki maçlar (sayı)": basınca açılır, görünen maçlar yerinden
+       kaymaz. Bitmiş sezonda hepsi görünür */
+    const sheet = document.getElementById('teamSheet');
+    sheet.scrollTop = 0;
+    const target = content.querySelector('.next');
+    const rows = [...content.querySelectorAll('.score-row')];
+    const cut = target ? rows.indexOf(target) - 5 : 0;
+    if (cut > 0) {
+        const hidden = rows.slice(0, cut);
+        hidden.forEach(row => row.classList.add('tm-hidden'));
+        const parts = [...content.querySelectorAll('.tm-section')].filter(part => !part.querySelector('.score-row:not(.tm-hidden)'));
+        parts.forEach(part => part.classList.add('tm-hidden'));
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'tm-more';
+        more.textContent = 'Önceki maçlar (' + hidden.length + ')';
+        more.addEventListener('click', () => {
+            const anchor = rows[cut];
+            const before = anchor.getBoundingClientRect().top;
+            hidden.concat(parts).forEach(el => el.classList.remove('tm-hidden'));
+            more.remove();
+            sheet.scrollTop += anchor.getBoundingClientRect().top - before;
+        });
+        content.prepend(more);
+    }
 }
 
 /* Lig sayfası: sezon menüsünde ligin kaydedilmiş sezonları; haftalar ilk maçlarının tarihine göre sıralı */
