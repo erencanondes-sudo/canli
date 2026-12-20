@@ -5847,9 +5847,13 @@ body.has-layer .ac-kapa svg {
 #teamBox.has-hero #teamHero { position: sticky; top: 0; z-index: 3; margin: 0 -1rem; padding: .75rem 1rem .6rem; background: #f4f5f7; }
 #teamBox.has-hero .team-hero { margin: 0; }
 .tm-section { margin-top: .6em; }
-.tm-head { position: sticky; top: 5.975rem; z-index: 2; display: flex; align-items: center; gap: .45em; margin: 0 -1rem; padding: .35em 1.2rem .45em; background: #f4f5f7; font-size: .8125rem; font-weight: 800; color: #1d2340; }
+.tm-head { position: sticky; top: calc(5.975rem + var(--tm-bar, 0px)); z-index: 2; display: flex; align-items: center; gap: .45em; margin: 0 -1rem; padding: .35em 1.2rem .45em; background: #f4f5f7; font-size: .8125rem; font-weight: 800; color: #1d2340; }
 .tm-league-logo { flex: none; width: 1.5em; height: 1.5em; object-fit: contain; }
-/* Takım sayfası sekmeleri (maç sayfasındakilerin görünümü, simgesiz) ve altında Maçlar'da sıralama (Maçlarım'daki düğmeler) */
+/* Takım sayfası sekmeleri (maç sayfasındakilerin görünümü, simgesiz) ve altında Maçlar'da sıralama (Maçlarım'daki düğmeler).
+   İkisi birlikte bir şeritte: yukarı kaydırınca (parmak yukarı) sayfayla gider, aşağı kaydırınca / çekince kapağın altında
+   görünür (bar-pin); lig başlığı o zaman şeridin altına yapışır (--tm-bar: şeridin yüksekliği) */
+.tm-bar { margin: 0 -1rem; padding: 0 1rem; background: #f4f5f7; }
+#teamSheet.bar-pin .tm-bar { position: sticky; top: 5.975rem; z-index: 3; }
 .tm-tabs { margin: 0 0 .6rem; }
 .tm-sort[hidden] { display: none; }
 /* Oynanacak maçtan önceki 5 maçtan eskiler gizli (sayfa en üstteyken aşağı çekince açılır) */
@@ -12198,6 +12202,7 @@ let teamOpenId = 0;
 
 function openSeasonBox(title) {
     teamReveal = null;
+    teamBarPin(false);
     document.getElementById('teamName').textContent = title;
     document.getElementById('teamBody').innerHTML = '<p class="tab-empty">Yükleniyor…</p>';
     return ++teamOpenId;
@@ -12370,7 +12375,10 @@ function drawTeam(team) {
             const sort = document.createElement('div');
             sort.className = 'tool-row tm-sort';
             const inner = document.createElement('div');
-            content.append(tabs, sort, inner);
+            const bar = document.createElement('div');
+            bar.className = 'tm-bar';
+            bar.append(tabs, sort);
+            content.append(bar, inner);
 
             let job = 0;
             const show = () => {
@@ -12641,6 +12649,8 @@ function drawTeamSeason(team, sections, content, coach) {
             const anchor = rows[cut];
             const before = anchor.getBoundingClientRect().top;
             hidden.concat(parts).forEach(el => el.classList.remove('tm-hidden'));
+            teamBarPin(true);
+            teamScrollSkip = true;
             sheet.scrollTop += anchor.getBoundingClientRect().top - before;
         };
     }
@@ -12648,8 +12658,34 @@ function drawTeamSeason(team, sections, content, coach) {
 
 /* Takım sayfasında gizli eski maçlar: sayfa en üstteyken aşağı çekince (dokunmada 1,5rem, farede yukarı tekerlek) açılır */
 let teamReveal = null;
+
+/* Sekme şeridi: aşağı kaydırınca kapağın altında görünür, yukarı kaydırınca sayfayla gider (açılırken ve kodun kaydırmasında
+   yön sayılmaz) */
+let teamScrollSkip = false;
+
+function teamBarPin(on) {
+    const sheet = document.getElementById('teamSheet');
+    const bar = sheet.querySelector('.tm-bar');
+    sheet.classList.toggle('bar-pin', on);
+    sheet.style.setProperty('--tm-bar', on && bar ? bar.offsetHeight + 'px' : '0px');
+}
+
 (() => {
     const sheet = document.getElementById('teamSheet');
+    let last = 0;
+    sheet.addEventListener('scroll', () => {
+        const now = sheet.scrollTop;
+        const dy = now - last;
+        last = now;
+        if (teamScrollSkip) {
+            teamScrollSkip = false;
+            return;
+        }
+        if (dy > 2)
+            teamBarPin(false);
+        else if (dy < -2)
+            teamBarPin(true);
+    }, { passive: true });
     let startY = null;
     sheet.addEventListener('touchstart', e => {
         startY = sheet.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null;
