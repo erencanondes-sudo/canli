@@ -7889,7 +7889,7 @@ function rowEvents(list) {
     return list
         .filter(e => e[3] === 'g' || e[3] === 'k' || (e[3] === 'v' && !used.has(e)))
         .map(e => {
-            const [minute, extra, side, type, detail, player, second] = e;
+            const [minute, extra, side, type, detail, player, second, reason] = e;
             return {
                 side: side === 1 ? 'away' : 'home',
                 type: type === 'v' ? 'var' : type === 'g' ? (detail === 'kp' ? 'miss' : 'goal') : detail === 's' ? 'yellow' : 'red',
@@ -7902,6 +7902,8 @@ function rowEvents(list) {
                 player: player,
                 /* Golde asist yapan oyuncu (varsa) */
                 assist: type === 'g' && detail !== 'kp' ? second || null : null,
+                /* Kart nedeni (kod; varsa) */
+                reason: type === 'k' ? reason || null : null,
                 cancelled: cancelled.has(e)
             };
         });
@@ -16528,6 +16530,13 @@ function shownEvents(match) {
     return hidden.size ? events.filter(e => !hidden.has(e)) : events;
 }
 
+/* Kart nedenleri (sunucu/VERITABANI.md → "Olay", sıra 7) */
+const CARD_REASONS = {
+    f: 'Faul', tf: 'Taktik faul', gf: 'Gol fırsatını engelleme', sh: 'Şiddetli hareket', to: 'Tehlikeli oyun',
+    e: 'Elle oynama', i: 'İtiraz', z: 'Zaman geçirme', r: 'Rol yapma', s: 'Sportmenliğe aykırı hareket',
+    tu: 'Rakibi tutma', c: 'Çelme', sv: 'Aşırı sevinç'
+};
+
 function renderSummary(match) {
 
     const box = document.getElementById('summaryBox');
@@ -16739,6 +16748,13 @@ function renderSummary(match) {
                 (event.player || (event.type === 'red' ? 'Kırmızı kart' : 'Sarı kart')) +
                 (event.player && coach && sameCoach(event.player, coach) ? ' (Teknik Direktör)' : '')
             ));
+            /* Kart nedeni: adın yanında küçük gri (bilinen kodlar; yoksa yazılmaz) */
+            if (CARD_REASONS[event.reason]) {
+                const reason = document.createElement('small');
+                reason.className = 'event-out';
+                reason.textContent = ' · ' + CARD_REASONS[event.reason];
+                line.appendChild(reason);
+            }
             label.appendChild(line);
         }
 

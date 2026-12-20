@@ -296,7 +296,7 @@ Sitedeki Özet sekmesi şimdilik yalnızca gol ve kartları gösterir; değişik
 ### Olay
 
 ```
-[dakika, uzatma, taraf, tür, ayrıntı, oyuncu, ikinci oyuncu]
+[dakika, uzatma, taraf, tür, ayrıntı, oyuncu, ikinci oyuncu, kart nedeni]
 ```
 
 Sondaki boş (`null`) alanlar yazılmaz.
@@ -310,6 +310,7 @@ Sondaki boş (`null`) alanlar yazılmaz.
 | 4 | Ayrıntı (aşağıda) |
 | 5 | Oyuncu. Değişiklikte **çıkan** oyuncu |
 | 6 | Golde asist yapan, değişiklikte **giren** oyuncu |
+| 7 | Kartta neden (varsa; 20 Aralık 2026'dan önceki olaylarda yok): `f` faul, `tf` taktik faul, `gf` gol fırsatını engelleme, `sh` şiddetli hareket, `to` tehlikeli oyun, `e` elle oynama, `i` itiraz, `z` zaman geçirme, `r` rol yapma, `s` sportmenliğe aykırı hareket, `tu` rakibi tutma, `c` çelme, `sv` aşırı sevinç. API'nin `comments` alanından, ESPN'de kart yazısındaki "for …" kısmından (`bicim.js` → `KART_NEDENI`); listede olmayan neden yazılmaz. Sitede Özet'te adın yanında |
 
 | Ayrıntı | Anlamı |
 |---|---|

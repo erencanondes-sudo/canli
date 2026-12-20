@@ -21,6 +21,7 @@
  */
 
 const A = require('./ayarlar');
+const { kartNedeni } = require('./bicim');
 
 const ADRES = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
 const SESSIZ = 5 * 60000;          /* ESPN bu kadar süre gelmezse durum, dakika ve topla oynama API'den */
@@ -135,7 +136,8 @@ function durum(st) {
     return { short, elapsed: m ? Number(m[1]) : null, extra: m && m[2] ? Number(m[2]) : null };
 }
 
-/* Olay: [dakika, uzatma, taraf, tür, ayrıntı, oyuncu, ikinci oyuncu] (yalnızca gol, kart, kaçan penaltı; değişiklik API'den) */
+/* Olay: [dakika, uzatma, taraf, tür, ayrıntı, oyuncu, ikinci oyuncu, kart nedeni] (yalnızca gol, kart, kaçan penaltı; değişiklik API'den).
+   Kart nedeni yazıdaki "for ..." kısmından ("... is shown the yellow card for a bad foul.") */
 function olay(o, evNo, adlar) {
     const tur = ((o.type || {}).text || '');
     const [t, a] = /own goal/i.test(tur) ? ['g', 'kk'] : /penalty - scored/i.test(tur) ? ['g', 'p'] :
@@ -148,7 +150,8 @@ function olay(o, evNo, adlar) {
     const parantez = /\(([^)]+)\)/.exec(o.text || '');
     if (taraf === null && parantez) taraf = parantez[1] === adlar[0] ? 0 : parantez[1] === adlar[1] ? 1 : null;
     const oyuncu = (((o.participants || [])[0] || {}).athlete || {}).displayName || (/^(.+?) \(/.exec(o.text || '') || [])[1] || null;
-    return [m ? Number(m[1]) : null, m && m[2] ? Number(m[2]) : null, taraf, t, a, oyuncu, null];
+    const neden = t === 'k' ? kartNedeni((/ for (.+?)\.?$/i.exec(o.text || '') || [])[1]) : null;
+    return [m ? Number(m[1]) : null, m && m[2] ? Number(m[2]) : null, taraf, t, a, oyuncu, null, neden];
 }
 
 /* ---------- Çekme ---------- */
@@ -261,10 +264,11 @@ function olaylarBirlestir(k, h, gol, kirmizi) {
             kullanildi.add(i);
             sonuc[i][5] = a[5] || sonuc[i][5];
             sonuc[i][6] = a[6];
+            sonuc[i][7] = a[7] || sonuc[i][7] || null;
             if (a[4] === 'sk') sonuc[i][4] = 'sk';
             continue;
         }
-        const anahtar = JSON.stringify(a);
+        const anahtar = JSON.stringify(a.slice(0, 7));   /* kart nedeni sonradan gelse de aynı olay */
         if (!k.apiGorulme.has(anahtar)) k.apiGorulme.set(anahtar, simdi);
         if (simdi - k.apiGorulme.get(anahtar) < OLAY_BEKLE) continue;
         if (turu(a) === 'g' && golSay(sonuc, a[2]) >= (gol[a[2]] || 0)) continue;

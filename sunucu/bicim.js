@@ -21,6 +21,31 @@ const AYRINTI = {
     'Second Yellow card': 'sk'
 };
 
+/*
+ * Kart nedeni (API'nin "comments" alanı ya da ESPN'in kart yazısı) → kısa kod (sitede Türkçesi yazılır).
+ * Listede olmayan neden yazılmaz.
+ */
+const KART_NEDENI = [
+    [/professional foul|tactical foul/i, 'tf'],
+    [/denial|goal ?scoring opportunity|last man/i, 'gf'],
+    [/violent|elbow|headbutt|spitting/i, 'sh'],
+    [/serious foul play|dangerous|reckless|high foot/i, 'to'],
+    [/hand ?ball|handling/i, 'e'],
+    [/argu|dissent|protest|disagreement/i, 'i'],
+    [/time ?wasting|delay/i, 'z'],
+    [/simulation|diving/i, 'r'],
+    [/unsport|unsporting|bad behaviour|bad behavior/i, 's'],
+    [/holding|shirt pull|pulling/i, 'tu'],
+    [/tripping|trip/i, 'c'],
+    [/celebration|removing shirt|shirt removal/i, 'sv'],
+    [/foul|tackle|challenge|pushing|charging|kicking/i, 'f']
+];
+const kartNedeni = metin => {
+    if (!metin) return null;
+    const bul = KART_NEDENI.find(([re]) => re.test(metin));
+    return bul ? bul[1] : null;
+};
+
 /* Maç istatistiklerinin sırası (VERITABANI.md'deki tabloyla aynı) */
 const ISTATISTIK = [
     'Shots on Goal', 'Shots off Goal', 'Total Shots', 'Blocked Shots',
@@ -95,7 +120,8 @@ function olaylar(f, adlar = kadroAdlari(f)) {
         TUR[e.type] || e.type,
         e.type === 'subst' ? null : (AYRINTI[e.detail] || e.detail || null),
         isim(e.player),
-        isim(e.assist)
+        isim(e.assist),
+        e.type === 'Card' ? kartNedeni(e.comments) : null
     ]);
 }
 
@@ -247,4 +273,4 @@ function macDokumani(f, olay) {
     return dokuman;
 }
 
-module.exports = { olaylar, kadroAdlari, kisaOlay, satir, macDokumani, istatistikDizisi, ad, hafta, saat };
+module.exports = { olaylar, kadroAdlari, kisaOlay, satir, macDokumani, istatistikDizisi, ad, hafta, saat, kartNedeni };
