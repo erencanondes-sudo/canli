@@ -5847,13 +5847,11 @@ body.has-layer .ac-kapa svg {
 #teamBox.has-hero #teamHero { position: sticky; top: 0; z-index: 3; margin: 0 -1rem; padding: .75rem 1rem .6rem; background: #f4f5f7; }
 #teamBox.has-hero .team-hero { margin: 0; }
 .tm-section { margin-top: .6em; }
-.tm-head { transition: top .3s ease; }
 .tm-head { position: sticky; top: calc(5.975rem + var(--tm-bar, 0px)); z-index: 2; display: flex; align-items: center; gap: .45em; margin: 0 -1rem; padding: .35em 1.2rem .45em; background: #f4f5f7; font-size: .8125rem; font-weight: 800; color: #1d2340; }
 .tm-league-logo { flex: none; width: 1.5em; height: 1.5em; object-fit: contain; }
 /* Takım sayfası sekmeleri (maç sayfasındakilerin görünümü, simgesiz) ve altında Maçlar'da sıralama (Maçlarım'daki düğmeler).
-   İkisi birlikte bir şeritte, kapağın altına yapışır: yukarı kaydırınca (parmak yukarı) yumuşakça kapağın altına kayar, aşağı
-   kaydırınca yumuşakça yerine gelir (bar-hide). Lig başlığı şeridin altına yapışır, onunla birlikte kayar (--tm-bar: şeridin
-   görünen yüksekliği) */
+   İkisi birlikte bir şeritte, kapağın altına yapışır: yukarı kaydırınca (parmak yukarı) kısa bir geçişle kapağın altına kayar,
+   aşağı kaydırınca yerine gelir (bar-hide). Lig başlığı şeridin altına yapışır (--tm-bar: şeridin görünen yüksekliği) */
 .tm-bar {
     position: sticky;
     top: 5.975rem;
@@ -5861,7 +5859,7 @@ body.has-layer .ac-kapa svg {
     margin: 0 -1rem;
     padding: 0 1rem;
     background: #f4f5f7;
-    transition: transform .3s ease;
+    transition: transform .18s ease-out;
 }
 #teamSheet.bar-hide .tm-bar { transform: translateY(-100%); }
 .tm-tabs { margin: 0 0 .6rem; }
@@ -12643,11 +12641,10 @@ function drawTeamSeason(team, sections, content, coach) {
         content.appendChild(part);
     });
 
-    /* Sayfa en üstten açılır (sekmeler görünür, kaydırınca yukarı kayar); oynanacak maç açık mavi. Oynanacak maçtan önceki
-       5 maçtan eskiler gizli (bütün maçı gizli bölüm de); sayfa en üstteyken parmakla aşağı çekince açılır, görünen maçlar yerinden
-       kaymaz (eskiler üstte kalır). Bitmiş sezonda hepsi görünür */
+    /* Sekmeler görünür, sezon menüsü yukarıda kalır; oynanacak maç açık mavi. Oynanacak maçtan önceki
+       5 maçtan eskiler gizli (bütün maçı gizli bölüm de); aşağı kaydırınca ya da en üstte aşağı çekince açılır, görünen maçlar
+       yerinden kaymaz (eskiler üstte kalır). Bitmiş sezonda hepsi görünür */
     const sheet = document.getElementById('teamSheet');
-    sheet.scrollTop = 0;
     const target = content.querySelector('.next');
     const rows = [...content.querySelectorAll('.score-row')];
     const cut = target ? rows.indexOf(target) - 5 : 0;
@@ -12664,6 +12661,16 @@ function drawTeamSeason(team, sections, content, coach) {
             teamScrollSkip = true;
             sheet.scrollTop += anchor.getBoundingClientRect().top - before;
         };
+    }
+
+    /* Açılışta sezon menüsü görünmez: sekme şeridi kapağın altında (yapışma yerinde) */
+    const bar = sheet.querySelector('.tm-bar');
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const goal = bar ? Math.max(0, Math.round(bar.parentElement.getBoundingClientRect().top - sheet.getBoundingClientRect().top +
+        sheet.scrollTop - 5.975 * rem)) : 0;
+    if (goal !== Math.round(sheet.scrollTop)) {
+        teamScrollSkip = true;
+        sheet.scrollTop = goal;
     }
 }
 
@@ -12691,6 +12698,12 @@ function teamBarHide(hide) {
         last = now;
         if (teamScrollSkip) {
             teamScrollSkip = false;
+            run = 0;
+            return;
+        }
+        /* Gizli eski maçlar: aşağı kaydırınca (parmak aşağı) açılır */
+        if (teamReveal && dy < 0) {
+            teamReveal();
             run = 0;
             return;
         }
