@@ -12840,6 +12840,7 @@ function drawPage(entry) {
         teamOpenId++;
         document.getElementById('teamName').textContent = entry.saved.name;
         body.replaceChildren(...entry.saved.nodes);
+        teamBarHeight();
         teamBox.classList.add('open');
         sheet.scrollTop = entry.saved.scroll;
         entry.saved = null;
@@ -12928,6 +12929,21 @@ function popPage() {
         }));
         ghost.getBoundingClientRect();
         ghost.classList.remove('open');
+        return;
+    }
+
+    /* Takım / lig sayfası üstünde takım / lig sayfası (aynı öğe): kopyası kayarak kapanır, alttaki sayfa hemen yerinde
+       (saklanan hâliyle, kaydırma yeriyle) */
+    if (old.kind !== 'match' && top && top.kind !== 'match') {
+        const ghost = teamBox.cloneNode(true);
+        ghost.style.pointerEvents = 'none';
+        ghost.style.zIndex = (parseInt(getComputedStyle(teamBox).zIndex, 10) || 0) + 1;
+        teamBox.after(ghost);
+        ghost.querySelector('#teamSheet').scrollTop = document.getElementById('teamSheet').scrollTop;
+        instant(teamBox, () => drawPage(top));
+        ghost.getBoundingClientRect();
+        ghost.classList.remove('open');
+        setTimeout(() => ghost.remove(), 350);
         return;
     }
 
