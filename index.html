@@ -5857,6 +5857,8 @@ body.has-layer .ac-kapa svg {
 /* Takım sayfası sekmeleri (maç sayfasındakilerin görünümü, simgesiz) ve altında Maçlar'da sıralama (Maçlarım'daki düğmeler).
    İkisi birlikte bir şeritte, kapağın altında sabit; lig başlığı şeridin altına yapışır (--tm-bar: şeridin yüksekliği) */
 .tm-bar {
+    /* İçindekilerin alt boşluğu şeridin yüksekliğine katılır (dışarı taşmaz): lig başlığı yapışınca da aynı aralık */
+    display: flow-root;
     position: sticky;
     top: 5.975rem;
     z-index: 2;
