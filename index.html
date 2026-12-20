@@ -2977,13 +2977,17 @@ body.has-layer .ac-kapa svg {
     touch-action: pan-y;
 }
 
-/* Sahanın üstünde iki takım: ev sahibi solda, deplasman sağda; adın altında diziliş */
+/* Ev sahibi sahanın üstünde (sola yaslı), deplasman altında (sağa yaslı); adın yanında diziliş */
 .pitch-teams {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: .5em;
+    display: flex;
+    flex-direction: column;
     margin-top: .3rem;
     margin-bottom: .35em;
+}
+
+.pitch-teams.below {
+    margin-top: .35em;
+    margin-bottom: 0;
 }
 
 .pitch-team {
@@ -3039,16 +3043,16 @@ body.has-layer .ac-kapa svg {
     color: #1d2340;
 }
 
-/* Saha yatay: ev sahibi sol yarıda, deplasman sağ yarıda */
+/* Saha dikey: ev sahibi üst yarıda (aşağı oynar), deplasman alt yarıda (yukarı oynar) */
 .pitch {
     position: relative;
-    aspect-ratio: 105 / 80;
+    aspect-ratio: 80 / 105;
     border: .125rem solid rgba(255, 255, 255, .6);
     border-radius: .6em;
     overflow: hidden;
     background:
         radial-gradient(ellipse 90% 70% at 50% 50%, rgba(255, 255, 255, .05), transparent 75%),
-        repeating-linear-gradient(90deg, #3aab36 0 5%, #2f9a2c 5% 10%);
+        repeating-linear-gradient(180deg, #3aab36 0 5%, #2f9a2c 5% 10%);
     box-shadow: 0 .15rem .6rem rgba(0, 0, 0, .35);
 }
 
@@ -3059,13 +3063,13 @@ body.has-layer .ac-kapa svg {
 }
 
 .pitch .p-out { inset: 2.5%; }
-.pitch .p-mid { top: 2.5%; bottom: 2.5%; left: 50%; width: 0; border-width: 0 0 0 .12rem; }
-.pitch .p-circle { left: 50%; top: 50%; height: 26%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
+.pitch .p-mid { left: 2.5%; right: 2.5%; top: 50%; height: 0; border-width: .12rem 0 0; }
+.pitch .p-circle { left: 50%; top: 50%; width: 26%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
 /* Ceza sahası gerçeğinden biraz sığ: en gerideki oyuncu satırı çizgisinde, öndeki satırlara yer kalsın (PITCH_BOX) */
-.pitch .p-box { top: 21%; height: 58%; width: 12%; }
-.pitch .p-goal { top: 36%; height: 28%; width: 5.5%; }
-.pitch .left { left: 2.5%; border-left: 0; }
-.pitch .right { right: 2.5%; border-right: 0; }
+.pitch .p-box { left: 21%; width: 58%; height: 12%; }
+.pitch .p-goal { left: 36%; width: 28%; height: 5.5%; }
+.pitch .top { top: 2.5%; border-top: 0; }
+.pitch .bottom { bottom: 2.5%; border-bottom: 0; }
 
 .pp {
     position: absolute;
@@ -3132,7 +3136,7 @@ body.has-layer .ac-kapa svg {
     color: #fff;
 }
 
-/* Yedekler: her takım ayrı beyaz kart (ana sayfadaki lig kartı gibi), kendi yarısının altında; başlık lig başlığı gibi */
+/* Yedekler: her takım ayrı beyaz kart (ana sayfadaki lig kartı gibi), ev sahibi solda; başlık lig başlığı gibi */
 .benches {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -17827,11 +17831,11 @@ document.getElementById('lineupBox').addEventListener('click', event => {
     layerOpened('player');
 });
 
-/* Sahanın üstünde iki takım: ev sahibi solda, deplasman sağda; adın altında diziliş */
-function pitchTeams(match) {
+/* Takımın adı, yanında diziliş, altında teknik direktör: ev sahibi sahanın üstünde, deplasman altında */
+function pitchTeams(match, side) {
     const row = document.createElement('div');
-    row.className = 'pitch-teams';
-    [match.home, match.away].forEach((team, side) => {
+    row.className = 'pitch-teams' + (side ? ' below' : '');
+    [[match.home, match.away][side]].forEach(team => {
         const head = document.createElement('div');
         head.className = 'pitch-team' + (side ? ' away' : '');
         const text = document.createElement('div');
@@ -17860,14 +17864,14 @@ function renderPitch(match, box, events) {
     const homeBlack = !isDark(colors[0].field.bg);
     const blackEdge = [homeBlack, !homeBlack];
 
-    box.appendChild(pitchTeams(match));
+    box.appendChild(pitchTeams(match, 0));
 
     const pitch = document.createElement('div');
     pitch.className = 'pitch';
     pitch.innerHTML =
         '<i class="p-out"></i><i class="p-mid"></i><i class="p-circle"></i>' +
-        '<i class="p-box left"></i><i class="p-goal left"></i>' +
-        '<i class="p-box right"></i><i class="p-goal right"></i>';
+        '<i class="p-box top"></i><i class="p-goal top"></i>' +
+        '<i class="p-box bottom"></i><i class="p-goal bottom"></i>';
 
     [0, 1].forEach(side => {
 
@@ -17883,22 +17887,23 @@ function renderPitch(match, box, events) {
             const n = perRow.get(r);
             /* Satır: kaleci kalenin önünde, en gerideki satır ceza sahası çizgisinde, en öndeki orta çizginin yakınında */
             const depth = r === 1 ? 4.2 : PITCH_BOX + (rows > 2 ? (r - 2) / (rows - 2) : 0) * (44 - PITCH_BOX);
-            /* Sıra 1 takımın soludur (API-Football): soldaki (sağa oynayan) takımda ekranın üstü, sağdakinde altı */
+            /* Sıra 1 takımın soludur (API-Football): üstteki (aşağı oynayan) takımda ekranın sağı, alttakinde solu */
             const across = c / (n + 1) * 100;
 
             const color = r === 1 ? colors[side].keeper : colors[side].field;
             const el = playerShirt(number, name, color, events[side].get(name), blackEdge[side], r === 1);
             el.dataset.side = side;
             el.dataset.name = name;
-            el.style.left = (side === 0 ? depth : 100 - depth) + '%';
-            el.style.top = (side === 0 ? across : 100 - across) + '%';
+            el.style.top = (side === 0 ? depth : 100 - depth) + '%';
+            el.style.left = (side === 0 ? 100 - across : across) + '%';
             pitch.appendChild(el);
         });
     });
 
     box.appendChild(pitch);
+    box.appendChild(pitchTeams(match, 1));
 
-    /* Sahanın altında her takımın yedekleri ayrı kutuda, kendi yarısının altında */
+    /* Sahanın altında her takımın yedekleri ayrı kutuda: ev sahibi solda, deplasman sağda */
     const benches = document.createElement('div');
     benches.className = 'benches';
     [match.home, match.away].forEach((team, side) => {
