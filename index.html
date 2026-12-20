@@ -5849,10 +5849,11 @@ body.has-layer .ac-kapa svg {
 .tm-section { margin-top: .6em; }
 .tm-head { position: sticky; top: 5.975rem; z-index: 2; display: flex; align-items: center; gap: .45em; margin: 0 -1rem; padding: .35em 1.2rem .45em; background: #f4f5f7; font-size: .8125rem; font-weight: 800; color: #1d2340; }
 .tm-league-logo { flex: none; width: 1.5em; height: 1.5em; object-fit: contain; }
-/* Takım sayfası sekmeleri (maç sayfasındakilerin görünümü, simgesiz) ve altında Maçlar'da sıralama */
+/* Takım sayfası sekmeleri (maç sayfasındakilerin görünümü, simgesiz) ve altında Maçlar'da sıralama (Maçlarım'daki düğmeler) */
 .tm-tabs { margin: 0 0 .6rem; }
-.tm-sort { margin: 0 0 .6rem; }
 .tm-sort[hidden] { display: none; }
+/* Lig başlığına basınca lig sayfası */
+.tm-head { cursor: pointer; }
 /* Kadro: mevki kartları; satır: forma no ve ad | maç | dakika | gol | asist | sarı | kırmızı */
 .sq-row {
     display: grid;
@@ -12363,7 +12364,7 @@ function drawTeam(team) {
             const tabs = document.createElement('div');
             tabs.className = 'os-tabs tm-tabs';
             const sort = document.createElement('div');
-            sort.className = 'st-modes tm-sort';
+            sort.className = 'tool-row tm-sort';
             const inner = document.createElement('div');
             content.append(tabs, sort, inner);
 
@@ -12425,6 +12426,7 @@ function drawTeam(team) {
             [['lig', 'Lige göre'], ['zaman', 'Zamana göre']].forEach(([value, text]) => {
                 const b = document.createElement('button');
                 b.type = 'button';
+                b.className = 'tb-time';
                 b.dataset.sort = value;
                 b.textContent = text;
                 b.addEventListener('click', () => {
@@ -12587,6 +12589,7 @@ function drawTeamSeason(team, sections, content, coach) {
             head.appendChild(img);
         }
         head.appendChild(document.createTextNode(league.name));
+        head.addEventListener('click', () => pushPage({ kind: 'league', id: section.league }));
         if (coach && !index) {
             const c = document.createElement('span');
             c.className = 'tm-coach';
@@ -12615,18 +12618,8 @@ function drawTeamSeason(team, sections, content, coach) {
         content.appendChild(part);
     });
 
-    /* Oynanacak maçtan önceki 5 maç tam görünsün: 5. maç yapışkan başlıkların (kapak + lig başlığı) hemen altında,
-       oynanacak maç altında; yoksa (bitmiş sezon) en üst */
-    const sheet = document.getElementById('teamSheet');
-    const target = content.querySelector('.next');
-    sheet.scrollTop = 0;
-    if (target) {
-        const rows = [...content.querySelectorAll('.score-row')];
-        const first = rows[Math.max(0, rows.indexOf(target) - 5)];
-        const head = first.closest('.tm-section').querySelector('.tm-head');
-        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-        sheet.scrollTop = first.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 5.975 * rem - head.offsetHeight;
-    }
+    /* Sayfa en üstten açılır (sekmeler görünür, kaydırınca yukarı kayar); oynanacak maç açık mavi */
+    document.getElementById('teamSheet').scrollTop = 0;
 }
 
 /* Lig sayfası: sezon menüsünde ligin kaydedilmiş sezonları; haftalar ilk maçlarının tarihine göre sıralı */
