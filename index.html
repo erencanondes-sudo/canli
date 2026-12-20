@@ -1873,6 +1873,86 @@ html:not(.dokunus-yok) .st-tie:has(.st-team:active) {
     background: #fff6f6;
 }
 
+/*
+ * DENEME GÖRÜNÜMLERİ (maç satırı; açılışta son seçilen, ilk açılışta 1 / Zemin gri / Canlı 1; listenin altındaki düğmelerle):
+ *   1 logolar dışta + skor zeminli, 2 logolar içte + skor zeminli, 3 logolar dışta, 4 logolar içte, 5 logosuz + skor zeminli,
+ *   6 logosuz. body.rows-in: logolar skorun yanında (ad logonun dış yanında, kart yeri en dışta). body.no-bg: skorun arkasında
+ *   zemin yok. body.no-logo: maç satırında takım logosu yok. body.bg-blue: zemin mavi. body.live-strong: Canlı 2.
+ */
+body.no-logo .score-team > .tlogo { display: none; }
+
+body.rows-in .score-team.home > .red-slot { order: 0; }
+body.rows-in .score-team.home > span:not(.tlogo) { order: 1; margin-right: 0; }
+body.rows-in .score-team.home > .tlogo { order: 2; margin-right: .2rem; }
+body.rows-in .score-team.away > .tlogo { order: 0; margin-left: .2rem; }
+body.rows-in .score-team.away > span:not(.tlogo) { order: 1; margin-left: 0; }
+body.rows-in .score-team.away > .red-slot { order: 2; }
+
+body.no-bg .score-mid { background: none; }
+
+body.bg-blue .score-mid:not(.live) { background: #f6f9ff; }
+
+/* Canlı 2: dakika hapı ve skor dolu kırmızı, beyaz yazı; dakikanın ' işareti yavaşça yanıp söner (yalnızca saydamlık: hap
+   genişliği oynamaz). Gol satırında dakika hapı yine yeşil */
+body.live-strong .score-status.live {
+    background: #d93025;
+    color: white;
+}
+
+body.live-strong .score-status.live .minute-wait {
+    border-color: white;
+    border-top-color: transparent;
+}
+
+body.live-strong .score-status.live .minute-tick {
+    animation: minuteTick 2.4s ease-in-out infinite;
+}
+
+@keyframes minuteTick {
+    50% { opacity: .2; }
+}
+
+body.live-strong .score-mid.live {
+    border-radius: .4rem;
+    background: #d93025;
+    color: white;
+}
+
+body.live-strong .score-row.goal-hit .score-status.live {
+    background: #effcf3;
+    color: #0e8a3a;
+}
+
+/* Deneme görünümü düğmeleri (listenin altında; liste boşken görünmez) */
+.trial-view {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .35em;
+    margin: .6em 0 0;
+}
+
+#liveList:has(> .home-empty) + .trial-view {
+    display: none;
+}
+
+.trial-view button {
+    padding: .45em .3em;
+    border: .0625rem solid #d5dae3;
+    border-radius: .5rem;
+    background: white;
+    color: #555a66;
+    font: inherit;
+    font-size: .6875rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.trial-view button.on {
+    border-color: #1d2340;
+    background: #1d2340;
+    color: white;
+}
+
 
 /* Menü düğmesi: Canlı Skor'un araç satırında, aramanın sağında; satırı uzatmaz */
 #menuBtn {
@@ -7029,6 +7109,7 @@ body:has(#oddsSheet.open) #homeBanner::before {
                 </div>
 
                 <div id="liveList"></div>
+                <div id="trialView" class="trial-view"></div>
             </div>
             <!-- Maçlarım: Kayıtlı Maçlarım (Kayıtlı Oranlarım alttan açılan pencerede) -->
             <div class="home-page" data-page="saved">
@@ -10886,6 +10967,51 @@ document.querySelectorAll('.sport-btn').forEach(button => {
         anSportChanged();
     });
 });
+
+/* Deneme görünümü (maç satırı): seçimler telefonun hafızasında; ilk açılışta 1, Zemin gri, Canlı 1 */
+const TRIAL_VIEW_KEY = 'canliGorunum';
+const TRIAL_BG_KEY = 'canliZemin';
+const TRIAL_LIVE_KEY = 'canliVurgu';
+
+function setTrialView(view) {
+    writeJSON(TRIAL_VIEW_KEY, view);
+    document.body.classList.toggle('rows-in', view === 2 || view === 4);
+    document.body.classList.toggle('no-bg', view === 3 || view === 4 || view === 6);
+    document.body.classList.toggle('no-logo', view >= 5);
+    document.querySelectorAll('#trialView button[data-view]').forEach(b => b.classList.toggle('on', Number(b.dataset.view) === view));
+}
+
+function setTrialBg(bg) {
+    writeJSON(TRIAL_BG_KEY, bg);
+    document.body.classList.toggle('bg-blue', bg === 'mavi');
+    document.querySelectorAll('#trialView button[data-bg]').forEach(b => b.classList.toggle('on', b.dataset.bg === bg));
+}
+
+function setTrialLive(live) {
+    writeJSON(TRIAL_LIVE_KEY, live);
+    document.body.classList.toggle('live-strong', live === 2);
+    document.querySelectorAll('#trialView button[data-live]').forEach(b => b.classList.toggle('on', Number(b.dataset.live) === live));
+}
+
+(() => {
+    const box = document.getElementById('trialView');
+    const add = (key, value, text, set) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset[key] = value;
+        b.textContent = text;
+        b.addEventListener('click', () => set(value));
+        box.appendChild(b);
+    };
+    [[1, 'Dışta, zeminli'], [2, 'İçte, zeminli'], [3, 'Dışta, zeminsiz'], [4, 'İçte, zeminsiz'], [5, 'Logosuz, zeminli'],
+        [6, 'Logosuz, zeminsiz']].forEach(([view, text]) => add('view', view, view + ' · ' + text, setTrialView));
+    [['gri', 'Zemin gri'], ['mavi', 'Zemin mavi']].forEach(([bg, text]) => add('bg', bg, text, setTrialBg));
+    [[1, 'Canlı 1'], [2, 'Canlı 2']].forEach(([live, text]) => add('live', live, text, setTrialLive));
+    const view = readJSON(TRIAL_VIEW_KEY, 1);
+    setTrialView(view >= 1 && view <= 6 ? view : 1);
+    setTrialBg(readJSON(TRIAL_BG_KEY, 'gri') === 'mavi' ? 'mavi' : 'gri');
+    setTrialLive(readJSON(TRIAL_LIVE_KEY, 1) === 2 ? 2 : 1);
+})();
 
 function renderLive() {
     rowsBegin('live');
