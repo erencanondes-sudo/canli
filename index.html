@@ -5848,7 +5848,7 @@ body.has-layer .ac-kapa svg {
 #teamBox.has-hero .team-hero { margin: 0; }
 /* Bölümler arası boşluk; ilk görünen bölüm şeride bitişik (lig başlığı ilk açılışta da yapıştığı yerde) */
 .tm-section { margin-top: 0; }
-.tm-section:not(.tm-hidden) ~ .tm-section { margin-top: .6em; }
+.tm-section + .tm-section { margin-top: .6em; }
 /* Sekme içeriği en az ekran boyu: içerik inerken ve kısayken de sayfa şeridin yapışma yerine kaydırılabilsin (sezon menüsü
    baştan yukarıda kalır, sonradan kayma olmaz) */
 .tm-wait { min-height: 100vh; }
@@ -5869,8 +5869,6 @@ body.has-layer .ac-kapa svg {
 }
 .tm-tabs { margin: 0 0 .6rem; }
 .tm-sort[hidden] { display: none; }
-/* Oynanacak maçtan önceki 5 maçtan eskiler gizli (sayfa en üstteyken aşağı çekince açılır) */
-.tm-hidden { display: none !important; }
 /* Lig başlığına basınca lig sayfası */
 .tm-head { cursor: pointer; }
 /* Kadro: mevki kartları; satır: forma no ve ad | maç | dakika | gol | asist | sarı | kırmızı */
@@ -12214,7 +12212,6 @@ function seasonRowClick(row, m) {
 let teamOpenId = 0;
 
 function openSeasonBox(title) {
-    teamReveal = null;
     teamBarHeight();
     document.getElementById('teamName').textContent = title;
     document.getElementById('teamBody').innerHTML = '<p class="tab-empty">Yükleniyor…</p>';
@@ -12365,7 +12362,6 @@ try { teamSort = localStorage.getItem('takimSira') === 'zaman' ? 'zaman' : 'lig'
 function drawTeam(team) {
     teamTab = 'matches';
     teamTabRedraw = null;
-    teamReveal = null;
     const open = openSeasonBox(team.name);
     if (!teamIndex)
         teamIndex = readFile('sezon/takimlar').catch(() => {
@@ -12403,8 +12399,7 @@ function drawTeam(team) {
                 select.hidden = teamTab === 'standings';
                 teamBarHeight();
                 teamTabRedraw = null;
-                teamReveal = null;
-                inner.innerHTML = '<p class="tab-empty">Yükleniyor…</p>';
+                            inner.innerHTML = '<p class="tab-empty">Yükleniyor…</p>';
                 inner.classList.add('tm-wait');
                 teamScrollToBar();
                 if (teamTab === 'standings') {
@@ -12647,29 +12642,22 @@ function drawTeamSeason(team, sections, content, coach) {
         content.appendChild(part);
     });
 
-    /* Sekmeler görünür, sezon menüsü yukarıda kalır; oynanacak maç açık mavi. Oynanacak maçtan önceki
-       5 maçtan eskiler gizli (bütün maçı gizli bölüm de); aşağı kaydırınca ya da en üstte aşağı çekince açılır, görünen maçlar
-       yerinden kaymaz (eskiler üstte kalır). Bitmiş sezonda hepsi görünür */
+    /* Açılışta sezon menüsü yukarıda kalır (sekmeler kapağın altında); oynanacak maç açık mavi ve ondan önceki 5 maç lig
+       başlığının hemen altından başlar (daha eskiler yukarıda, kaydırınca gelir). Bitmiş sezonda en baştan */
     const sheet = document.getElementById('teamSheet');
+    teamScrollToBar();
     const target = content.querySelector('.next');
     const rows = [...content.querySelectorAll('.score-row')];
     const cut = target ? rows.indexOf(target) - 5 : 0;
     if (cut > 0) {
-        const hidden = rows.slice(0, cut);
-        hidden.forEach(row => row.classList.add('tm-hidden'));
-        const parts = [...content.querySelectorAll('.tm-section')].filter(part => !part.querySelector('.score-row:not(.tm-hidden)'));
-        parts.forEach(part => part.classList.add('tm-hidden'));
-        teamReveal = () => {
-            teamReveal = null;
-            const anchor = rows[cut];
-            const before = anchor.getBoundingClientRect().top;
-            hidden.concat(parts).forEach(el => el.classList.remove('tm-hidden'));
-            teamScrollSkip = true;
-            sheet.scrollTop += anchor.getBoundingClientRect().top - before;
-        };
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const bar = sheet.querySelector('.tm-bar');
+        const head = rows[cut].closest('.tm-section').querySelector('.tm-head');
+        const goal = Math.round(sheet.scrollTop + rows[cut].getBoundingClientRect().top - sheet.getBoundingClientRect().top -
+            5.975 * rem - (bar ? bar.offsetHeight : 0) - head.offsetHeight);
+        if (goal > sheet.scrollTop)
+            sheet.scrollTop = goal;
     }
-
-    teamScrollToBar();
 }
 
 /* Sezon menüsü görünmez: sayfa, sekme şeridi kapağın altındaki yapışma yerinde olacak kadar kaydırılır */
@@ -12679,17 +12667,9 @@ function teamScrollToBar() {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const goal = bar ? Math.max(0, Math.round(bar.parentElement.getBoundingClientRect().top - sheet.getBoundingClientRect().top +
         sheet.scrollTop - 5.975 * rem)) : 0;
-    if (goal !== Math.round(sheet.scrollTop)) {
-        teamScrollSkip = true;
+    if (goal !== Math.round(sheet.scrollTop))
         sheet.scrollTop = goal;
-    }
 }
-
-/* Takım sayfasında gizli eski maçlar: sayfa en üstteyken aşağı çekince (dokunmada 1,5rem, farede yukarı tekerlek) açılır */
-let teamReveal = null;
-
-/* Kodun yaptığı kaydırma (açılış, eski maçlar açılınca) yön sayılmaz */
-let teamScrollSkip = false;
 
 /* Lig başlığının yapışma yeri şeridin altı: şeridin yüksekliği (Puan / Kadro'da sıralama yok, şerit kısa) */
 function teamBarHeight() {
@@ -12697,38 +12677,6 @@ function teamBarHeight() {
     const bar = sheet.querySelector('.tm-bar');
     sheet.style.setProperty('--tm-bar', bar ? bar.offsetHeight + 'px' : '0px');
 }
-
-(() => {
-    const sheet = document.getElementById('teamSheet');
-    let last = 0;
-    sheet.addEventListener('scroll', () => {
-        const now = sheet.scrollTop;
-        const dy = now - last;
-        last = now;
-        if (teamScrollSkip) {
-            teamScrollSkip = false;
-            return;
-        }
-        /* Gizli eski maçlar: aşağı kaydırınca (parmak aşağı) açılır */
-        if (teamReveal && dy < 0)
-            teamReveal();
-    }, { passive: true });
-    let startY = null;
-    sheet.addEventListener('touchstart', e => {
-        startY = sheet.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null;
-    }, { passive: true });
-    sheet.addEventListener('touchmove', e => {
-        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-        if (teamReveal && startY !== null && e.touches[0].clientY - startY > 1.5 * rem) {
-            startY = null;
-            teamReveal();
-        }
-    }, { passive: true });
-    sheet.addEventListener('wheel', e => {
-        if (teamReveal && sheet.scrollTop <= 0 && e.deltaY < 0)
-            teamReveal();
-    }, { passive: true });
-})();
 
 /* Lig sayfası: sezon menüsünde ligin kaydedilmiş sezonları; haftalar ilk maçlarının tarihine göre sıralı */
 function drawLeague(leagueId) {
